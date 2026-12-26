@@ -36,7 +36,7 @@ Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **boar
 | ◆ black | **Endless** | Three chances and no finish line. Ride for distance and score. |
 | ■ blue | **Daily mountain** | One mountain a day, the same for everyone, by the UTC date. Your best on it is kept on this device; there is no online leaderboard. |
 | ● green | **Zen** | Nothing ends the ride. |
-| ⬬ orange | **Tricks course** | 1.5 km of kickers and rails, with bronze, silver and gold medals. |
+| ⬬ orange | **Tricks course** | 1.5 km of kickers and logs, with bronze, silver and gold medals. |
 
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
@@ -47,9 +47,9 @@ Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **boar
 | Spin (in the air) | A / D | Drag sideways | Left stick |
 | Backflip (in the air) | S | Pull down | Left trigger |
 | Grab (in the air) | W, with A / D to choose | Push up, with a sideways drag to choose | Right trigger + left stick |
-| Pop off a kicker / rail | Space on the lip / while sliding | Tap on the lip / while sliding | South button |
-| Balance a rail | A / D; S steadies | Drag gently; pull down to steady | Left stick; left trigger steadies |
-| Boardslide / ski slide | W on a rail | Push up on a rail | Right trigger on a rail |
+| Pop off a kicker / log | Space on the lip / while sliding | Tap on the lip / while sliding | South button |
+| Balance on a log | A / D; S steadies | Drag gently; pull down to steady | Left stick; left trigger steadies |
+| Boardslide / ski slide | W on a log | Push up on a log | Right trigger on a log |
 | Pause | Escape or the pause button | Touch the top edge, then the pause button | Start / Menu button |
 | Step into a cabin | E, or select the sign | Tap the sign | North button |
 | Photo mode | P, or from the pause board | From the pause board | From the pause board |
@@ -63,7 +63,7 @@ Each run begins in a cleared starter lane to give you a moment to find the contr
 
 A turn held on its edge stores energy. Change edges at the right moment and it comes back as a push down the hill. Hold on too long at speed and the edge breaks loose. A board stores more, skis turn quicker.
 
-**Flow** fills as you ride well: linked turns, flags, close passes and clean landings. It multiplies your score by up to ×4. Braking, skidding and drifting drain it, and a fall empties it.
+**Flow** fills as you ride well: linked turns, flags, close passes and clean landings. It multiplies your score by up to ×4. Turns and flags carry it well past half; the rest takes lips, logs, tricks and close passes, and doing the same thing twice in a row brings half as much. Braking, skidding and drifting drain it, and a fall empties it.
 
 **Flags** mark a good line. Each one taken in a row is worth more than the last, up to 200 points. Leave one behind and the line starts over.
 
@@ -77,11 +77,11 @@ Jump at the kicker lip for extra height. A precisely timed **perfect pop** is st
 
 In the air, your controls work on the trick while your flight keeps its momentum. Hold tuck to grab: neutral gives **Indy** on a snowboard or **Safety** on skis, left gives **Melon** or **Japan**, and right gives a **Tail grab**. The rider's hands and body move into the selected pose. Release the grab and the turn before landing to spot the snow. Small rotation errors settle naturally; a sideways landing is **sketchy**, a well-aligned one is **clean** or **stomped**, and an unfinished flip is a bail. Half turns can land switch and carry that stance into the next trick.
 
-Rails have a balance meter. Steer gently toward the centre, brake to steady yourself, or tuck for a more valuable boardslide or ski slide. Jump off the rail to add an aerial finish. A spin onto the rail, the slide and the pop off are one continuous scored trick. Sliding off balance is recoverable, with a sketchy landing.
+Logs have a balance meter. Steer gently toward the centre, brake to steady yourself, or tuck for a more valuable boardslide or ski slide. Jump off the log to add an aerial finish. A spin onto the log, the slide and the pop off are one continuous scored trick. Sliding off balance is recoverable, with a sketchy landing.
 
 The pending trick card shows what you are building; points bank on a safe landing. Fresh combinations grow your multiplier and earn a variety bonus. Repeating any of the last four combinations pays less, and repeated clean tricks hold the multiplier instead of increasing it. You have **11 seconds on the snow** to connect the next trick; the timer waits while airborne, sliding, paused or taking a photograph. A bail or expired chain leaves already banked points intact.
 
-A plate names the next feature and the next medal. Results include your best trick, highest multiplier, clean landings and variety, with a concrete suggestion for the next run. Six persistent skills reward clean technique, perfect takeoffs, rail distance, variety and flow. The local journal keeps separate ski and snowboard scores; the endless-distance record stays independent.
+A plate names the next feature and the next medal. Results include your best trick, highest multiplier, clean landings and variety, with a concrete suggestion for the next run. Six persistent skills reward clean technique, perfect takeoffs, log distance, variety and flow. The local journal keeps separate ski and snowboard scores; the endless-distance record stays independent.
 
 ### Come in from the cold
 

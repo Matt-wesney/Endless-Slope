@@ -8,7 +8,7 @@ export const PARK_GOALS=Object.freeze([
  {id:'first-tracks',name:'First tracks',hint:'Land a scored trick.',target:1,value:r=>r.tricks||0},
  {id:'sure-footed',name:'Sure footed',hint:'Stomp three landings in one run.',target:3,value:r=>r.parkStats?.stomped||0},
  {id:'on-the-lip',name:'On the lip',hint:'Find two perfect takeoffs in one run.',target:2,value:r=>r.parkStats?.perfectPops||0},
- {id:'rail-rider',name:'Rail rider',hint:'Slide 20 metres of rail in one run.',target:20,value:r=>r.parkStats?.railMetres||0},
+ {id:'rail-rider',name:'Log rider',hint:'Slide 20 metres of log in one run.',target:20,value:r=>r.parkStats?.railMetres||0},
  {id:'own-your-style',name:'Own your style',hint:'Land four different tricks in one run.',target:4,value:r=>r.parkStats?.unique||0},
  {id:'flow-state',name:'Flow state',hint:'Build a ×3 chain.',target:3,value:r=>r.bestChain||1}
 ]);
@@ -39,7 +39,7 @@ export function recordParkSession(value,run){
 }
 export function parkAdvice(run){
  if(run.bails>0)return 'Release the grab and finish your flip before the snow. A clean landing keeps the line alive.';
- if((run.parkStats?.unique||0)<3)return 'Mix a spin, a different grab and a rail slide. New combinations earn more style.';
+ if((run.parkStats?.unique||0)<3)return 'Mix a spin, a different grab and a log slide. New combinations earn more style.';
  if((run.parkStats?.perfectPops||0)<2)return 'Jump just as you reach the kicker lip. A perfect pop gives your next trick more room.';
  if((run.bestChain||1)<3)return 'Link different clean tricks before the chain meter empties to reach ×3.';
  return 'A beautiful line. Ride this seed again with the other equipment and make it your own.';
