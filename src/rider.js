@@ -66,7 +66,9 @@ function leg(push,side,foot,boot,joint,pole){
  const ankle=add(foot,transform(boot,LEG.ankle)),knee=hinge(ankle,joint,pole,LEG.shin,LEG.thigh);
  push('boot',foot,boot);
  push('shin',ankle,transposeSide(bone(ankle,knee,LEG.shin,[boot[6],boot[7],boot[8]]),side));
- push('thigh',knee,transposeSide(bone(knee,joint,LEG.thigh,pole),side));
+ // The front of the thigh is the outside of the bend.
+ const bend=sub(knee,mul(add(ankle,joint),.5));
+ push('thigh',knee,transposeSide(bone(knee,joint,LEG.thigh,add(bend,mul(norm(pole),.05))),side));
 }
 // The hips hang below the hem and tip with the body; `turn` is the way the pelvis faces.
 const socket=(hip,body,side,turn,drop=0)=>add(hip,add(transform(body,[0,LEG.hip[1],0]),yaw([side*LEG.hip[0],drop,0],turn)));
@@ -85,6 +87,13 @@ export const GRABS={
   'Tail grab':{side:1,deck:[.155,.262,-.159],roll:.228,tip:.885,hip:[-.021,.929,.016],body:[.303,.948,-.102],turn:0,grip:[.25,.08,-.697],free:[-.44,.34,.18]}
  }
 };
+// An arm from its shoulder to a hand, bent about where `near` puts the elbow.
+function arm(push,side,shoulder,hand,near,facing=0){
+ hand=within(shoulder,hand,.632);
+ const elbow=hinge(shoulder,hand,sub(near,mul(add(shoulder,hand),.5)),.31,.325);
+ push('upper-arm',shoulder,bone(shoulder,elbow,.31,facing));
+ push('forearm',elbow,transposeSide(bone(elbow,hand,.325,facing),side));
+}
 export function poseRider(run,{guest=false,reduced=false}={}){
  const ski=run.gear==='ski',rail=run.grind?1:0,direction=run.switchRiding?-1:1;
  const {edge,bank,flight,speed,brake,skid,load:stored,rise,coil}=pressure(run);
@@ -207,8 +216,7 @@ export function poseSeated(time=0,reduced=false){
   leg(push,s,[s*.141,.177,.533+.03*s],turnMatrix(s*.07),socket(hip,body,s,0),[s*.12,1,.6]);
   const shoulder=add(neck,[s*.243,-.072,-s*.023]);
   const elbow=[s*.311,1.061+breath,.166-s*.015],hand=[s*.134,.999,.413-s*.024];
-  push('upper-arm',shoulder,bone(shoulder,elbow,.31));
-  push('forearm',elbow,transposeSide(bone(elbow,hand,.325),s));
+  arm(push,s,shoulder,hand,elbow);
  }
  const look=turnMatrix(.36+.15*Math.sin(t*.54),-.065+.021*Math.sin(t*.83));
  faceAndScarf(push,hip,neck,body,look,t+2.25,null,reduced);
@@ -241,8 +249,7 @@ export function poseWalking(player,time,reduced=false,action=null){
    hand[2]+=pet*(.133+.025*Math.sin(8*time));hand[1]-=.046*pet;
    hand[0]-=.217*drink;hand[1]+=.375*drink;hand[2]+=.176*drink;
   }
-  push('upper-arm',shoulder,bone(shoulder,elbow,.31));
-  push('forearm',elbow,transposeSide(bone(elbow,hand,.325),s));
+  arm(push,s,shoulder,hand,elbow);
  }
  const look=turnMatrix(reduced?0:.07*Math.sin(time*.92),swing*.029);
  // Tilt the gaze down to the cat, or towards two open hands.

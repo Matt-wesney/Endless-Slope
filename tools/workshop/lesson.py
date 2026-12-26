@@ -46,9 +46,11 @@ def lesson(name, K=2.5):
     def cast(im, cx, foot, lean=-.82, flat=.34, strength=.50):
         """The silhouette laid on the snow: a point v above the foot falls lean*v aside and flat*v down."""
         a = np.asarray(im)[..., 3] / 255.; v = (y - foot) * K / flat; u = (x - cx) * K - lean * v + a.shape[1] / 2; sh = ndi.map_coordinates(a, [a.shape[0] - 1 - v, u], order=1, cval=0, mode='constant') * (v >= 0); sh = ndi.gaussian_filter(sh, .55 * K); over('#6f8fcb', sh * strength * (.82 + .3 * tooth) * step(0, 6, d))
-    def put(im, cx, foot, radius=.62):
+    def put(im, cx, foot, radius=.62, line=0):
         a = np.asarray(im) / 255.; al_ = a[..., 3]; c = np.where(al_[..., None] > .03, a[..., :3], .6); c = np.clip(kuwahara(c, radius * K), 0, 1); g = c @ np.array([.3, .59, .11]); c = np.clip(g[..., None] + (c - g[..., None]) * 1.10, 0, 1); c = np.clip((c - .02) * 1.12, 0, 1); full, cover = np.zeros((ny, nx, 3)), np.zeros((ny, nx)); hh, ww = al_.shape; y0, x0 = round(foot * K) - hh, round(cx * K - ww / 2); ya, xa, yb, xb = max(y0, 0), max(x0, 0), min(y0 + hh, ny), min(x0 + ww, nx)
         if yb > ya and xb > xa: full[ya:yb, xa:xb] = c[ya - y0:yb - y0, xa - x0:xb - x0]; cover[ya:yb, xa:xb] = al_[ya - y0:yb - y0, xa - x0:xb - x0]
+        # White wool on white snow needs an edge: a soft blue pencil line, hugging the shape.
+        if line: over(ink('#5574b8'), np.clip(ndi.gaussian_filter(cover, line * K) * 1.9 - .16, 0, 1) * (1 - cover) * .72)
         over(full, cover)
     woods = [(picture('lesson-' + n, h * K, i % 2), cx, foot) for i, (n, cx, foot, h) in enumerate(sorted(s['trees'], key=lambda q: q[2]))]
     for im, cx, foot in woods: cast(im, cx, foot - 3)
@@ -61,7 +63,7 @@ def lesson(name, K=2.5):
     rng = np.random.default_rng(11)
     for n, flip, cx, foot, h, air, spray in s['moments']:
         im = picture(n, h * K, flip); cast(im, cx - air * .82, foot + air * .92, strength=.62 if not air else .50)
-        put(im, cx, foot)
+        put(im, cx, foot, line=.95)
         if spray:       # powder thrown out from under the board: a low cloud, and the grains that outrun it
             u, v = (x - cx) / (h * .78), (foot + h * .02 - y) / h; swell = .5 + .5 * fbm(x, y, .10 * h, .08 * h, 920 + int(h), 3); body = step(1.02, .55, np.abs(u + .10)) * step(-.17 - .03 * swell, -.05, v) * step(.10 + .26 * swell * step(1.2, .2, np.abs(np.abs(u) - .72) * 2.2), .02, v); body = np.clip(body * (.35 + 1.2 * swell), 0, 1)
             over(mix(ink('#a9bfe8'), ink('#ffffff'), step(.30, .68, swell + .9 * v)[..., None]), step(.30, .62, body) * .96)

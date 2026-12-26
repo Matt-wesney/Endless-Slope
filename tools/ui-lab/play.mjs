@@ -7,7 +7,7 @@ const root=resolve('.'),out='artifacts/play-lab',MIME={'.html':'text/html; chars
 await mkdir(out,{recursive:true});
 const HOOK=`
 window.__lab={
- get run(){return run},get renderer(){return renderer},get state(){return state},get mode(){return mode},
+ get run(){return run},get renderer(){return renderer},get state(){return state},get mode(){return mode},get base(){return base},walk(on){walkMode(base,on)},enter(){enterLodge({id:1,x:run.x,z:run.z,y:0,rot:0,scale:1})},
  // The same ticks, events and figures as a real frame, without drawing it.
  ride(goal,warm=1.6,limit=400){
   const bot=window.__bot(run),seen=[];let n=0,left=Infinity,camera=null;
@@ -83,6 +83,13 @@ async function figures(view,list){const p=await open(view,{timeOfDay:'day',weath
 const GRAB=(grabCurrent,gear='board')=>({gear,air:2,grabBlend:1,grabCurrent}),M='male',F='female';
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
 const FLOWS={
+ // Both riders in the lodge: at the door, on the sofa, walking, by the fire and with the cat.
+ async lodge(view){const p=await open(view,{timeOfDay:'day',weather:'clear'});for(let i=0;i<4;i++)await p.pump();const run=async(n,ms=33)=>{for(let i=0;i<n;i++)await p.pump(ms)};
+  await p.evaluate(()=>{document.querySelector('.ui').style.opacity='0'});await p.shot('lodge-home','',900);
+  await p.evaluate(()=>window.__lab.walk(true));await run(6);for(const [name,key,n] of [['away','KeyW',16],['side','KeyD',14],['back','KeyS',20]]){await p.keyboard.down(key);await run(n);await p.shot('lodge-walk-'+name,'',120);await p.keyboard.up(key)}
+  await p.evaluate(()=>{window.__lab.walk(false);document.querySelector('#zen').click()});await run(3);await p.evaluate(()=>window.__lab.enter());await run(12);await p.shot('lodge-visit','',200);
+  for(const id of ['cat','cocoa','warm']){await p.evaluate(id=>document.querySelector('#lodge-'+id).click(),id);await run(26);await p.shot('lodge-'+id,'',120);await run(50)}
+  await p.done()},
  async board(view){await figures(view,[
   ['b-indy-a',M,GRAB('Indy'),-28,34],['b-indy-b',M,GRAB('Indy'),40,20],['b-indy-c',M,GRAB('Indy'),170,30],['b-indy-d',M,GRAB('Indy'),-90,12],
   ['b-melon-a',M,GRAB('Melon'),-28,34],['b-melon-b',M,GRAB('Melon'),60,16],['b-melon-c',M,GRAB('Melon'),200,30],['b-tail-a',M,GRAB('Tail grab'),-28,30],['b-tail-b',M,GRAB('Tail grab'),80,14],['b-tail-c',M,GRAB('Tail grab'),190,30],

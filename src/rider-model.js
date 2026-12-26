@@ -77,7 +77,7 @@ function mountain(s,x,y,z,size,sign){
 function jacket(s,kit,packed){
  const {shell,yoke,band,seam,folds,knit,stripe,pants}=kit;
  // Offset the rear yoke, round the shoulders and pull in the hem.
- bead(s,[0,-.042,-.004],[.216,.122,.15],pants,24,12);
+ bead(s,[0,-.042,-.01],[.216,.124,.156],pants,24,12);
  cut(s,[
   [.03,.02,.02,0,seam],[-.004,.2,.14,0,seam],[-.012,.246,.177,0,seam],[-.006,.262,.193,0,seam],[.022,.268,.2,0,seam],[.028,.266,.199,0,seam],
   [.032,.272,.204],[.067,.277,.212],[.108,.262,.196,0,folds[0]],
@@ -87,16 +87,15 @@ function jacket(s,kit,packed){
   [.491,.277,.205,0,yoke],[.526,.283,.187],[.58,.238,.161],[.607,.155,.124],[.612,.04,.04]
  ],shell,36,([x,y,z],c,a)=>{
   // The hem is cut high over the thighs and long behind. Above it the quilting takes over.
-  const cloth=ease(.03,.13,y),tail=ease(.27,.0,y);
-  return [[x,y+tail*(.012+.058*cos(a))+cloth*(.012*sin(3*a+y*7)-.011*cos(a*2)),z+cloth*.004*sin(a*7+y*27)],dye(c,.97+cloth*.074*sin(a*4+y*13)+.03*cos(a))];
+  const cloth=ease(.03,.13,y),tail=ease(.27,.0,y),low=Math.min(0,cos(a));
+  return [[x,y+tail*(.07*cos(a)-.032*low*low)+cloth*(.012*sin(3*a+y*7)-.011*cos(a*2)),z+cloth*.004*sin(a*7+y*27)],dye(c,.97+cloth*.074*sin(a*4+y*13)+.03*cos(a))];
  });
  // Wind flap, zip, chest pocket and slant pockets.
- const zip=[[.003,.194],[.058,.219],[.138,.217],[.229,.201],[.324,.217],[.418,.223],[.501,.214],[.557,.193]];
+ const zip=[[.064,.199],[.082,.204],[.104,.208],[.134,.2165],[.178,.207],[.234,.203],[.324,.217],[.418,.223],[.501,.214],[.557,.193]];
  for(const k of [-1,1]){
   trim(s,zip.map(([y,z])=>[k*.016,y,z-.003]),.011,seam);
-  trim(s,[[k*.222,.073,.135],[k*.196,.123,.153],[k*.153,.199,.177],[k*.137,.232,.176]],.013,seam);
-  trim(s,[[k*.214,.082,.143],[k*.152,.197,.18]],.004,brass);
-  panel(s,[k*.211,.074,.149],[.025,.043,.018],charcoal,.3,null,8,4);
+  trim(s,[[k*.219,.112,.134],[k*.198,.152,.152],[k*.16,.219,.173],[k*.145,.25,.177]],.012,seam);
+  trim(s,[[k*.211,.126,.146],[k*.198,.153,.158],[k*.163,.217,.18]],.0035,brass);
  }
  trim(s,zip.map(([y,z])=>[0,y,z]),.007,ivory);
  grip(s,[.019,.457,.227],[.009,.521,.228],.01,brass);
@@ -110,14 +109,25 @@ function jacket(s,kit,packed){
   [.596,.212,.201,.036],[.622,.201,.188,.036],[.638,.175,.164,.036],[.64,.115,.096,.037]],knit,26,
   ([x,y,z],c,a)=>[[x,y+.021*sin(a-.27)-.024*cos(a),z],c]);
 }
+// Flat webbing along a line over the body, with a lighter stitched edge. `out` is the way the cloth faces.
+function band(s,points,width,thick,c,edge,out){
+ const n=(points.length-1)*2,at=q=>{
+  const i=Math.min(points.length-2,Math.floor(q)),f=q-i,p=k=>points[Math.min(points.length-1,Math.max(0,k))];
+  return [0,1,2].map(k=>{const [a,b,c2,d]=[p(i-1)[k],p(i)[k],p(i+1)[k],p(i+2)[k]];return b+.5*f*(c2-a+f*(2*a-5*b+4*c2-d+f*(3*(b-c2)+d-a)))});
+ };
+ const section=[[-1,-.4],[-1,.5],[-.86,1],[-.62,1],[-.6,1],[.6,1],[.62,1],[.86,1],[1,.5],[1,-.4]];
+ s.surface(section.length-1,n,(u,v,i,j)=>{
+  const q=j/2,here=at(q),e=.05,ahead=at(Math.min(points.length-1,q+e)),behind=at(Math.max(0,q-e)),up=norm(out(here)),along=norm(ahead.map((x,k)=>x-behind[k])),side=norm(cross(up,along)),[a,b]=section[i];
+  return {p:here.map((x,k)=>x+side[k]*a*width/2+up[k]*b*thick),out:side.map((x,k)=>x*a*.4+up[k]*b),c:colour(i>0&&i<4||i>5&&i<9?edge:c)};
+ },{wrap:false});
+}
 function rucksack(s,{webbing,edge,canvas,flap,pocket,gusset}){
  // Two padded shoulder straps connect the yoke and the waist belt.
  for(const k of [-1,1]){
   const path=[[-.228,.181,.18],[-.19,.466,.196],[-.113,.577,.196],[.012,.606,.191],[.127,.573,.187],[.179,.477,.175],[.19,.368,.179],[.158,.247,.221],[.079,.157,.267],[-.133,.109,.221],[-.255,.121,.173]];
-  trim(s,path.map(([z,y,x])=>[k*x,y,z]),.029,webbing,9);
-  trim(s,path.slice(2,8).map(([z,y,x])=>[k*x,y+.009,z+.023]),.008,edge);
-  panel(s,[k*.184,.356,.209],[.062,.051,.03],charcoal,.16,null,10,4);
-  trim(s,[[k*.162,.362,.227],[k*.207,.362,.222]],.005,brass);
+  band(s,path.map(([z,y,x])=>[k*x,y,z]),.062,.02,webbing,edge,([x,y,z])=>[x*13,(y-.33)*9,z*22]);
+  // A brass slide where the padded half meets the thinner webbing.
+  mount(s,b=>clasp(b,.074,.046),[k*.193,.362,.201],[k*.55,.1,1],[1,0,-k*.55]);
  }
  // Waxed canvas rucksack. Back, lid, gusset, outer pocket and hardware.
  panel(s,[0,.295,-.241],[.404,.503,.204],webbing,.46);
@@ -194,19 +204,27 @@ function shin(s,{boot,reinforcement,pants,pad,knit,stripe}){
 // The foot from heel to toe cap: distance forwards, half its width, its height.
 const FOOT=[[-.131,.003,.1],[-.13,.034,.128],[-.122,.06,.155],[-.103,.081,.187],[-.07,.094,.213],[-.026,.099,.226],[.02,.1,.219],[.058,.101,.199],[.092,.102,.178],[.12,.102,.164],
  [.144,.1015,.1545],[.148,.1015,.1535],[.166,.097,.148],[.184,.087,.139],[.199,.071,.126],[.211,.05,.108],[.218,.026,.09],[.22,.003,.076]];
+const spring=z=>.014*ease(.13,.23,z);
 // A point on the leather, `t` running from one side of the sole to the other, `d` away from the foot.
 function upper([z,w,h],t,d=0){
  const a=t*1.86,round=(v,e)=>Math.sign(v)*Math.abs(v)**e,x=w*round(sin(a),.82),y=.058+(h-.058)*round(cos(a),.82),l=Math.hypot(x,y-.058)||1;
- return [x*(1+d/l),.058+(y-.058)*(1+d/l),z];
+ return [x*(1+d/l),.058+(y-.058)*(1+d/l)+spring(z),z];
 }
-function boot(s,{reinforcement,boot}){
- const sole=([x,y,z])=>[x*(1-.13*ease(.06,-.13,z)),y+.012*ease(.15,.23,z),z];
- panel(s,[0,.02,.045],[.214,.04,.366],black,.4,sole,28,6);
- panel(s,[0,.05,.045],[.209,.034,.36],ivory,.44,sole,28,6);
+// Both edges of the foot, once around. Each layer of the sole is this line, a little further out.
+const WELT=[...FOOT.map(([z,w])=>[w,z]),...FOOT.map(([z,w])=>[-w,z]).reverse()];
+function sole(s,layers){
+ const n=WELT.length,out=WELT.map((p,i)=>{const a=WELT[(i+n-1)%n],b=WELT[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[1]-a[1])/l,-(b[0]-a[0])/l]});
+ s.surface(n,layers.length-1,(u,v,i,j)=>{
+  const [y,d,c]=layers[j],[x,z]=WELT[i%n],[ox,oz]=out[i%n];
+  return d===null?{p:[0,y+spring(z),z*.9],out:[0,y<.03?-1:1,0],c:colour(c)}:{p:[x+ox*d,y+spring(z),z+oz*d],out:[ox,(j<2?-1:j>layers.length-3?1:0),oz],c:colour(c)};
+ });
+}
+function boot(s,{boot}){
+ sole(s,[[0,null,black],[0,-.002,black],[.005,.007,black],[.027,.0085,black],[.031,.0045,black],[.032,.0045,ivory],[.037,.0095,ivory],[.053,.0095,ivory],[.061,.006,ivory],[.063,-.004,ivory]]);
  s.surface(18,FOOT.length-1,(u,v,i,j)=>{
   const [x,y,z]=upper(FOOT[j],2*u-1);
-  // Leather darkens towards the welt and a tougher cap covers the toes.
-  return {p:[x,y,z],out:[x,y-.058,z<-.1?-.1:z>.18?.1:0],c:dye(j>10?reinforcement:boot,.86+.16*ease(.06,.13,y))};
+  // Leather darkens towards the welt and a second, darker piece caps the toes.
+  return {p:[x,y,z],out:[x,y-.058,z<-.1?-.1:z>.18?.1:0],c:dye(boot,(j>10?.6:.86)+.16*ease(.06,.13,y))};
  },{wrap:false});
  trim(s,Array.from({length:11},(_,i)=>upper(FOOT[10],-.86+.172*i,.001)),.0055,tan,5);
  for(const [k,j] of [7,8,9].entries()){
@@ -417,7 +435,7 @@ function runningSurface(s,kit,x){
   // Longitudinal stations carry two inks, one on the deck and one on
   // the base. The pale chevron follows the crest on the leather pack.
   const rows=[];
-  for(const [t,top,base] of [[0,dark,BASE],[.32,field,BASE],[.62,field,dark],
+  for(const [t,top,base] of [[0,field,BASE],[.1,field,BASE],[.104,CREAM,BASE],[.15,CREAM,BASE],[.154,field,BASE],[.32,field,BASE],[.62,field,dark],
    [.767,field,dark],[.773,CREAM,field],[.866,CREAM,field],[.872,tip,CREAM],[1,tip,CREAM]]){
    rows.push({z:contact*t,w:waist+(broad-waist)*t*t,y:.004*(1-t*t)**2,
     h:ski?.039-.014*t*t:.031-.006*t*t,top,base,crest:t>.7&&t<1});
@@ -472,12 +490,13 @@ function boardBinding(s,kit,side){
  b.lathe([[.001,.029],[.094,.03],[.1,.04],[.094,.05],[.001,.051]],charcoal,{around:20});
  panel(b,[0,.065,.03],[.224,.042,.318],charcoal,.36,null,24,6);
  for(const k of [-1,1])panel(b,[k*.113,.104,.028],[.022,.066,.236],kit.reinforcement,.4,([x,y,z])=>[x,y-.018*ease(.02,.14,z),z],12,6);
- // One shell wraps the heel and rises behind the calf, with a bright rim at the top.
- const back=[[.0,1.72,0],[.004,1.74,.014],[.05,1.7,.014],[.1,1.42,.013],[.155,1.13,.012],[.206,.96,.012],[.21,.95,.0125],[.236,.8,.0125],[.249,.6,.011],[.254,.42,.0]];
+ // A low cup holds the heel, and a narrower blade with two vents rises behind the calf.
+ const back=[[0,1.62,0,.122],[.004,1.64,.014,.122],[.05,1.6,.015,.121],[.068,1.42,.015,.118],[.084,1.12,.014,.115],[.105,.94,.013,.113],[.15,.86,.013,.112],[.196,.8,.013,.112],[.2,.79,.0145,.112],[.222,.66,.0145,.112],[.236,.44,.012,.112],[.241,.2,0,.118]];
  b.surface(28,back.length-1,(u,v,i,j)=>{
-  const [y,wide,thick]=back[j],outer=i<=14,a=Math.PI+(outer?i/7-1:3-i/7)*wide,r=(outer?thick:0);
-  return {p:[(.112+r)*sin(a),deck+y,(.116+r)*cos(a)-.026+.12*(y-.13)],out:[outer?sin(a):-sin(a),0,outer?cos(a):-cos(a)],c:colour(j>5?kit.hat:kit.reinforcement)};
+  const [y,wide,thick,inner]=back[j],outer=i<=14,a=Math.PI+(outer?i/7-1:3-i/7)*wide,r=inner+(outer?thick:0);
+  return {p:[r*sin(a),deck+y,r*cos(a)-.026+.12*(y-.1)],out:[outer?sin(a):-sin(a),0,outer?cos(a):-cos(a)],c:colour(j>7?kit.hat:kit.reinforcement)};
  });
+ for(const y of [.122,.156])panel(b,[0,deck+y,-.1505+.12*(y-.1)],[.082,.017,.012],black,.5,([x,h,z])=>[x,h,z+3.6*x*x],12,5);
  // A padded strap follows the toe cap, its ratchet on the side away from the other foot.
  const strap=[[11,.001],[11,.013],[12,.0155],[13,.013],[13,.001]];
  b.surface(16,4,(u,v,i,j)=>{
