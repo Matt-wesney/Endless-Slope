@@ -87,6 +87,7 @@ const FLOWS={
  async lodge(view){const p=await open(view,{timeOfDay:'day',weather:'clear'});await p.pump();await p.evaluate(()=>{const r=window.__lab.renderer;for(const k of ['render','renderRoom']){const f=r[k].bind(r);r[k]=(...a)=>window.__skip?undefined:f(...a)}});const run=async(n,ms=33)=>{await p.evaluate(([n,ms])=>{window.__skip=true;for(let i=1;i<n;i++)window.__pump(ms);window.__skip=false},[n,ms]);await p.pump(ms)};
   await p.evaluate(()=>{document.querySelector('.ui').style.opacity='0'});await p.shot('lodge-home','',900);
   await p.evaluate(()=>window.__lab.walk(true));await run(6);for(const [name,key,n] of [['away','KeyW',16],['side','KeyD',14],['back','KeyS',20]]){await p.keyboard.down(key);await run(n);await p.shot('lodge-walk-'+name,'',120);await p.keyboard.up(key)}
+  await p.evaluate(()=>document.querySelector('#walk-view').click());await run(40);await p.shot('lodge-cutaway','',300);await p.evaluate(()=>document.querySelector('#walk-view').click());
   await p.evaluate(()=>{window.__lab.walk(false);document.querySelector('#zen').click()});await run(3);await p.evaluate(()=>window.__lab.enter());await run(12);await p.shot('lodge-visit','',200);
   for(const id of ['cat','cocoa','warm']){await p.evaluate(id=>document.querySelector('#lodge-'+id).click(),id);await run(26);await p.shot('lodge-'+id,'',120);await run(50)}
   await p.done()},

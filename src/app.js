@@ -528,10 +528,10 @@ window.addEventListener('keydown',e=>{
  // A button in focus keeps the keys that press it. All the others go on steering.
  if(e.target instanceof Element&&(e.target.closest('input,select,textarea,[contenteditable="true"]')||e.code==='Space'&&e.target.closest('button,a')))return;e.preventDefault();if(e.code==='Space'&&!e.repeat)input.jump=true;keys.add(e.code)
 });
-// The run can end while a key is still down, so the board first waits for a fresh press. From its heading that
-// press rides again; on a button it does what the button says.
+// The run can end while a key is still down, so the board waits for a fresh press. From its heading that press
+// rides again, once there was time to see the board; on a button it does what the button says.
 function againKey(e){
- const early=e.repeat||performance.now()-shownAt<600,button=e.target instanceof Element&&e.target.closest('button,a,summary');
+ const button=e.target instanceof Element&&e.target.closest('button,a,summary'),early=e.repeat||!button&&performance.now()-shownAt<600;
  if(early||!button)e.preventDefault();
  if(!early&&!button)start(mode,true);
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createRiderParts,poseRider,poseWalking} from '../src/rider.js';
+import {createRiderParts,poseRider,poseWalking,LEG} from '../src/rider.js';
 import {slopeFrame,placeOnSlope,pressure,RIDER_SCALE} from '../src/riding.js';
 import {trackVertices} from '../src/tracks.js';
 import {scenicGround} from '../src/world.js';
@@ -9,6 +9,8 @@ function point(p,x,y,z){
  return p.offset.map((v,i)=>v+x*p.matrix[i]+y*p.matrix[i+3]+z*p.matrix[i+6]);
 }
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+// Where the sole of a boot belongs: on its own ski, or on its side of the board.
+const binding=(rig,gear,i,side)=>gear==='ski'?point(rig.filter(p=>p.key==='skis')[i],.20*side,LEG.sole.ski,0):point(rig.find(p=>p.key==='board'),0,LEG.sole.board,-.32*side);
 
 test('both boot soles stay seated as the skis and board roll, spin and flip',()=>{
  for(const gear of ['board','ski'])for(const edge of [-1,0,1])for(const air of [0,1.6])for(const switchRiding of [false,true]){
@@ -16,8 +18,7 @@ test('both boot soles stay seated as the skis and board roll, spin and flip',()=
   const boots=rig.filter(p=>p.key==='boot'),skis=rig.filter(p=>p.key==='skis');
   assert.equal(skis.length,gear==='ski'?2:0);
   for(const [i,side] of [-1,1].entries()){
-   const sole=gear==='ski'?point(skis[i],.20*side,.15,0):point(rig.find(p=>p.key==='board'),0,.14,-.32*side);
-   assert.ok(distance(boots[i].offset,sole)<1e-6);
+   assert.ok(distance(boots[i].offset,binding(rig,gear,i,side))<1e-6);
    if(!air&&gear==='ski'){
     assert.ok(Math.abs(point(skis[i],side*.20+edge*(switchRiding?-1:1)*.074,0,0)[1])<1e-6);
    }
@@ -85,11 +86,11 @@ test('the legs stretch as the edge changes, fold before a lip and spring off it'
 });
 
 test('no pose tears the rider off the gear or pulls a limb out of its joint',()=>{
- const rest={shin:.39,thigh:.43,'upper-arm':.31,forearm:.325};
+ const rest={shin:LEG.shin,thigh:LEG.thigh,'upper-arm':.31,forearm:.325};
  for(const gear of ['ski','board'])for(const edge of [-1,-.4,0,1])for(const flex of [0,1])for(const rise of [0,1])for(const brakeBlend of [0,.8])for(const switchRiding of [false,true])for(const more of [{},{lift:1,feature:lip,featureZ:-.2},{air:.3,vy:7}]){
   const rig=pose(gear,{edge,flex,rise,brakeBlend,brakeSide:edge||1,switchRiding,...more});
   const boots=rig.filter(p=>p.key==='boot'),skis=rig.filter(p=>p.key==='skis');
-  for(const [i,side] of [-1,1].entries())assert.ok(distance(boots[i].offset,gear==='ski'?point(skis[i],.20*side,.15,0):point(part(rig,'board'),0,.14,-.32*side))<1e-6,'boots stay in the bindings');
+  for(const [i,side] of [-1,1].entries())assert.ok(distance(boots[i].offset,binding(rig,gear,i,side))<1e-6,'boots stay in the bindings');
   for(const p of rig)if(rest[p.key])assert.ok(distance(p.offset,point(p,0,rest[p.key],0))<rest[p.key]*1.012,p.key+' overstretched');
  }
  // A run from before these fields existed, or a parked rider, poses as ever.

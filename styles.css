@@ -142,7 +142,7 @@ kbd:before{inset:calc(var(--k)*-.104);border:solid transparent;border-width:0 ca
 .no-script h1{font:400 32px/1.1 var(--sign)}
 
 /* The ladder: boards on two ropes from the ceiling. Everything on it is measured in ems, so it scales as one. */
-.ladder{position:absolute;left:env(safe-area-inset-left);top:0;width:44em;font-size:min(1.39cqh,.79cqw)}
+.ladder{position:absolute;left:env(safe-area-inset-left);top:0;width:44em;font-size:min(1.39cqh,.77cqw)}
 .ladder .ropes{position:absolute;z-index:-1;left:5.4em;top:0;width:33.6em;background:var(--rope) 0 0/1.2em auto repeat-y,var(--rope) 100% 1.6em/1.2em auto repeat-y;filter:var(--hour) brightness(.86) drop-shadow(.3em .5em .4em rgb(var(--fall)/.6))}
 .home{position:absolute;inset:0;z-index:3}
 body.walking :is(.home-menu,.corner){display:none}
@@ -560,7 +560,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .lesson:before{content:"";position:absolute;z-index:-1;inset:0;background:var(--print) center/100% 100%;filter:var(--hour) brightness(var(--lift))}
 .steps{font-size:clamp(12.5px,1.4cqw + 9px,17px)}
 .steps>div{position:absolute;left:var(--x);top:var(--y);display:grid;justify-items:center;gap:.28em;width:max-content;max-width:var(--room,9em);translate:-50% -50%;text-shadow:0 0 3px #fff8ee,0 0 8px #fff8ee}
-.steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:30.5%}.steps .right{--x:45%;--y:50.5%}.steps .jump{--x:84.5%;--y:48%;--room:4.6em}.steps .brake{--x:64%;--y:90.5%;--room:6.4em}
+.steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:30.5%}.steps .right{--x:45%;--y:50.5%}.steps .jump{--x:88%;--y:45%;--room:4.6em}.steps .brake{--x:64%;--y:90.5%;--room:6.4em}
 .steps :is(kbd,i){--k:clamp(31px,5cqw + 18px,44px);text-shadow:inherit}
 .steps kbd.wide{font-size:calc(var(--k)*.45)}
 .steps i{display:grid;place-items:center;width:var(--k);height:var(--k);background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) drop-shadow(0 2px 2px rgb(23 2 0/.4))}

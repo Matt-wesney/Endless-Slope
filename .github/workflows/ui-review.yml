@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [lodge-visual, sw-upgrade-smoke, browser-smoke, park-browser, material-smoke, scenic-smoke]
+        suite: [lodge-visual, sw-upgrade-smoke, browser-smoke, park-browser, material-smoke, scenic-smoke, riding-visual]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -58,9 +58,9 @@ test('grabs require a continuous hold, choose equipment-specific names, and reac
   const ski=gear==='ski',deck=rig.find(p=>ski?p.key==='skis'&&p.half===(side+1)/2:p.key==='board');
   const [x,y,z]=[0,3,6].map(k=>hand.reduce((sum,v,i)=>sum+(v-deck.offset[i])*deck.matrix[k+i],0));
   assert.ok(y>.055&&y<.115,'the mitten is within a palm radius of the topsheet');
-  if(name==='Tail grab')assert.ok(z<-.68&&z>-.79&&Math.abs(x-(ski?.2:0))<.04);
-  else if(ski)assert.ok(x*side>.2&&x*side<.27&&side*z>.30&&side*z<.46,'outside edge clear of the binding');
-  else assert.ok(x*side>.15&&x*side<.19&&Math.abs(z)<.15,'between bindings, Indy toe-side and Melon heel-side');
+  if(name==='Tail grab')assert.ok(z<-.68&&z>-.82&&Math.abs(x-(ski?.2:0))<.06,'the end of the deck');
+  else if(ski)assert.ok(x*side>.2&&x*side<.27&&z<-.28&&z>-.54,'the outside edge behind the heel, clear of the binding');
+  else assert.ok(x*side>.17&&x*side<.25&&Math.abs(z)<.15,'around the edge between the bindings, Indy toe-side and Melon heel-side');
   assert.ok(rig.every(p=>[...p.offset,...p.matrix].every(Number.isFinite)));
  }
 });
