@@ -155,15 +155,17 @@ export class Soundscape{
   set(L.wind.g.gain,riding?.12+s*.31:fire?.11*(1-.82*fire):this.list==='home'?.11:.05,.4);
   set(L.wind.f.frequency,riding?650+s*4800:fire?470:850,.3);
   set(L.rush.g.gain,riding?Math.pow(s,2.1)*(.22+tuck*.42):0,.25);set(L.rush.f.frequency,1300+s*2900,.3);
-  const carve=ground?(.11+s*.37+turn*.28)*(run.recovery>0?.55:1)*(info.brake?1.2:1):0;
-  for(const [name,match] of [['carve','packed'],['powder','powder'],['ice','ice']]){set(L[name].g.gain,surface===match?carve:0,ground?.09:.025);set(L[name].f.frequency,ground?1800+s*8000+turn*3500:900,.12)}
+  // A loaded edge bites deeper into the snow; a broken one hisses like a brake.
+  const load=ground?run.load||0:0,skidding=ground&&(info.brake||run.skid>.5);
+  const carve=ground?(.11+s*.37+turn*.28+load*.09)*(run.recovery>0?.55:1)*(skidding?1.2:1):0;
+  for(const [name,match] of [['carve','packed'],['powder','powder'],['ice','ice']]){set(L[name].g.gain,surface===match?carve:0,ground?.09:.025);set(L[name].f.frequency,ground?1800+s*8000+turn*3500+load*1400:900,.12)}
   // A whoosh for each half rotation while airborne.
   if(riding&&run.air>0){const turns=Math.floor(Math.abs(run.spin)/Math.PI+.15);if(turns>this.turns)this.shot('spin',.55+Math.min(.25,turns*.08),{rate:1+turns*.03});this.turns=turns}else this.turns=0;
-  // The park: a log under the board, a whoosh as a flip begins, a slap as a grab is taken.
+  // A log under the board, a whoosh as a flip begins, a slap as a grab is taken.
   const railStress=riding&&run.grind?Math.min(1,Math.abs(run.railBalance||0)):0;
   set(L.grind.g.gain,riding&&run.grind?.20+s*.50+railStress*.08:0,.04);set(L.grind.f.frequency,2600+s*5200+railStress*1600,.1);
-  if(riding&&run.park&&run.air>0){const flipping=run.flip>.15,grabbing=run.grab>.28;if(flipping&&!this.flipping)this.shot('flip',.62);if(grabbing&&!this.grabbing)this.shot('grab',.7);this.flipping=flipping;this.grabbing=grabbing}else{this.flipping=false;this.grabbing=false}
-  const braking=!!(riding&&ground&&info.brake&&!run.grind);
+  if(riding&&run.air>0){const flipping=run.flip>.15,grabbing=run.grab>.28;if(flipping&&!this.flipping)this.shot('flip',.62);if(grabbing&&!this.grabbing)this.shot('grab',.7);this.flipping=flipping;this.grabbing=grabbing}else{this.flipping=false;this.grabbing=false}
+  const braking=!!(riding&&skidding);
   if(braking&&!this.braking&&s>.3&&t-this.brakeAt>.75){this.brakeAt=t;this.shot('brake',.45+s*.35)}
   this.braking=braking;
   this.details(riding?run:null,info,s,ground,railStress);
@@ -247,7 +249,7 @@ export class Soundscape{
   if(event==='railoff')this.shot('knock',.39);
   if(event==='railstyle')this.shot('slide',.33);
   if(event==='railslip')this.shot('slip',.49,{pan:Math.sign(run.railBalance)*.5});
-  if(event==='finish'||(event==='trick'&&park&&run.lastTrick>=1400))this.accent('cowbell',.32,2,{delay:.18,pan:.42});
+  if(event==='finish'||(event==='trick'&&run.lastTrick>=1400))this.accent('cowbell',.32,2,{delay:.18,pan:.42});
   if(event==='crash'||event==='bail'||event==='stumble'){
    this.shot('weight',.49,{rate:.77});
    this.shot('shake',.31,{delay:.22});
@@ -262,9 +264,13 @@ export class Soundscape{
   else if(event==='bail'){this.shot('bail',.8);this.shot('stumble',.55);this.duck(1.1)}
   else if(event==='finish')this.shot('cheer',.7);
   else if(event==='land')this.shot(park?'stomp':'land',park?.62:.75);
-  // A park trick lands with a stomp and a chime that climbs with the chain; a big one draws cowbells.
-  else if(event==='trick'&&park){const quality=run.lastTrickDetail?.quality||'clean',stomped=quality==='stomped';this.shot('stomp',stomped?.95:quality==='sketchy'?.5:.75,{rate:stomped?.94:1.06});this.shot('collect',quality==='sketchy'?.19:.34,{rate:Math.pow(2,LADDER[Math.min(LADDER.length-1,Math.round((run.chain-1)*2))]/12),delay:.07,jitter:0});if(run.lastTrick>=1400&&quality!=='sketchy'){this.shot('cheer',.5,{delay:.16});this.duck(1.3)}}
-  else if(event==='trick'){this.shot('land',.9);this.shot('collect',.28,{rate:Math.pow(2,7/12),delay:.06})}
+  // A trick lands with a stomp and a chime that climbs with the multiplier (the park's chain, or
+  // flow anywhere else); a big one draws cowbells.
+  else if(event==='trick'){const quality=run.lastTrickDetail?.quality||'clean',stomped=quality==='stomped';this.shot('stomp',stomped?.95:quality==='sketchy'?.5:.75,{rate:stomped?.94:1.06});this.shot('collect',quality==='sketchy'?.19:.34,{rate:Math.pow(2,LADDER[Math.min(LADDER.length-1,Math.round(((park?run.chain:run.combo)-1)*2))]/12),delay:.07,jitter:0});if(run.lastTrick>=1400&&quality!=='sketchy'){this.shot('cheer',.5,{delay:.16});this.duck(1.3)}}
+  // A loaded edge let go is a crisp slice, under the score because it comes with every good turn.
+  else if(event==='snap')this.accent('slice',.15+.15*(run.lastSnap||0),.3,{pan:-(run.edge||0)*.4,rate:1.08+.14*(run.lastSnap||0)});
+  // Full flow opens like a new region. Losing it, or a line of flags, is left to the skid or the fall.
+  else if(event==='flow')this.shot('region',.26,{rate:1.12,jitter:0});
   else if(event==='collect'){this.collectStep=t-this.collectAt<2.4?Math.min(this.collectStep+1,LADDER.length-1):0;this.collectAt=t;this.shot('collect',.62,{rate:Math.pow(2,LADDER[this.collectStep]/12),jitter:0})}
   else if(event==='near'){
    const o=run?.nearObject,pan=o?Math.sign((o.x-run.x)*Math.cos(run.heading)-(o.z-run.z)*Math.sin(run.heading))*.76:0;

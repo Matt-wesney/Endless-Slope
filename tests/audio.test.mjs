@@ -53,3 +53,42 @@ test('development server streams audio with byte ranges like a static host',asyn
   for(const path of ['/assets/audio/../../package.json','/assets/audio/sfx/missing.mp3','/assets/audio/raw/take.wav'])assert.equal((await fetch('http://127.0.0.1:'+server.address().port+path)).status,404,path);
  }finally{await new Promise(r=>server.close(r))}
 });
+
+// A soundscape with its Web Audio nodes stubbed out, recording the one-shots it would play.
+function listener(){
+ const sound=new Soundscape(),heard=[],param={setTargetAtTime(){}};let now=1;
+ sound.ready=()=>true;sound.ctx={get currentTime(){return now}};sound.musicBus={gain:param};
+ sound.loops=Object.fromEntries([...LOOPS,'hearth'].map(name=>[name,{g:{gain:param},f:{frequency:param},buffer:null}]));
+ sound.shot=(name,gain)=>heard.push({name,gain});
+ return {sound,heard,wait:s=>{now+=s},names:()=>heard.splice(0).map(h=>h.name)};
+}
+const rider=(mode,extra={})=>({mode,park:mode==='park',gear:'board',speed:22,air:0,turn:0,edge:0,tuck:0,heading:0,x:0,z:0,spin:0,flip:0,grab:0,recovery:0,load:0,skid:0,chain:1,combo:1,lastTrick:0,...extra});
+
+test('spins, flips, grabs and big landings are heard in every mode',()=>{
+ for(const mode of ['endless','daily','zen','park']){
+  const {sound,heard,names,wait}=listener(),r=rider(mode,{air:2});
+  sound.update(r,true,{});names();
+  for(const [field,value,name] of [['flip',1,'flip'],['grab',.4,'grab'],['spin',3.3,'spin']]){
+   r[field]=value;wait(.1);sound.update(r,true,{});assert.ok(names().includes(name),mode+' '+name);
+   sound.update(r,true,{});assert.ok(!names().includes(name),mode+' '+name+' sounds once');
+  }
+  Object.assign(r,{air:0,lastTrick:400,lastTrickDetail:{quality:'stomped'}});
+  sound.cue('trick',r);const landed=names();
+  assert.ok(landed.includes('stomp')&&landed.includes('collect'),mode+' landing');
+  assert.ok(!landed.includes('cheer'),'an everyday trick is not a big one');
+  r.lastTrick=1600;wait(3);sound.cue('trick',r);const big=names();
+  assert.ok(big.includes('cheer')&&big.includes('cowbell'),mode+' big trick');
+  assert.equal(heard.length,0);
+ }
+});
+
+test('snap and full flow sit under the score; losing flow or a line adds no sound of its own',()=>{
+ const {sound,heard,names,wait}=listener(),r=rider('endless',{edge:.8,lastSnap:1,combo:4});
+ for(const [event,name] of [['snap','slice'],['flow','region']]){
+  wait(1);sound.cue(event,r);
+  assert.deepEqual(heard.map(h=>h.name),[name]);assert.ok(heard[0].gain<=.32,name+' stays quiet');names();
+ }
+ for(const event of ['flowlost','linebreak']){wait(1);sound.cue(event,r);assert.deepEqual(names(),[])}
+ // An edge that breaks loose sounds like the brake, without the brake being touched.
+ r.skid=1;wait(1);sound.update(r,true,{});assert.ok(names().includes('brake'));
+});
