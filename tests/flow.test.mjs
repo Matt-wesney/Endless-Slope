@@ -81,6 +81,9 @@ test('rhythm carries flow two thirds of the way, the rest takes different moves'
  // Earned, it lasts while the rider just rides.
  const start=r.time;events=go(r,30,()=>({}),(_,e)=>e.includes('flowlost'));
  assert.ok(events.includes('flowlost'));assert.ok(r.time-start>8,'full flow lasts '+(r.time-start).toFixed(1)+' s');assert.ok(r.feats.flowTime>8);assert.ok(r.flow>.65);
+ // The longer a rider has been up, the more a move is worth; a fall starts that over.
+ const lift=warm=>{r.warm=warm;r.flow=.3;r.lastMove='';r.liftFlow('lip',.2);return r.flow-.3};
+ assert.ok(lift(1)>lift(0)*2.2&&lift(0)>.05);r.warm=1;r.dropFlow(.5);assert.equal(r.warm,.5);r.dropFlow(1);assert.equal(r.warm,0);assert.equal(r.flow,0);
  const slow=alone(),quick=alone();slow.flow=quick.flow=.6;go(slow,1);go(quick,1,()=>({brake:true}));assert.ok(quick.flow<slow.flow-.1,'braking lets it run out');
 });
 
