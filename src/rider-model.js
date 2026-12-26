@@ -94,8 +94,9 @@ function jacket(s,kit,packed){
  const zip=[[.064,.199],[.082,.204],[.104,.208],[.134,.2165],[.178,.207],[.234,.203],[.324,.217],[.418,.223],[.501,.214],[.557,.193]];
  for(const k of [-1,1]){
   trim(s,zip.map(([y,z])=>[k*.016,y,z-.003]),.011,seam);
-  trim(s,[[k*.219,.112,.134],[k*.198,.152,.152],[k*.16,.219,.173],[k*.145,.25,.177]],.012,seam);
-  trim(s,[[k*.211,.126,.146],[k*.198,.153,.158],[k*.163,.217,.18]],.0035,brass);
+  const welt=[[k*.216,.108,.131],[k*.202,.142,.149],[k*.178,.186,.163],[k*.156,.228,.173]];
+  tape(s,welt,.036,.007,seam,seam,([x,y,z])=>[x*13,0,z*24]);
+  trim(s,welt.map(([x,y,z])=>[x*1.035,y,z*1.045]).slice(0,4),.0034,brass,5);
  }
  trim(s,zip.map(([y,z])=>[0,y,z]),.007,ivory);
  grip(s,[.019,.457,.227],[.009,.521,.228],.01,brass);
@@ -110,7 +111,7 @@ function jacket(s,kit,packed){
   ([x,y,z],c,a)=>[[x,y+.021*sin(a-.27)-.024*cos(a),z],c]);
 }
 // Flat webbing along a line over the body, with a lighter stitched edge. `out` is the way the cloth faces.
-function band(s,points,width,thick,c,edge,out){
+function tape(s,points,width,thick,c,edge,out){
  const n=(points.length-1)*2,at=q=>{
   const i=Math.min(points.length-2,Math.floor(q)),f=q-i,p=k=>points[Math.min(points.length-1,Math.max(0,k))];
   return [0,1,2].map(k=>{const [a,b,c2,d]=[p(i-1)[k],p(i)[k],p(i+1)[k],p(i+2)[k]];return b+.5*f*(c2-a+f*(2*a-5*b+4*c2-d+f*(3*(b-c2)+d-a)))});
@@ -125,7 +126,7 @@ function rucksack(s,{webbing,edge,canvas,flap,pocket,gusset}){
  // Two padded shoulder straps connect the yoke and the waist belt.
  for(const k of [-1,1]){
   const path=[[-.228,.181,.18],[-.19,.466,.196],[-.113,.577,.196],[.012,.606,.191],[.127,.573,.187],[.179,.477,.175],[.19,.368,.179],[.158,.247,.221],[.079,.157,.267],[-.133,.109,.221],[-.255,.121,.173]];
-  band(s,path.map(([z,y,x])=>[k*x,y,z]),.062,.02,webbing,edge,([x,y,z])=>[x*13,(y-.33)*9,z*22]);
+  tape(s,path.map(([z,y,x])=>[k*x,y,z]),.062,.02,webbing,edge,([x,y,z])=>[x*13,(y-.33)*9,z*22]);
   // A brass slide where the padded half meets the thinner webbing.
   mount(s,b=>clasp(b,.074,.046),[k*.193,.362,.201],[k*.55,.1,1],[1,0,-k*.55]);
  }
@@ -202,8 +203,8 @@ function shin(s,{boot,reinforcement,pants,pad,knit,stripe}){
  },{wrap:false});
 }
 // The foot from heel to toe cap: distance forwards, half its width, its height.
-const FOOT=[[-.131,.003,.1],[-.13,.034,.128],[-.122,.06,.155],[-.103,.081,.187],[-.07,.094,.213],[-.026,.099,.226],[.02,.1,.219],[.058,.101,.199],[.092,.102,.178],[.12,.102,.164],
- [.144,.1015,.1545],[.148,.1015,.1535],[.166,.097,.148],[.184,.087,.139],[.199,.071,.126],[.211,.05,.108],[.218,.026,.09],[.22,.003,.076]];
+const FOOT=[[-.131,.003,.066],[-.13,.034,.128],[-.122,.06,.155],[-.103,.081,.187],[-.07,.094,.213],[-.026,.099,.226],[.02,.1,.219],[.058,.101,.199],[.092,.102,.178],[.12,.102,.164],
+ [.144,.1015,.1545],[.148,.1015,.1535],[.166,.097,.148],[.184,.087,.139],[.199,.071,.126],[.211,.05,.108],[.218,.026,.09],[.22,.003,.06]];
 const spring=z=>.014*ease(.13,.23,z);
 // A point on the leather, `t` running from one side of the sole to the other, `d` away from the foot.
 function upper([z,w,h],t,d=0){

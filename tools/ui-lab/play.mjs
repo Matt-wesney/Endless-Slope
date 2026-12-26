@@ -84,7 +84,7 @@ const GRAB=(grabCurrent,gear='board')=>({gear,air:2,grabBlend:1,grabCurrent}),M=
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
 const FLOWS={
  // Both riders in the lodge: at the door, on the sofa, walking, by the fire and with the cat.
- async lodge(view){const p=await open(view,{timeOfDay:'day',weather:'clear'});for(let i=0;i<4;i++)await p.pump();const run=async(n,ms=33)=>{for(let i=0;i<n;i++)await p.pump(ms)};
+ async lodge(view){const p=await open(view,{timeOfDay:'day',weather:'clear'});await p.pump();await p.evaluate(()=>{const r=window.__lab.renderer;for(const k of ['render','renderRoom']){const f=r[k].bind(r);r[k]=(...a)=>window.__skip?undefined:f(...a)}});const run=async(n,ms=33)=>{await p.evaluate(([n,ms])=>{window.__skip=true;for(let i=1;i<n;i++)window.__pump(ms);window.__skip=false},[n,ms]);await p.pump(ms)};
   await p.evaluate(()=>{document.querySelector('.ui').style.opacity='0'});await p.shot('lodge-home','',900);
   await p.evaluate(()=>window.__lab.walk(true));await run(6);for(const [name,key,n] of [['away','KeyW',16],['side','KeyD',14],['back','KeyS',20]]){await p.keyboard.down(key);await run(n);await p.shot('lodge-walk-'+name,'',120);await p.keyboard.up(key)}
   await p.evaluate(()=>{window.__lab.walk(false);document.querySelector('#zen').click()});await run(3);await p.evaluate(()=>window.__lab.enter());await run(12);await p.shot('lodge-visit','',200);
@@ -124,13 +124,13 @@ const FLOWS={
  // The real rider, trees and flags on a plain ground, to be cut out and painted for the poster and the icon.
  async studio(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:42,fx:false,quality:'ultra'});await p.click('#zen');await p.pump();
   await still(p);
-  const POSES={left:['r=>({steer:-1})',.62],right:['r=>({steer:1})',.62],tuck:['r=>({steer:0,tuck:true})',.9],brake:['r=>({steer:.35,brake:true})',.5],jump:['(r,t)=>({steer:0,jump:t<.05})',.42],grab:['(r,t)=>({steer:0,jump:t<.05,tuck:t>.16})',.52],swing:['(r,t)=>({steer:t<.5?-1:1})',.72]},ANGLES=[[24,14],[-24,14],[0,34],[28,34],[-28,34]];
+  const POSES={left:['r=>({steer:-1})',.62],right:['r=>({steer:1})',.62],tuck:['r=>({steer:0,tuck:true})',.9],brake:['r=>({steer:.35,brake:true})',.5],jump:['(r,t)=>({steer:0,jump:t<.05})',.42],grab:['(r,t)=>({steer:0,jump:t<.05,tuck:t>.16})',.52],swing:['(r,t)=>({steer:t<.5?-1:1})',.72]};
   let m=60;for(const [name,[controls,seconds]] of Object.entries(POSES)){m+=70;await p.evaluate(()=>{window.__studio=null});await p.evaluate(m=>window.__lab.ride(r=>r.distance>m&&!r.air&&!(r.recovery>0)&&r.world.nearby(r.x,r.z+14,15).filter(o=>o.radius>0&&Math.abs(o.x-r.x)<6).length===0,0),m);
    const info=await p.evaluate(([c,s])=>window.__pose(eval('('+c+')'),s),[controls,seconds]);
-   for(const [yaw,pitch] of ANGLES){await p.evaluate(s=>window.__still(s),{yaw,pitch,vh:3.9,dy:.05,clear:[0,.10,0]});await p.shot('studio-'+name+'-'+yaw+'-'+pitch,info)}}
+   for(const [yaw,pitch] of ({left:[[-28,34],[-24,14]],right:[[28,34],[24,14]],tuck:[[-28,34]],grab:[[-28,34],[-24,14]],brake:[[0,34]]})[name]||[]){await p.evaluate(s=>window.__still(s),{yaw,pitch,vh:3.9,dy:.05,clear:[0,.10,0]});await p.shot('studio-'+name+'-'+yaw+'-'+pitch,info)}}
   // Single trees, a flag and a snow lip.
   const things=await p.evaluate(()=>{const run=window.__lab.run,all=run.world.nearby(run.x,run.z+10,46),alone=o=>all.every(q=>q===o||Math.hypot(q.x-o.x,q.z-o.z)>4.2),pick=(t,n)=>all.filter(o=>o.type===t).sort((a,b)=>alone(b)-alone(a)).slice(0,n).map(o=>({type:t,x:o.x,y:o.y,z:o.z,scale:o.scale||1}));return [...pick('tree',4),...pick('marker',1),...pick('kicker',1)]});
-  for(const [i,o] of things.entries())for(const pitch of [8,34]){const tall=o.type==='tree'?7.4*o.scale:o.type==='marker'?3.2:7;await p.evaluate(s=>window.__still(s),{yaw:0,pitch,vh:tall*1.25,aim:[o.x,o.y+tall*.45*(o.type==='kicker'?0:1),o.z],models:true,deep:3.2,clear:o.type==='marker'?[0,.10,0]:[.10,0,.10]});await p.shot('studio-'+o.type+i+'-'+pitch,o)}
+  for(const [i,o] of things.entries())for(const pitch of [34]){const tall=o.type==='tree'?7.4*o.scale:o.type==='marker'?3.2:7;await p.evaluate(s=>window.__still(s),{yaw:0,pitch,vh:tall*1.25,aim:[o.x,o.y+tall*.45*(o.type==='kicker'?0:1),o.z],models:true,deep:3.2,clear:o.type==='marker'?[0,.10,0]:[.10,0,.10]});await p.shot('studio-'+o.type+i+'-'+pitch,o)}
   await p.done()},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
