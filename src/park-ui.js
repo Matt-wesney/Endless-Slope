@@ -3,6 +3,8 @@ import {nextMedal,parkGoals,goalProgress,PARK_GOALS,parkAdvice} from './park-pro
 
 const number=n=>Math.round(n||0).toLocaleString('en-US');
 const title=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):'';
+// A long name breaks between its tricks, not inside one, and the dot stays with the trick before it.
+const whole=name=>name.split(' · ').map(part=>part.length<15?part.replaceAll(' ','\u00a0'):part).join('\u00a0· ');
 const GRADES={stomped:'Stomped it',clean:'Clean landing',sketchy:'Sketchy landing'};
 // Text changes only when its value changes. In particular, the rapidly changing
 // airborne preview is not a live region; only the completed landing is announced.
@@ -50,7 +52,7 @@ export class ParkUI{
   if(card.hidden)return;
   card.dataset.quality=air?'building':this.result.quality;
   this.text('trick-phase',air?run.grind?'On the log':'In the air':this.result.phase);
-  this.text('trick-name',(air?preview.name:this.result.name).replaceAll(' · ','\u00a0· '));
+  this.text('trick-name',whole(air?preview.name:this.result.name));
   this.text('trick-points',air?preview.points?number(preview.points)+' pending':'':this.result.points);
   this.text('trick-detail',!air?this.result.detail:run.grind?Math.abs(run.railBalance)>.65?'Ease back to the middle':run.railStyle?'Hold it there':ski?'Tuck to turn the skis across':'Tuck to turn the board across':preview.landing==='bail'?'Finish the flip':run.grabActive?'Let go before you land':'Straighten up to land clean');
   const balance=this.$('rail-balance');balance.hidden=!air||!run.grind;

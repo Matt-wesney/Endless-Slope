@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/logo.svg" width="420" alt="Endless Slope">
+<img src="assets/ui/logo.webp" width="420" alt="Endless Slope">
 
 **A ski and snowboard game with a lodge to come home to and a mountain that never ends.**<br>
 Pick a trail by the fire, link your turns through the pines, throw a trick off a wind lip,<br>
@@ -10,17 +10,17 @@ and stop in at a cabin when you need to warm up.
 
 No account, no install, no runtime libraries. Plays offline.
 
-<img src="docs/readme/home.webp" width="800" alt="The lodge at night: trail signs for Endless, Daily, Zen and the Tricks course beside Finn, Mira and a sleeping cat by the fire">
+<img src="docs/readme/home.webp" width="800" alt="The lodge at night: painted boards for Endless, Daily, Zen and Tricks hang beside Finn, Mira and a sleeping cat by the fire">
 
 </div>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/readme/descent-day.webp" alt="Riding a sunlit trail between snow-laden firs, with distance, speed and score along the top edge"></td>
+<td width="50%"><img src="docs/readme/descent-day.webp" alt="Riding a sunlit trail between snow-laden firs, with distance and score on two snowy boards that hang from the top edge"></td>
 <td width="50%"><img src="docs/readme/descent-dusk.webp" alt="The same mountain at dusk with the trail lanterns lit"></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/readme/results.webp" alt="The results board, with the rider's own line down the mountain drawn as two ski tracks"></td>
+<td width="50%"><img src="docs/readme/results.webp" alt="The notice board at the end of a run, with the rider's own line drawn on a painted piste map"></td>
 <td width="50%"><img src="docs/readme/lodge-cutaway.png" alt="The lodge, its reading nook and the snowy path to the bridge"></td>
 </tr>
 </table>
@@ -29,14 +29,14 @@ Built with native WebGL 2. Use a current browser with WebGL 2 enabled. Settings 
 
 ## How to play
 
-Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **board** for wide, flowing lines or **skis** for quicker turns, and follow a trail sign to the snow. The game remembers your choices on this device.
+Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **board** for wide, flowing lines or **skis** for quicker turns, and take one of the painted boards to the snow. The game remembers your choices on this device.
 
-| Sign | Trail | |
-| --- | --- | --- |
-| ◆ black | **Endless** | Three chances and no finish line. Ride for distance and score. |
-| ■ blue | **Daily mountain** | One mountain a day, the same for everyone, by the UTC date. Your best on it is kept on this device; there is no online leaderboard. |
-| ● green | **Zen** | Nothing ends the ride. |
-| ⬬ orange | **Tricks course** | 1.5 km of kickers and logs, with bronze, silver and gold medals. |
+| Board | |
+| --- | --- |
+| **Endless** | Three chances and no finish line. Ride for distance and score. |
+| **Daily** | One mountain a day, the same for everyone, by the UTC date. Your best on it is kept on this device; there is no online leaderboard. |
+| **Zen** | Nothing ends the ride. |
+| **Tricks** | 1.5 km of kickers and logs, with bronze, silver and gold medals. |
 
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
@@ -51,11 +51,11 @@ Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **boar
 | Balance on a log | A / D; S steadies | Drag gently; pull down to steady | Left stick; left trigger steadies |
 | Boardslide / ski slide | W on a log | Push up on a log | Right trigger on a log |
 | Pause | Escape or the pause button | Touch the top edge, then the pause button | Start / Menu button |
-| Step into a cabin | E, or select the sign | Tap the sign | North button |
+| Step into a cabin | E, or select the plank | Tap the plank | North button |
 | Photo mode | P, or from the pause board | From the pause board | From the pause board |
 | How to play | H | From the pause board | From the pause board |
 
-A ride keeps the screen clear: distance and chances on the left, speed and score on the right, and one plate over the rider when there is something to say. Settings, photo mode, help and your goals are on the pause board. Settings cover graphics, picture style, camera, light, weather, lens effects, music and effects volume, vibration, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; choose lower graphics if your device still struggles.
+A ride keeps the screen clear. Two boards hang from the top edge: distance, speed and your chances on the left, score and flow on the right. News gets one board over the rider. On a phone they are drawn up while you ride; touch the top edge to see them. Settings, photo mode, help and your goals are on the pause board. Settings cover graphics, picture style, camera, light, weather, lens effects, music and effects volume, vibration, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; choose lower graphics if your device still struggles.
 
 Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
@@ -63,7 +63,7 @@ Each run begins in a cleared starter lane to give you a moment to find the contr
 
 A turn held on its edge stores energy. Change edges at the right moment and it comes back as a push down the hill. Hold on too long at speed and the edge breaks loose. A board stores more, skis turn quicker.
 
-**Flow** fills as you ride well: linked turns, flags, close passes and clean landings. It multiplies your score by up to ×4. Turns and flags carry it well past half; the rest takes lips, logs, tricks and close passes, and doing the same thing twice in a row brings half as much. Braking, skidding and drifting drain it, and a fall empties it.
+**Flow** fills the two ski tracks under your score as you ride well: linked turns, flags, close passes and clean landings. It multiplies your score by up to ×4. Turns and flags carry it well past half; the rest takes lips, logs, tricks and close passes, and doing the same thing twice in a row brings half as much. Braking, skidding and drifting drain it, and a fall empties it.
 
 **Flags** mark a good line. Each one taken in a row is worth more than the last, up to 200 points. Leave one behind and the line starts over.
 
@@ -79,9 +79,9 @@ In the air, your controls work on the trick while your flight keeps its momentum
 
 Logs have a balance meter. Steer gently toward the centre, brake to steady yourself, or tuck for a more valuable boardslide or ski slide. Jump off the log to add an aerial finish. A spin onto the log, the slide and the pop off are one continuous scored trick. Sliding off balance is recoverable, with a sketchy landing.
 
-The pending trick card shows what you are building; points bank on a safe landing. Fresh combinations grow your multiplier and earn a variety bonus. Repeating any of the last four combinations pays less, and repeated clean tricks hold the multiplier instead of increasing it. You have **11 seconds on the snow** to connect the next trick; the timer waits while airborne, sliding, paused or taking a photograph. A bail or expired chain leaves already banked points intact.
+The strip of felt over the rider shows what you are building; points bank on a safe landing. Fresh combinations grow your multiplier and earn a variety bonus. Repeating any of the last four combinations pays less, and repeated clean tricks hold the multiplier instead of increasing it. You have **11 seconds on the snow** to connect the next trick; the timer waits while airborne, sliding, paused or taking a photograph. A bail or expired chain leaves already banked points intact.
 
-A plate names the next feature and the next medal. Results include your best trick, highest multiplier, clean landings and variety, with a concrete suggestion for the next run. Six persistent skills reward clean technique, perfect takeoffs, log distance, variety and flow. The local journal keeps separate ski and snowboard scores; the endless-distance record stays independent.
+A board names the next feature and the next medal. Results include your best trick, highest multiplier, clean landings and variety, with a concrete suggestion for the next run. Six persistent skills reward clean technique, perfect takeoffs, log distance, variety and flow. The local journal keeps separate ski and snowboard scores; the endless-distance record stays independent.
 
 ### Come in from the cold
 
@@ -93,7 +93,7 @@ On the mountain, follow the lanterns to a refuge. Press **E** when you see the d
 
 ### A little room to recover
 
-Endless and Daily descents begin with **three chances**. A collision uses one chance and slows your rider, with **2.6 seconds of protection** to find your line again. You keep your distance and score. Ride **300 clean metres** to win one back: the spent marking under your distance fills up again as you go. A collision with your last chance ends the run; **Zen** remains an unlimited ride.
+Endless and Daily descents begin with **three chances**, the lanterns under your distance. A collision blows one out and slows your rider, with **2.6 seconds of protection** to find your line again. You keep your distance and score. Ride **300 clean metres** to win one back: the dark lantern fills with light again as you go. A collision with your last chance ends the run; **Zen** remains an unlimited ride.
 
 ### A wider mountain
 
@@ -212,9 +212,11 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/app.js`: input, game states, sound scenes, persistence, and interface integration.
 - `assets/audio/`: the score (`music/`) and sound effects (`sfx/`), encoded as MP3.
 - `tools/build.mjs`: allowlisted static packaging and release provenance.
-- `styles.css`: the whole interface. Trail signs, boards and the figures over the snow are drawn in CSS and inline SVG, scale with the window, and have their own layouts for tall, short and very small screens.
-- `tools/logotype.mjs`: draws the logotype as one skier's line. ENDLESS runs on into the first S of SLOPE, which becomes the post the signs hang on.
-- `assets/ui/`: the typeface and the riders' portraits.
+- `styles.css`: the layout of every screen, with its own arrangement for wide, tall, short and very small windows.
+- `src/dress.js` and `src/hours.js`: put the interface in the light it hangs in, the fire in the lodge and the hour on the mountain, and let the boards over the ride swing in the turns.
+- `assets/ui/`: the wood, rope, felt, paper and lanterns of the interface, and its two typefaces.
+- `tools/workshop/`: where those are made. Python scripts model and paint each piece, Blender's path tracer lights it on GitHub Actions, and `pack.py` writes the WebP files.
+- `tools/ride-sim.mjs`: rides thousands of simulated descents to measure how the game plays.
 - `tools/hearth/`: the source of the pixel typeface used until 0.16. It is no longer part of the game.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and hold still in photo mode and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
@@ -261,8 +263,12 @@ The living mountain includes five blended regions, procedural conifers, clearing
 
 ### Interface
 
-The interface borrows from the slopes: trail signs that point to the snow or back to the lodge, the markings and colours of real pistes, and the twin line of a pair of skis, which draws the logotype, the meters and your own run on the results board. The typeface is [Signika](https://github.com/googlefonts/Signika). The riders' portraits are cropped from the game's own frames.
+Everything on screen is something the lodge could have made. Painted boards lead to the snow, pine planks do the rest, dark oiled timber holds what you read, and paper keeps what you have done. A lit lantern is a chance you still have, or a setting that is on.
+
+The colours were measured in frames of the game: the timber, fire and plaid of the lodge, and ten hours of light and shade on the snow. In the lodge the interface is lit by the same fire as the room. On the mountain it takes the light of the hour, so a board is rose at dusk and blue under the moon.
+
+The lettering is Lodge Sign, a changed version of [Ranchers](https://fonts.google.com/specimen/Ranchers) by Pablo Impallari and Brenda Gallo with a wider word space. Everything that is read is set in [National Park](https://github.com/benhoepner/National-Park).
 
 ## License
 
-The source is licensed under [AGPL-3.0](LICENSE). The lodge uses [CC0 materials from Poly Haven](https://polyhaven.com/license) and the interface uses the typeface Signika under the [SIL Open Font License](assets/ui/signika-license.txt). See the [lodge art notes](docs/lodge/art-direction.md) for the individual sources, licenses and concept frames. The music was composed for this project with Suno, and the sound effects were generated for it with ElevenLabs.
+The source is licensed under [AGPL-3.0](LICENSE). The lodge uses [CC0 materials from Poly Haven](https://polyhaven.com/license) and the interface uses two typefaces under the SIL Open Font License: Lodge Sign, made from [Ranchers](assets/ui/ranchers-license.txt), and [National Park](assets/ui/national-park-license.txt). See the [lodge art notes](docs/lodge/art-direction.md) for the individual sources, licenses and concept frames. The music was composed for this project with Suno, and the sound effects were generated for it with ElevenLabs.

@@ -86,6 +86,23 @@ const FLOWS={
  async poster(view){for(const [seed,places] of [[77,[240,460,760,1180]],[42,[180,420,980,1500]],[7,[260,620,1120]]]){const p=await open(view,{timeOfDay:'day',weather:'clear',seed});await p.click('#zen');await p.pump();
   await p.evaluate(()=>{document.querySelector('.ui').style.visibility='hidden';window.__lab.renderer.photo={camera:'classic',zoom:1.55,panX:0,panZ:-3,exposure:.05,atmosphere:null,timeOfDay:'day',weather:'clear',lens:.2}});
   for(const m of places)if((await p.ride('poster-'+seed+'-'+m,at(m),{style:'{swing:6.4}'})).crashed)break;await p.done()}},
+ // The real rider, trees and flags on a plain ground, to be cut out and painted for the poster and the icon.
+ async studio(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:42,fx:false,quality:'ultra'});await p.click('#zen');await p.pump();
+  await p.evaluate(async()=>{document.querySelector('.ui').style.visibility='hidden';const {ortho,lookAt,mul}=await import('/src/math.js'),r=window.__lab.renderer,draw=r.draw.bind(r),none=new Float32Array();
+   r.draw=f=>{const s=window.__studio;if(!s)return draw(f);const aim=s.aim||[f.riderLine[0],f.riderLine[1]+(s.dy||0),f.riderLine[2]],D=30,a=s.yaw*Math.PI/180,b=s.pitch*Math.PI/180,eyeOffset=[Math.sin(a)*Math.cos(b)*D,Math.sin(b)*D,Math.cos(a)*Math.cos(b)*D],eye=aim.map((v,i)=>v+eyeOffset[i]),ratio=r.w/r.h,near=D-(s.deep||4),far=D+(s.deep||4),projection=ortho(s.vh*ratio,s.vh,near,far),vp=mul(projection,lookAt(eye,aim,[0,1,0]));
+    const keep=[r.chunkMeshes,r.modelMeshes,r.guestMeshes,r.landscapeMesh,r.forestMesh];r.chunkMeshes=r.guestMeshes=new Map();r.landscapeMesh=r.forestMesh=null;if(!s.models)r.modelMeshes=new Map();
+    draw({...f,clear:s.clear||[0,1,0],recovery:0,sky:null,sprites:{soft:none,glow:none},camera:{...f.camera,eye,aim,eyeOffset,vp,vh:s.vh,halfWidth:s.vh*ratio/2,near,far,lensScale:projection[5],projectionKind:'orthographic',up:[0,1,0]},post:{...f.post,mist:0,lens:0,dof:0,flare:0}});
+    [r.chunkMeshes,r.modelMeshes,r.guestMeshes,r.landscapeMesh,r.forestMesh]=keep};
+   window.__pose=(controls,seconds)=>{const run=window.__lab.run;for(let i=0;i<Math.round(seconds*60);i++){run.tick(1/60,controls(run,i/60));window.__lab.trail?.sample?.(run)}run.drain();return {air:+run.air.toFixed(2),edge:+(run.edge||0).toFixed(2),speed:+run.speed.toFixed(1),down:!!(run.recovery>0||run.fall)}};
+   window.__still=s=>{window.__studio=s;r.render(window.__lab.run,0,false)}});
+  const POSES={left:['r=>({steer:-1})',.62],right:['r=>({steer:1})',.62],tuck:['r=>({steer:0,tuck:true})',.9],brake:['r=>({steer:.35,brake:true})',.5],jump:['(r,t)=>({steer:0,jump:t<.05})',.42],grab:['(r,t)=>({steer:0,jump:t<.05,tuck:t>.16})',.52],swing:['(r,t)=>({steer:t<.5?-1:1})',.72]},ANGLES=[[24,14],[-24,14],[0,34],[28,34],[-28,34]];
+  let m=60;for(const [name,[controls,seconds]] of Object.entries(POSES)){m+=70;await p.evaluate(()=>{window.__studio=null});await p.evaluate(m=>window.__lab.ride(r=>r.distance>m&&!r.air&&!(r.recovery>0)&&r.world.nearby(r.x,r.z+14,15).filter(o=>o.radius>0&&Math.abs(o.x-r.x)<6).length===0,0),m);
+   const info=await p.evaluate(([c,s])=>window.__pose(eval('('+c+')'),s),[controls,seconds]);
+   for(const [yaw,pitch] of ANGLES){await p.evaluate(s=>window.__still(s),{yaw,pitch,vh:3.9,dy:.05,clear:[0,1,0]});await p.shot('studio-'+name+'-'+yaw+'-'+pitch,info)}}
+  // Single trees, a flag and a snow lip.
+  const things=await p.evaluate(()=>{const run=window.__lab.run,all=run.world.nearby(run.x,run.z+10,46),alone=o=>all.every(q=>q===o||Math.hypot(q.x-o.x,q.z-o.z)>4.2),pick=(t,n)=>all.filter(o=>o.type===t).sort((a,b)=>alone(b)-alone(a)).slice(0,n).map(o=>({type:t,x:o.x,y:o.y,z:o.z,scale:o.scale||1}));return [...pick('tree',4),...pick('marker',1),...pick('kicker',1)]});
+  for(const [i,o] of things.entries())for(const pitch of [8,34]){const tall=o.type==='tree'?7.4*o.scale:o.type==='marker'?3.2:7;await p.evaluate(s=>window.__still(s),{yaw:0,pitch,vh:tall*1.25,aim:[o.x,o.y+tall*.45*(o.type==='kicker'?0:1),o.z],models:true,deep:3.2,clear:o.type==='marker'?[0,1,0]:[1,0,1]});await p.shot('studio-'+o.type+i+'-'+pitch,o)}
+  await p.done()},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
 const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);

@@ -51,6 +51,70 @@ def make(b):
             for x, y in ((38, 62), (W - 38, 47)): eye(bpy, r, x, y, iron, size=4.6)
         finish('logo', r, 'fire', 128, extra=hang)
 
+    # ---- the app's icon ----------------------------------------------------------------------------
+    def icon(name, W=300, frame=True, small=False, rig='icon'):
+        """A shadow box: the peak, the run and the woods are sawn out and laid over each other. The line cut through
+        them from the summit down is the one a rider leaves behind, and it is lit. `small` is the same box for a
+        browser tab: a bigger peak, one broad line, no rider."""
+        def f():
+            from scipy.interpolate import CubicSpline
+            from scipy.spatial import cKDTree
+            M = 8 if frame else 0; r = Relief(W, W, M); x, y = r.X - W / 2 + 150, r.Y - W / 2 + 150; o = np.zeros_like(x); rng = np.random.default_rng(5)
+            if frame: R = 66; qx, qy = np.abs(x - 150) - (148 - R), np.abs(y - 150) - (148 - R); d = R - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0) + 1.3 * noise(x, y, 46, 46, 131) + .7 * noise(x, y, 15, 15, 132)
+            else: d = np.full_like(x, 60.)
+            r.inside = d > 0; wood, relief, late, fibre = grain(r, 131, 'log', 2.0, 0); wood = wood * 1.12; cut = .55 * fibre + .45 * late; r.z = 8 + 1.1 * cut; r.rgb = wood.copy(); r.rough[:] = .5; glow = np.zeros_like(x); warm = np.zeros(x.shape + (3,)); on_top = lambda m: (glow.__imul__(1 - m), warm.__imul__(1 - m[..., None]))
+            round_ = lambda t: np.sqrt(np.clip(1 - (1 - np.clip(t, 0, 1)) ** 2, 0, 1))
+            def lay(cover, z, colour, seed, worn=.10, edge=2.6, thick=.5):
+                """One sawn layer: its edge rounded with a knife, its face painted."""
+                m = cover > .5; r.z = np.where(m, z - edge * .8 * (1 - round_(dist(m) / edge)) + 1.1 * cut, r.z); r.rgb = np.where(m[..., None], wood * .9, r.rgb); on_top(m * 1.); return paint(r, colour, m * step(.2, 1.1, dist(m)), seed, worn, thick)
+            v = np.clip(y / 178, 0, 1)[..., None] + .05 * noise(x, y, 60, 7, 801)[..., None]; paint(r, mix(mix(lin('#141c4a'), lin('#343a85'), step(0, .55, v)), lin('#d98a90'), step(.52, 1.05, v)), np.ones_like(x), 131, .05)
+            if not small:
+                for sx, sy, sr in ((52, 58, 2.1), (78, 98, 1.5), (222, 48, 2.3), (252, 88, 1.6), (200, 84, 1.3), (40, 120, 1.5), (244, 118, 1.2), (100, 40, 1.5)): q = step(sr + .5, sr - .5, np.hypot(x - sx, y - sy)); r.rgb = mix(r.rgb, lin('#fff3d6'), q[..., None]); glow = np.maximum(glow, q * .8); warm = mix(warm, lin('#fff3d6'), q[..., None])
+            # A far ridge, then the peak with its light and its shaded side.
+            far = np.interp(x, [-20, 22, 50, 84, 210, 236, 262, 290, 330], [196, 150, 172, 146, 160, 134, 156, 140, 170]) + 3 * noise(x, o, 9, 1, 802); lay(y > far, 11, mix(lin('#a88fb8'), lin('#5b5aa6'), step(0, 40, y - far)[..., None]), 802)
+            k = 1.22 if small else 1.; px = 139 + (x - 139) / k; py = 44 + (y - (30 if small else 44)) / k; top = np.interp(px, [-30, 20, 52, 74, 96, 118, 134, 141, 160, 178, 196, 214, 232, 262, 330], [262, 208, 168, 150, 112, 76, 46, 44, 74, 96, 104, 136, 152, 190, 250]) + 2.6 * noise(px, o, 8, 1, 803) + 1.4 * noise(px, o, 3.4, 1, 804); m = py > top; depth = py - top
+            spine = 139 + (py - 46) * .10 + 11 * noise(py, o, 24, 1, 805) + 5 * noise(py, o, 8, 1, 806) + 3 * noise(px, py, 7, 7, 807); lit = step(-1.5, 1.5, px - spine); rib = step(.12, .5, noise(px * .8 + py * .55, py * .35 - px * .3, 17, 26, 808)); shade = mix(lin('#33408c'), lin('#7a7cc6'), step(10, 130, depth)[..., None]); sun = mix(lin('#fff0da'), lin('#eea08f'), step(15, 140, depth)[..., None])
+            lay(m, 17, mix(shade * (1 - .22 * rib[..., None]), sun * (1 - .16 * rib[..., None] * np.array([.5, 1, 1.])), lit[..., None]), 803, .12)
+            rock = m * step(.44, .60, .5 + .5 * noise(px * 1.1 + py * .5, py * .30, 13, 15, 809)) * step(34, 80, depth) * step(210, 150, py); r.rgb = mix(r.rgb, wood * .72, (rock * .85)[..., None]); r.z += 5 * m * np.clip(1 - np.abs(px - spine) / 46, 0, 1) * step(4, 30, depth) - 1.6 * rock
+            # The run, in the colours of the last light.
+            crest = np.interp(x, [-30, 0, 60, 120, 175, 240, 300, 330], [214, 206, 188, 186, 196, 190, 172, 166]) + 2 * noise(x, o, 40, 1, 810); m = y > crest; depth = y - crest; roll = .5 + .5 * noise(x * .8 - y * .5, y, 62, 34, 811); k = np.clip(.10 + .72 * roll + .42 * step(22, 0, depth) - .34 * step(30, 120, depth), 0, 1)[..., None]
+            lay(m, 24, mix(mix(lin('#40408b'), lin('#7a68a2'), step(0, .5, k)), lin('#e6bfc4'), step(.45, 1, k)), 810, .05, 7); r.z += m * 3 * roll
+            # The line: narrow at the summit, wide at your feet.
+            pts = [(143, 34, 3), (154, 62, 4.6), (146, 92, 6.4), (124, 118, 8.2), (110, 146, 10), (126, 172, 12), (170, 192, 14.5), (206, 214, 17.5), (202, 244, 21), (160, 272, 25), (124, 300, 29), (112, 340, 32)] if small else [(140, 52, 1.7), (150, 76, 2.4), (143, 100, 3.3), (124, 122, 4.2), (112, 146, 5.2), (126, 168, 6.4), (166, 184, 8.0), (206, 202, 10), (216, 228, 12.5), (186, 252, 14.5), (146, 264, 15.5)]
+            pts = np.array(pts, float); c = CubicSpline(np.arange(len(pts)), pts)(np.linspace(0, len(pts) - 1, 900)); dd, ii = cKDTree(c[:, :2]).query(np.stack([x.ravel(), y.ravel()], -1)); near = lambda a: a[ii].reshape(x.shape); dd, w = dd.reshape(x.shape), near(c[:, 2]); tan = np.gradient(c[:, :2], axis=0); s = np.sign((y - near(c[:, 1])) * near(tan[:, 0]) - (x - near(c[:, 0])) * near(tan[:, 1])) * dd / w
+            split = 0 * w if small else step(5, 8.5, w); half = mix(1., .33, split); mid = .66 * split; g = np.minimum(np.abs(s - mid), np.abs(s + mid)) / half; soft = .7 / (w * half); groove = step(1 + soft, 1 - soft, g) * (y > pts[0, 1] - 1); halo = np.exp(-np.clip(dd / w - .7, 0, None) * 1.25) * (y > pts[0, 1] - 4) * (1 - groove)
+            r.rgb = mix(r.rgb, lin('#ffab4e') * (.55 + .8 * r.rgb), (.66 * halo)[..., None]); r.z -= groove * np.clip(1 - g, 0, 1) * np.minimum(w * half * .8, 5); r.z += 1.3 * np.exp(-((np.abs(s) - 1.12) * w / 1.6) ** 2) * split * m; amber = mix(lin('#f2772f'), lin('#ffdf8a'), step(1., .15, g)[..., None]); r.rgb = mix(r.rgb, amber, groove[..., None]); r.rough = mix(r.rough, .35, groove); glow = np.maximum(glow, groove); warm = mix(warm, amber, groove[..., None]); glow = np.maximum(glow, .22 * halo); warm = np.where((groove < .5)[..., None] & (halo > .02)[..., None], lin('#ff9a3c') * halo[..., None], warm)
+            # The woods on both sides.
+            def spruce(cx, foot, h, seed):
+                yy = (y - (foot - h)) / h; q = np.zeros_like(x, bool); snowy = np.zeros_like(x); n = 5
+                for i in range(n):
+                    a, b_ = i / n * .84, (i + 1.55) / n * .84 if i < n - 1 else .95; u = (yy - a) / (b_ - a); wide = h * (.075 + .055 * i) * np.clip(u, 0, 1) ** .85; on = (np.abs(x - cx) < wide * (1 + .20 * noise(x, y, 4.2, 6, seed + i))) & (u > 0) & (u < 1 - .14 * np.abs(x - cx) / np.maximum(wide, 1)); q |= on; snowy = np.where(on, step(.72, .30, u + .30 * noise(x, y, 5, 5, seed + 20 + i)), snowy)
+                q |= (np.abs(x - cx) < h * .028) & (yy > .9) & (yy < 1.03); r.z = np.where(q, 33 - 3.4 * (1 - round_(dist(q) / 3.4)) + 2.2 * snowy, r.z); cold = mix(lin('#101f3a'), lin('#1f4a4d'), (.5 + .5 * noise(x, y, 6, 9, seed + 40))[..., None]); white = mix(lin('#6a6fc0'), lin('#f6d3cc'), step(-.3, .5, (x - cx) / (h * .2))[..., None]); r.rgb = np.where(q[..., None], mix(cold, white, (snowy * .92)[..., None]), r.rgb); r.rough = np.where(q, .6, r.rough); on_top(q * 1.)
+            for p in (((18, 292, 128, 860), (288, 290, 136, 880)) if small else ((66, 234, 60, 820), (254, 226, 56, 830), (34, 262, 96, 840), (278, 262, 104, 850), (10, 300, 112, 860), (252, 302, 82, 870), (300, 312, 112, 880), (56, 314, 74, 890))): spruce(*p)
+            # The rider: a carved figure, painted, at the near end of the line.
+            def part(sd, z, h, colour, soft=3.):
+                q = sd < 0; r.z = np.where(q, z + h * round_(-sd / soft), r.z); r.rgb = np.where(q[..., None], (lin(colour) if isinstance(colour, str) else colour) * (.94 + .08 * fibre[..., None]) * mix(.42, 1, step(0, .75, -sd))[..., None], r.rgb); r.rough = np.where(q, .42, r.rough); on_top(q * 1.)
+            def limb(p, q, a, b): p, q = np.array(p, float), np.array(q, float); t = np.clip(((fx - p[0]) * (q[0] - p[0]) + (fy - p[1]) * (q[1] - p[1])) / ((q - p) @ (q - p)), 0, 1); return (np.hypot(fx - p[0] - t * (q[0] - p[0]), fy - p[1] - t * (q[1] - p[1])) - mix(a, b, t)) * F
+            if not small:
+                F, cx, cy = .86, 126, 238; a = math.radians(-7); ux, uy = (x - cx) / F, (y - cy) / F
+                for i in range(46): t = rng.uniform(0, 1); a_ = rng.uniform(-.9, .15); L = 16 + 44 * t; sx, sy = cx + 30 * F + L * math.cos(a_), cy + 33 * F + L * math.sin(a_) * .8; part(np.hypot(x - sx, y - sy) - rng.uniform(1.0, 4.2) * (1.15 - t), 30, 4, mix(lin('#fff8ee'), lin('#f6c7c0'), rng.uniform(0, 1)), 2.)
+                fx, fy = ux, uy; bow = 5.5 * (ux / 44) ** 4; fy = uy + .16 * ux + bow; part(limb((-43, 41), (43, 41), 4.6, 4.6), 34, 4, '#e2622a'); part(np.maximum(limb((-43, 41), (43, 41), 4.6, 4.6), (np.abs(ux + 34) - 5) * F), 38, 0, '#ffdf8a'); part(np.maximum(limb((-43, 41), (43, 41), 4.6, 4.6), (np.abs(ux - 34) - 5) * F), 38, 0, '#22495e')
+                fx, fy = ux * math.cos(a) + uy * math.sin(a), -ux * math.sin(a) + uy * math.cos(a)
+                part(limb((26, 11), (20, 28), 7.2, 6.6), 37, 7, '#2b6079'); part(limb((8, 0), (26, 11), 8.6, 7.4), 38, 8, '#336f8a'); part(limb((21, 31), (27, 33), 6.4, 5.6), 38, 6, '#8a4a26')
+                part(limb((-25, 15), (-19, 32), 7.4, 6.8), 39, 7, '#2b6079'); part(limb((-2, 0), (-25, 15), 8.8, 7.6), 40, 8, '#3b7d99'); part(limb((-20, 36), (-27, 38), 6.6, 5.8), 40, 6, '#8a4a26')
+                part(limb((11, -33), (30, -27), 6.6, 6.0), 39, 7, '#a92c18'); part(limb((30, -27), (44, -13), 6.0, 5.4), 40, 7, '#b8321b'); part(limb((45, -11), (48, -7), 6.0, 5.6), 41, 7, '#a46a3d')
+                body = limb((4, -4), (-3, -33), 13.2, 14.6); part(body, 41, 9, '#cf3a1f', 5.); part(np.maximum(body, (np.abs(fy + 22 + .12 * fx) - 3.4) * F), 45, 4.5, '#fff3d6', 5.)
+                part(limb((-13, -33), (-33, -31), 6.8, 6.2), 45, 7, '#d8431f'); part(limb((-33, -31), (-48, -41), 6.2, 5.6), 46, 7, '#d8431f'); part(limb((-50, -43), (-53, -47), 6.2, 5.6), 47, 7, '#a46a3d')
+                part(limb((6, -47), (25, -56), 4.4, 3.6), 43, 5, '#f3e2c2'); part(limb((25, -56), (42, -52), 3.6, 3.0), 43, 5, '#fff3d6'); head = (np.hypot(fx + 5, fy + 61) - 15) * F; part(head, 45, 10, '#e2a273', 9.)
+                part(limb((-16, -46), (6, -47), 5.6, 5.6), 50, 6, '#fff3d6'); part(np.minimum(limb((8, -66), (9, -57), 3.4, 2.4), limb((-19, -66), (-19, -59), 3., 2.)), 52, 3, '#5a2c14'); hat = np.maximum(np.hypot(fx + 5, (fy + 66) * .94) - 17.4, fy + 67 - .06 * fx) * F; part(hat, 50, 9, '#f2b32e', 7.); part(limb((-21, -66), (11, -68), 4.2, 4.2), 55, 5, '#fff3d6'); part((np.hypot(fx + 4, fy + 88) - 7.2) * F, 54, 8, '#fff3d6', 6.)
+                for ex in (-12, -1): part((np.hypot(fx - ex, (fy + 57.5) * .8) - 1.9) * F, 56, 1, '#170200', 1.)
+                part((np.hypot(fx + 17, (fy + 53) * 1.3) - 2.2) * F, 55, 1, '#e2805a', 1.); part((np.hypot(fx - 4, (fy + 53) * 1.3) - 2.2) * F, 55, 1, '#e2805a', 1.)
+            if frame:                                   # the box itself: its rim is bare wood, cut with a knife
+                rw = 15 if small else 10.5; e = d + .9 * noise(x, y, 12, 12, 812); rim = step(rw + .5, rw - .5, e); r.z = mix(r.z, 47 + 7 * round_(np.minimum(d, np.maximum(rw - e, 0) + .5) / (rw * .5)) + 1.4 * cut, rim); r.rgb = mix(r.rgb * mix(.45, 1, step(rw - .5, rw + 7, e))[..., None], wood * 1.5, rim[..., None]); r.rough = mix(r.rough, .5, rim); on_top(rim)
+            r.emit = r.rgb * .30 * (1 - np.clip(glow, 0, 1)[..., None]) + warm * .9; return r
+        P[name] = lambda: finish(name, f(), rig, 160); return f
+    P['icon?'], P['icon-small?'], P['icon-full?'] = icon('icon'), icon('icon-small', small=True), icon('icon-full', 340, False)
+
     # Trail boards. The place is painted on them; a glaze of its own colour keeps the name in the clear, and the
     # name is cut in, filled with white and given a sign-writer's shade.
     PLACE = {'endless': ('endless.jpg', (.49, .50), '#0c2f3a', 1.20), 'daily': ('daily.jpg', (.50, .36), '#1c4179', .92), 'zen': ('zen.jpg', (.50, .42), '#4b3767', 1.20), 'park': ('tricks.jpg', (.50, .60), '#8c2f12', .98)}

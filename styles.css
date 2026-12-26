@@ -334,7 +334,7 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
 .touch-controls{display:none}
 @media(any-pointer:coarse){
  /* How to steer is told down where the thumbs are, clear of the rider. */
- .play-hint{position:absolute;top:calc(68cqh - 90px)}
+ .play-hint{position:absolute;left:50%;top:calc(68cqh - 90px);width:max-content;max-width:min(350px,calc(100cqw - 24px));translate:-50%}
  .buttons .touch-controls{position:absolute;left:var(--el);right:var(--er);bottom:var(--eb);display:flex;justify-content:space-between;align-items:flex-end;user-select:none;-webkit-user-select:none}
  .touch-controls>div{display:flex;gap:clamp(6px,2cqw,12px)}
  .touch-controls .disc{--d:clamp(50px,16cqw,70px);touch-action:none}
@@ -639,6 +639,10 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 @container (aspect-ratio>11/10) and (max-width:760px){
  .park-guide{padding:10px 20px 12px}
  .park-feature-row{font-size:19px}
+ .keys{margin-top:30px}
+ .trick-card{padding:11px 28px 12px 22px}
+ .trick-top{gap:8px;font-size:13px;white-space:nowrap}
+ .trick-card>strong{font-size:19px}
 }
 
 /* Tall screens: the name hangs over the hearth, the lodge keeps the middle, and the boards hang from a beam below it. */
@@ -781,7 +785,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hud-line{display:none}
  .distance-panel>.slab,.score-panel>.slab{min-height:7em}
  body[data-state=playing] .topbar{top:116px}
- .play-hint{top:calc(100cqh - 104px)}
+ .play-hint{top:calc(100cqh - 104px);max-width:min(460px,calc(100cqw - 24px))}
  .bonus{margin-top:12px}
  .park-guide>:not(.park-feature-row),.trick-card>small{display:none}
  .hud-centre>.slab,.toast,.trick-card{margin-top:14px}
