@@ -93,7 +93,7 @@ test('a spin onto a rail survives into its combo, while an upside-down catch bai
  const onto=approach(rail,18,0);onto.air=.5;onto.vy=-1;onto.airTime=.5;onto.spin=Math.PI;
  onto.ridePark(.1);assert.equal(onto.grind?.id,rail.id);assert.equal(onto.switchRiding,true);
  const events=ride(onto,5,()=>({}),(_,e)=>e.includes('trick'));
- assert.ok(events.includes('trick'));assert.match(onto.lastTrickName,/180 on · Rail slide/);assert.equal(onto.railEntrySpin,0);
+ assert.ok(events.includes('trick'));assert.match(onto.lastTrickName,/180 on · Log slide/);assert.equal(onto.railEntrySpin,0);
  const upside=approach(rail,18,0);upside.air=.5;upside.vy=-1;upside.airTime=.5;upside.flip=Math.PI;upside.ridePark(.1);
  assert.ok(upside.drain().includes('bail'));assert.equal(upside.grind,null);assert.equal(upside.score,0);
 });

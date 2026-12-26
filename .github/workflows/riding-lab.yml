@@ -31,7 +31,7 @@ jobs:
           p=${{ matrix.part }}
           case ${{ matrix.job }} in
             idle) node tools/ride-sim.mjs bots --kind idle --seeds 1-60 --km 3 --out out/idle.json;;
-            search) a=$(( (p-1)*7+1 )); b=$(( p*7 )); node tools/ride-sim.mjs search --seeds $a-$b --km 10 --gear board --out out/search-$p.json;;
+            search) a=$(( (p-1)*7+1 )); b=$(( p*7 )); node tools/ride-sim.mjs search --seeds $a-$b --km 10 --gear board --out out/search-$p.json; node tools/ride-sim.mjs sight --seeds $a-$b --km 10 --speed 22,27,31 --out out/sight-$p.json;;
             *) a=$(( (p-1)*10+1 )); b=$(( p*10 )); node tools/ride-sim.mjs bots --kind ${{ matrix.job }} --seeds $a-$b --km 12 --out out/${{ matrix.job }}-$p.json;;
           esac
       - uses: actions/upload-artifact@v4
@@ -76,6 +76,7 @@ jobs:
           node tools/ride-sim.mjs dodge --out out/dodge.json | tee out/dodge.txt
           node tools/ride-sim.mjs cost --out out/cost.json | tee out/cost.txt
           node tools/ride-sim.mjs same --seeds 1-4 | tee out/same.txt
+          node tools/ride-sim.mjs trail --seeds 1-60 --out out/trail.json | tee out/trail.txt
           npm test > out/tests.txt 2>&1 || echo "tests failed" | tee -a out/tests.txt
           npm run build > out/build.txt 2>&1 || echo "build failed" | tee -a out/build.txt
           tail -n 25 out/tests.txt; tail -n 5 out/build.txt

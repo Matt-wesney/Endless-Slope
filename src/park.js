@@ -104,7 +104,7 @@ export function trickPoints({spins=0,onSpins=0,flips=0,grab=0,rail=0,air=0,railS
 export function trickName({spins=0,onSpins=0,flips=0,grab=0,rail=0,direction=0,grabName:grabLabel='',railStyle='',switch:fromSwitch=false}){
  const parts=[];
  if(rail>=2&&onSpins)parts.push(String(onSpins*180)+' on');
- if(rail>=2)parts.push(railStyle||'Rail slide');
+ if(rail>=2)parts.push(railStyle||'Log slide');
  if(spins)parts.push((direction?(direction>0?'Frontside ':'Backside '):'')+String(spins*180));
  if(flips)parts.push(flips>1?(flips===2?'Double':'Triple')+' backflip':'Backflip');
  if(grab>=.3)parts.push(grabLabel||'Grab');

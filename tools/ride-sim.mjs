@@ -2,7 +2,9 @@
 // course, the time a dodge takes and the cost of a tick. No browser, no pictures.
 //   node tools/ride-sim.mjs bots   --seeds 1-60 [--gear ski|board|both] [--km 12]
 //   node tools/ride-sim.mjs search --seeds 1-40 --km 10
-//   node tools/ride-sim.mjs dodge | rhythm | cost | same
+//   node tools/ride-sim.mjs sight --seeds 1-12 --km 6
+//   node tools/ride-sim.mjs trail --seeds 1-60
+//   node tools/ride-sim.mjs dodge | cost | same
 // --src <folder> rides another checkout, to compare a change with the game before it.
 // --out <file> also writes the figures as JSON.
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -58,7 +60,7 @@ class Rider{
   return this.keys;
  }
  expect(){
-  const r=this.run,e=edgeOf(r),dt=1/30;let x=r.x,z=r.z,t=r.time,i=0,keys=this.keys;
+  const r=this.run,e=edgeOf(r),dt=this.game.STEP;let x=r.x,z=r.z,t=r.time,i=0,keys=this.keys;
   const end=r.time+this.delay;
   while(t<end-1e-6){while(i<this.queue.length&&this.queue[i].at<=t)keys=this.queue[i++].keys;turn(this.game,e,keys.steer||0,dt,r.speed,r.gear,keys.brake);x+=Math.sin(e.heading)*r.speed*dt;z+=Math.cos(e.heading)*r.speed*dt;t+=dt}
   return {x,z,e,keys,speed:r.speed};
@@ -154,12 +156,12 @@ class Idle{input(){return {}}}
 export const RIDERS={idle:Idle,cautious:Cautious,rhythmic:Rhythmic};
 
 export function ride(game,kind,seed,{gear='board',mode='endless',km=12,watch=null}={}){
- const run=new game.Run(seed,gear,mode),bot=new RIDERS[kind](game,run),count={};let speed=0,ticks=0,flow=0,load=0;
+ const run=new game.Run(seed,gear,mode),bot=new RIDERS[kind](game,run),count={};let speed=0,ticks=0,flow=0,load=0,fullAt=null,full=0;
  while(!run.crashed&&!run.finished&&run.distance<km*1000&&ticks<120*60*30){
-  run.tick(game.STEP,bot.input());ticks++;speed+=run.speed;flow+=run.flow||0;load+=run.load||0;
+  run.tick(game.STEP,bot.input());ticks++;speed+=run.speed;flow+=run.flow||0;load+=run.load||0;if(run.inFlow){fullAt??=run.time;full++}
   for(const e of run.events.splice(0)){count[e]=(count[e]||0)+1;watch?.(e,run)}
  }
- return {seed,gear,kind,distance:Math.round(run.distance),score:Math.round(run.score),perKm:Math.round(run.score/run.distance*1000),time:+run.time.toFixed(1),speed:+(speed/ticks).toFixed(1),down:+(run.z/run.time).toFixed(1),flow:+(flow/ticks).toFixed(2),load:+(load/ticks).toFixed(2),crashed:run.crashed,crashes:run.crashes,bails:run.bails,tricks:run.tricks,bestLine:run.feats?.line,count,state:[run.x,run.z,run.score,run.heading]};
+ return {seed,gear,kind,distance:Math.round(run.distance),score:Math.round(run.score),perKm:Math.round(run.score/run.distance*1000),time:+run.time.toFixed(1),speed:+(speed/ticks).toFixed(1),down:+(run.z/run.time).toFixed(1),flow:+(flow/ticks).toFixed(2),load:+(load/ticks).toFixed(2),fullAt:fullAt&&+fullAt.toFixed(1),full:+(full/ticks).toFixed(2),held:+(run.feats?.flowTime||0).toFixed(1),bestTrick:run.bestTrick,feats:run.feats,crashed:run.crashed,crashes:run.crashes,bails:run.bails,tricks:run.tricks,bestLine:run.feats?.line,count,state:[run.x,run.z,run.score,run.heading]};
 }
 
 // --- is there always a way through? ---------------------------------------------------------------------
@@ -191,6 +193,78 @@ export function search(game,seed,{gear='board',km=10,speed=31,half=2.2,from=60,s
  return {seed,gear,ok:true,narrowest};
 }
 
+// --- how much there is to ride ----------------------------------------------------------------------------
+// The share of screens with something solid in the lane, a lip or a log, and the longest stretch of
+// nothing but snow and flags. One screen of the default view shows about 45 m of slope.
+export const RANGES=[[130,600],[600,1500],[1500,3000],[3000,6000]];
+export function trail(game,seed,{ranges=RANGES,screen=45}={}){
+ const run=new game.Run(seed,'board'),spans=[];
+ for(let k=0;k<=Math.ceil(ranges.at(-1)[1]/game.CHUNK)+1;k++){
+  run.world.ensure(k*game.CHUNK);
+  for(const o of run.world.chunks.get(k).items){
+   const u=Math.abs(o.x-game.route(o.z,seed)),log=o.type==='rail'?game.RAIL.length/2:0;
+   if(o.natural)spans.push([o.z-(log||game.KICKERS[o.variant].length),o.z+log,o.type]);
+   else if(o.radius&&u-o.radius<8.05)spans.push([o.z-Math.min(o.radius,1),o.z+Math.min(o.radius,1),o.type]);
+  }
+ }
+ spans.sort((a,b)=>a[0]-b[0]);
+ return ranges.map(([from,to])=>{
+  let full=0,all=0,empty=0,at=0,end=from;
+  for(let z=from;z+screen<=to;z+=3){all++;if(spans.some(([a,b])=>a<z+screen&&b>z))full++}
+  for(const [a,b] of spans){if(a>end&&end<to&&a-end>empty){empty=a-end;at=end}end=Math.max(end,b)}
+  return {from,to,share:full/all,empty:Math.round(empty),at:Math.round(at)};
+ });
+}
+
+// --- can whatever comes into view be avoided? -------------------------------------------------------------
+// A rider holds any line in the lane until something on it comes into view, takes `delay` seconds to
+// react and may then use the keys as they like. Lists the places where that is not enough.
+export function sight(game,seed,{gear='board',km=6,speed=31,delay=.25,view=VIEW-1,body=.72,from=0,across=.5}={}){
+ const run=new game.Run(seed,gear),{route}=game,caught=[],lines=[];let met=0;
+ for(let u=-7;u<=7;u+=across)lines.push({u,free:0});
+ for(let z=from+20;z<km*1000;z+=.5){
+  if(z%24===20)run.world.ensure(z);
+  const near=ahead(game,run,z-2.6,z+2.6),middle=route(z,seed);
+  for(const line of lines){
+   const x=middle+line.u,hit=near.find(o=>Math.abs(o.x-x)<4&&room(game,o,x,z)<body);
+   if(!hit){line.free+=.5;continue}
+   if(line.free>=view){met++;if(!dodges(game,run,line.u,z-view,speed,gear,delay,view+7,body))caught.push({z:Math.round(z),u:line.u,type:hit.type,id:hit.id})}
+   line.free=0;
+  }
+ }
+ return {seed,gear,speed,met,caught};
+}
+function dodges(game,run,u,from,speed,gear,delay,length,body){
+ // The line is held until the rider reacts, so the ride proper begins a reaction further down.
+ const {route}=game,seed=run.seed,dt=1/60,end=from+length,begin=from+delay*speed,slope=Math.atan((route(begin+3,seed)-route(begin-3,seed))/6);
+ const near=ahead(game,run,from-1,from+length+3).filter(o=>Math.abs(o.x-route(o.z,seed))-o.radius<9);
+ // One step of the ride. False once it hits something or leaves the trail.
+ const move=(s,steer)=>{
+  turn(game,s.e,steer,dt,speed,gear);s.x+=Math.sin(s.e.heading)*speed*dt;s.z+=Math.cos(s.e.heading)*speed*dt;
+  if(Math.abs(s.x-route(s.z,seed))>8.6)return false;
+  for(const o of near)if(Math.abs(o.z-s.z)<2.8&&Math.abs(o.x-s.x)<4&&room(game,o,s.x,s.z)<body)return false;
+  return true;
+ };
+ const start=()=>({x:route(begin,seed)+u,z:begin,e:{heading:slope,yaw:0,load:0,skid:0,side:0,rest:1,strain:0,rebound:0}});
+ // A swerve and its counter-steer settle nearly every case.
+ for(const side of [-1,1])for(let hold=.08;hold<.75;hold+=.09)for(const back of [.12,.24,.4]){
+  const s=start();let t=0,ok=true;
+  while(ok&&s.z<end){ok=move(s,t<hold?side:t<hold+back?-side:0);t+=dt}
+  if(ok)return true;
+ }
+ let layer=[start()];
+ while(layer.length){
+  const next=new Map();
+  for(const was of layer)for(const steer of [-1,0,1]){
+   const s={x:was.x,z:was.z,e:{...was.e}};if(!(move(s,steer)&&move(s,steer)&&move(s,steer)))continue;
+   if(s.z>end)return true;
+   const key=Math.round((s.x-route(s.z,seed))*4)*64+Math.round(s.e.heading*8)*4+s.e.side+1;if(!next.has(key))next.set(key,s);
+  }
+  layer=[...next.values()];
+ }
+ return false;
+}
+
 // Seconds to move `metres` sideways from a straight run on packed snow, at a held speed.
 export function dodge(game,gear,speed,metres){
  let sum=0,n=0;
@@ -209,7 +283,7 @@ const median=list=>list.slice().sort((a,b)=>a-b)[Math.floor(list.length/2)];
 const mean=list=>list.reduce((a,b)=>a+b,0)/list.length;
 export function summary(rides){
  const d=rides.map(r=>r.distance);
- return {rides:rides.length,median:median(d),shortest:Math.min(...d),longest:Math.max(...d),perKm:Math.round(rides.reduce((a,r)=>a+r.score,0)/rides.reduce((a,r)=>a+r.distance,0)*1000),speed:+mean(rides.map(r=>r.speed)).toFixed(1),down:+mean(rides.map(r=>r.down)).toFixed(1),flow:+mean(rides.map(r=>r.flow)).toFixed(2),under800:d.filter(v=>v<800).length,over1500:d.filter(v=>v>=1500).length,crashes:+(rides.reduce((a,r)=>a+r.crashes,0)/rides.reduce((a,r)=>a+r.distance,0)*1000).toFixed(2)};
+ return {rides:rides.length,median:median(d),shortest:Math.min(...d),longest:Math.max(...d),perKm:Math.round(rides.reduce((a,r)=>a+r.score,0)/rides.reduce((a,r)=>a+r.distance,0)*1000),speed:+mean(rides.map(r=>r.speed)).toFixed(1),down:+mean(rides.map(r=>r.down)).toFixed(1),flow:+mean(rides.map(r=>r.flow)).toFixed(2),firstFull:median(rides.map(r=>r.fullAt??9999)),inFull:+mean(rides.map(r=>r.full||0)).toFixed(2),held:median(rides.map(r=>r.held||0)),under800:d.filter(v=>v<800).length,over1500:d.filter(v=>v>=1500).length,crashes:+(rides.reduce((a,r)=>a+r.crashes,0)/rides.reduce((a,r)=>a+r.distance,0)*1000).toFixed(2)};
 }
 
 async function main(argv){
@@ -225,6 +299,12 @@ async function main(argv){
   figures.found=seeds.flatMap(seed=>gears.map(gear=>search(game,seed,{gear,km})));
   for(const f of figures.found)console.log(JSON.stringify(f));
   if(figures.found.some(f=>!f.ok)){console.error('no way through');process.exitCode=1}
+ }else if(job==='sight'){
+  figures.sight=seeds.flatMap(seed=>gears.flatMap(gear=>flag('speed','22,31').split(',').map(speed=>sight(game,seed,{gear,km,speed:+speed}))));
+  for(const speed of new Set(figures.sight.map(f=>f.speed))){const f=figures.sight.filter(f=>f.speed===speed),caught=f.flatMap(v=>v.caught);console.log(speed+' m/s: met',f.reduce((a,v)=>a+v.met,0),'caught',caught.length,JSON.stringify(caught.slice(0,12)))}
+ }else if(job==='trail'){
+  const rows=seeds.map(seed=>trail(game,seed));figures.trail=RANGES.map(([from,to],i)=>{const r=rows.map(v=>v[i]),worst=r.reduce((a,b)=>b.empty>a.empty?b:a);return {from,to,share:+mean(r.map(v=>v.share)).toFixed(3),least:+Math.min(...r.map(v=>v.share)).toFixed(2),empty:worst.empty,at:worst.at,seed:seeds[r.indexOf(worst)]/7919}});
+  for(const f of figures.trail)console.log(`${f.from}-${f.to} m: ${(f.share*100).toFixed(0)}% of screens hold something (least ${(f.least*100).toFixed(0)}%), longest empty run ${f.empty} m (seed ${f.seed} at ${f.at} m)`);
  }else if(job==='dodge')for(const gear of ['ski','board'])for(const speed of [14,20,28]){const row=[1,2,3,4,6].map(m=>dodge(game,gear,speed,m));figures[gear+speed]=row;console.log(gear,speed+' m/s',row.join(' '))}
  else if(job==='cost'){
   const runs=seeds.slice(0,6).map(seed=>new game.Run(seed,'board'));let ticks=0,worst=0;const start=performance.now();
