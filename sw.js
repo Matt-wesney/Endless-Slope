@@ -6,7 +6,7 @@ const PATHS=['./','./index.html','./styles.css','./favicon.svg','./favicon.ico',
  './src/lodge-model.js','./src/lodge-renderer.js','./src/lodge-shaders.js','./src/lodge-light.js','./assets/lodge/lighting.bin',
  './assets/lodge/rough-wood.webp','./assets/lodge/wood-floor.webp','./assets/lodge/rock-boulder-dry.webp','./assets/lodge/brown-leather.webp',
  './assets/lodge/wool-boucle.webp','./assets/lodge/rock-wall-08.webp','./assets/lodge/snow-02.webp',
- './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/post.js','./src/world.js','./src/scenery.js','./src/alpine-wilds.js','./src/mountain-life.js','./src/sculpt.js','./src/lodge.js','./src/rider.js','./src/rider-model.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./src/park.js','./src/park-progress.js','./src/park-ui.js','./src/trail-map.js','./src/goals.js','./src/features.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png',
+ './src/boot.js','./src/app.js','./src/assets.js','./src/audio.js','./src/math.js','./src/renderer.js','./src/camera.js','./src/landscape.js','./src/shaders.js','./src/post.js','./src/world.js','./src/scenery.js','./src/alpine-wilds.js','./src/mountain-life.js','./src/sculpt.js','./src/lodge.js','./src/rider.js','./src/rider-model.js','./src/tracks.js','./src/weather.js','./src/terrain.js','./src/terrain.worker.js','./src/chunk-stream.js','./src/challenge.js','./src/park.js','./src/park-progress.js','./src/park-ui.js','./src/trail-map.js','./src/dress.js','./src/hours.js','./src/goals.js','./src/features.js','./assets/icons/icon-192.png','./assets/icons/icon-512.png',
  './assets/audio/music/basecamp.mp3','./assets/audio/music/descent-1.mp3','./assets/audio/music/descent-2.mp3','./assets/audio/music/zen.mp3','./assets/audio/music/park-1.mp3','./assets/audio/music/park-2.mp3',
  './assets/audio/sfx/summit-loop.mp3',
  './assets/audio/sfx/pines-loop.mp3',
@@ -66,7 +66,16 @@ const PATHS=['./','./index.html','./styles.css','./favicon.svg','./favicon.ico',
  './assets/audio/sfx/jump-1.mp3','./assets/audio/sfx/jump-2.mp3','./assets/audio/sfx/jump-3.mp3','./assets/audio/sfx/land-1.mp3','./assets/audio/sfx/land-2.mp3','./assets/audio/sfx/land-3.mp3','./assets/audio/sfx/spin-1.mp3','./assets/audio/sfx/spin-2.mp3','./assets/audio/sfx/collect-1.mp3',
  './assets/audio/sfx/near-1.mp3','./assets/audio/sfx/near-2.mp3','./assets/audio/sfx/near-3.mp3','./assets/audio/sfx/brake-1.mp3','./assets/audio/sfx/brake-2.mp3','./assets/audio/sfx/stumble-1.mp3','./assets/audio/sfx/stumble-2.mp3','./assets/audio/sfx/crash-1.mp3','./assets/audio/sfx/crash-2.mp3',
  './assets/audio/sfx/recovered-1.mp3','./assets/audio/sfx/region-1.mp3','./assets/audio/sfx/click-1.mp3','./assets/audio/sfx/start-1.mp3','./assets/audio/sfx/shutter-1.mp3','./assets/audio/sfx/best-1.mp3','./assets/audio/sfx/results-1.mp3','./assets/audio/sfx/launch-1.mp3','./assets/audio/sfx/launch-2.mp3','./assets/audio/sfx/stomp-1.mp3','./assets/audio/sfx/stomp-2.mp3','./assets/audio/sfx/grab-1.mp3','./assets/audio/sfx/grab-2.mp3','./assets/audio/sfx/flip-1.mp3','./assets/audio/sfx/flip-2.mp3','./assets/audio/sfx/railon-1.mp3','./assets/audio/sfx/railon-2.mp3','./assets/audio/sfx/bail-1.mp3','./assets/audio/sfx/cheer-1.mp3','./assets/audio/sfx/cheer-2.mp3','./assets/audio/sfx/medal-1.mp3',
- './assets/ui/signika.woff2','./assets/ui/signika-license.txt','./assets/ui/finn.webp','./assets/ui/mira.webp'];
+ './assets/ui/banner.webp','./assets/ui/beam.webp','./assets/ui/finn.webp','./assets/ui/gear-board.webp','./assets/ui/gear-ski.webp',
+ './assets/ui/key.webp','./assets/ui/knob.webp','./assets/ui/lantern-out.webp','./assets/ui/lantern.webp','./assets/ui/lodge-sign.woff2',
+ './assets/ui/logo.webp','./assets/ui/map.webp','./assets/ui/mira.webp','./assets/ui/national-park-license.txt','./assets/ui/national-park.woff2',
+ './assets/ui/panel.webp','./assets/ui/paper.webp','./assets/ui/pegs.webp','./assets/ui/pennant.webp','./assets/ui/pin-bronze.webp',
+ './assets/ui/pin-gold.webp','./assets/ui/pin-silver.webp','./assets/ui/plank-b.webp','./assets/ui/plank-dark.webp','./assets/ui/plank-log.webp',
+ './assets/ui/plank.webp','./assets/ui/post.webp','./assets/ui/ranchers-license.txt','./assets/ui/ride-daily.webp','./assets/ui/ride-endless.webp',
+ './assets/ui/ride-park.webp','./assets/ui/ride-zen.webp','./assets/ui/roof.webp','./assets/ui/rope.webp','./assets/ui/slice.webp',
+ './assets/ui/small-daily.webp','./assets/ui/small-endless.webp','./assets/ui/small-park.webp','./assets/ui/small-zen.webp','./assets/ui/snow-b.webp',
+ './assets/ui/snow.webp','./assets/ui/tag.webp','./assets/ui/trail-daily.webp','./assets/ui/trail-endless.webp','./assets/ui/trail-park.webp',
+ './assets/ui/trail-zen.webp'];
 const scope=self.registration.scope;
 const index=new URL('./index.html',scope).href,root=new URL('./',scope).href;
 const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));

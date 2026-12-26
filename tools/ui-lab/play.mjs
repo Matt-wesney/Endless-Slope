@@ -57,11 +57,17 @@ async function open(view,settings={}){
  page.shot=async(name,note='')=>{await new Promise(r=>setTimeout(r,650));await page.screenshot({path:out+'/'+view+'-'+name+'.png'});report.push(view+' '+name+' '+(typeof note==='string'?note:JSON.stringify(note)))};
  // Ride until a test on the run is met, then draw one frame.
  page.ride=async(name,goal,{warm=1.6,style='null'}={})=>{const info=await page.evaluate(([goal,warm,style])=>{window.__style=eval('('+style+')');return window.__lab.ride(eval('('+goal+')'),warm)},[goal,warm,style]);for(let i=0;i<3;i++)await page.pump();await page.shot(name,info);return info};
+ // However the ride ended: a rider still up is paused first and then ends the run, a crash leads to the results by itself.
+ page.finish=async()=>{
+  if(await page.evaluate(()=>window.__lab.state==='playing'&&!window.__lab.run.crashed)){await page.keyboard.press('Escape');await page.pump(200);await page.shot('pause');await page.click('#end-run')}
+  for(let i=0;i<240&&await page.evaluate(()=>window.__lab.state!=='results');i++)await page.pump(33);
+  await page.pump();await new Promise(r=>setTimeout(r,3200));await page.shot('results');
+ };
  page.done=()=>context.close();return page;
 }
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
 const FLOWS={
- async endless(view){const p=await open(view,{best:900});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.keyboard.press('Escape');await p.pump(200);await p.shot('pause');await p.click('#end-run');await p.pump();await new Promise(r=>setTimeout(r,2200));await p.shot('results');await p.done()},
+ async endless(view){const p=await open(view,{best:900});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.finish();await p.done()},
  async day(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [90,300,640,1100,1700])if((await p.ride('day-'+m,at(m))).crashed)break;await p.ride('air','(r,t)=>r.air>1.1&&t>2',{warm:.25,style:HOP});await p.done()},
  async golden(view){const p=await open(view,{timeOfDay:'golden',weather:'clear',seed:42});await p.click('#zen');await p.pump();for(const m of [120,900,1600,2300])await p.ride('golden-'+m,at(m),{style:m>1000?'{tuck:true,swing:2}':'null'});await p.done()},
  async panorama(view){const p=await open(view,{camera:'alpine',seed:1234});await p.click('#start');await p.pump();for(const m of [80,760,1420,2100])if((await p.ride('panorama-'+m,at(m))).crashed)break;await p.done()},
@@ -73,7 +79,7 @@ const FLOWS={
  async steady(view){for(const light of ['day','golden','night']){const p=await open(view,{timeOfDay:light,weather:'clear',seed:42,fx:false});await p.click('#zen');await p.pump();await p.ride(light+'-steady-0',at(260),{warm:.4});
   for(let i=1;i<5;i++){await p.pump(1000/60);await p.shot(light+'-steady-'+i)}await p.done()}},
  // As a screen with fine pixels shows it: for the release pictures, and for faults that only show there.
- async evening(view){const p=await open(view,{seed:1234,best:2100});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [170,520,1150,1900,2600])if((await p.ride('evening-'+m,at(m))).crashed)break;await p.keyboard.press('Escape');await p.pump(200);await p.click('#end-run');await p.pump();await new Promise(r=>setTimeout(r,2200));await p.shot('results');await p.done()},
+ async evening(view){const p=await open(view,{seed:1234,best:2100});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [170,520,1150,1900,2600])if((await p.ride('evening-'+m,at(m))).crashed)break;await p.finish();await p.done()},
  async daylight(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [240,560,980,1500,2100])if((await p.ride('daylight-'+m,at(m))).crashed)break;await p.done()},
  async vista(view){const p=await open(view,{camera:'alpine',timeOfDay:'day',weather:'clear',seed:1234});await p.click('#zen');await p.pump();for(const m of [140,760,1420,2100])await p.ride('vista-'+m,at(m));await p.done()},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}

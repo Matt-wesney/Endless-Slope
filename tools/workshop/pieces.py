@@ -43,10 +43,6 @@ def make(b):
         lit = step(-1.2, 1.2, side + 5 * noise(X, Y, 11, 9, 743)); tone = (.90 + .14 * noise(X, Y, 30, 12, 744))[..., None]
         shade = mix(lin('#3c5586'), lin('#6f86b5'), step(0, 46, deep)[..., None]); light = mix(lin('#ffe6d6'), lin('#f2b3ab'), step(0, 50, deep)[..., None])
         paint(r, mix(shade, light, lit[..., None]) * tone, snow, 101, .16, 1.1)
-        # A pair of tracks from the summit, running out under the letters.
-        t = np.linspace(0, 1, 700); tx = 136 + 210 * t ** 1.25 + 30 * np.sin(t * 7.2) * (1 - t * .3); ty = 14 + 150 * t; tr = np.zeros_like(X); im = Image.new('L', (X.shape[1] * 2, X.shape[0] * 2), 0); d = ImageDraw.Draw(im)
-        for q in (-1, 1): d.line([((x + q * (1.3 + 2.0 * u) + r.m) * S * 2, (y + r.m) * S * 2) for x, y, u in zip(tx, ty, t)], fill=255, width=int(1.5 * S * 2))
-        carve(r, np.asarray(im.resize((X.shape[1], X.shape[0]), Image.LANCZOS)) / 255., depth=1.6, slope=2, paint='#2a0c04', worn=.02, seed=9)
         # Raised letters.
         word = lettering(r, 'Endless Slope', FONT('display'), 69, 19, 138); inside = dist(word > .5); up = np.clip(inside / 2.6, 0, 1); r.z = np.where(word > .5, 16 + 7.5 - 2.6 * (1 - np.sqrt(np.clip(1 - (1 - up) ** 2, 0, 1))) + .25 * r.fibre, r.z)
         side_ = (word > .5) & (inside < .8); r.rgb[word > .5] = lin('#8a4a26'); paint(r, '#ffe9c4', (word > .5) * step(.5, 1.3, inside), 102, .17, .2); r.rgb[side_] *= .8
@@ -134,16 +130,23 @@ def make(b):
     plank('plank', 260, 50, 5, 'pine'); plank('plank-b', 260, 50, 9, 'pine'); plank('plank-dark', 260, 50, 6, 'dark'); plank('plank-log', 260, 66, 8, 'log')
     @piece
     def panel():
-        """Four boards, one above the other, that repeat downwards without a seam."""
-        W, h, n = 600, 62, 4; r = Relief(W, h * n, 0); r.m = 0; parts = []
-        for i in range(n): parts.append(board(W, h - 1.2, 400 + i * 7, 'dark', margin=0, knots=2, wobble=.55, thick=13, bevel=3.4, n_cracks=3))
-        r.X, r.Y = np.meshgrid((np.arange(int(W * S)) + .5) / S, (np.arange(int(h * n * S)) + .5) / S); ny, nx = r.X.shape; r.z = np.zeros((ny, nx)); r.rgb = np.zeros((ny, nx, 3)); r.rough = np.full((ny, nx), .7); r.metal = np.zeros((ny, nx)); ins = np.zeros((ny, nx), bool)
-        for i, p in enumerate(parts):
-            y = int(i * h * S); q = p.X.shape; r.z[y:y + q[0], :q[1]] = np.where(p.inside, p.z, 2); r.rgb[y:y + q[0], :q[1]] = np.where(p.inside[..., None], p.rgb, lin('#0d0200')); r.rough[y:y + q[0], :q[1]] = p.rough
-            ends = ndi.binary_fill_holes(p.inside); row = ends.any(1); a = np.argmax(ends, 1); z = nx - 1 - np.argmax(ends[:, ::-1], 1); a[~row] = a[row][0]; z[~row] = z[row][0]; ins[y:y + q[0]] = (np.arange(nx)[None] >= a[:, None]) & (np.arange(nx)[None] <= z[:, None])
-        for y in range(ny):
-            if not ins[y].any(): ins[y] = ins[y - 1]
-        r.inside = ins; r.rgb[(r.z <= 2.01) & ins] = lin('#0d0200'); finish('panel', r, 'sky')
+        """A wall: boards nailed up one above the other with their ends staggered. It repeats both ways; a border of
+        the same wall is baked around it and folded in by pack.py, so that neither the wood nor the light has a seam."""
+        W, h, n, M = 600, 62, 4, 24; joint = (.37, .86, .15, .63); r = Relief(W, h * n, M); ny, nx, m = int(h * n * S), int(W * S), int(M * S)
+        z = np.full((ny, nx), 2.); rgb = np.tile(lin('#0d0200'), (ny, nx, 1)); rough = np.full((ny, nx), .7)
+        for i, start in enumerate(joint):
+            p = board(W - 1.6, h - 1.4, 400 + i * 7, 'dark', margin=0, knots=2, wobble=.5, thick=13, bevel=3.2, n_cracks=3, slant=.8); y, x = int(i * h * S), int(start * W * S); q = p.X.shape; on = np.zeros((int(h * S), nx), bool); on[:q[0], :q[1]] = p.inside
+            def lay(full, part, empty): a = np.full((int(h * S), nx) + part.shape[2:], empty, float); a[:q[0], :q[1]] = part; full[y:y + a.shape[0]] = np.where(np.roll(on, x, 1).reshape(on.shape + (1,) * (part.ndim - 2)), np.roll(a, x, 1), full[y:y + a.shape[0]])
+            lay(z, p.z, 0); lay(rgb, p.rgb * (.90 + .05 * ((i * 7) % 5)), 0); lay(rough, p.rough, 0)
+        wrap = lambda a: np.pad(a, ((m, m), (m, m)) + ((0, 0),) * (a.ndim - 2), mode='wrap'); r.z, r.rgb, r.rough = wrap(z), wrap(rgb), wrap(rough); r.inside[:] = True
+        def irons(bpy, sc, r):
+            iron = simple(bpy, 'iron', IRON, .42, .9)
+            for i, start in enumerate(joint):
+                for dx in (-9, 9):
+                    for dy in (-15, 14):
+                        for k in (-W, 0, W):
+                            if -M + 4 < start * W + dx + k < W + M - 4: nail(bpy, r, start * W + dx + k, i * h + h / 2 + dy, iron, 13, 2.2)
+        finish('panel', r, 'sky', extra=irons)
     @piece
     def beam():
         """A round log that boards hang from: ends showing their rings."""
@@ -160,7 +163,7 @@ def make(b):
             r.inside = ndi.gaussian_filter(((Y > top) & (Y < lip * (.35 + .65 * round_) + h * .65 * (1 - round_) * .0 + 1)).astype(float), 2.4) > .5; d = dist(r.inside, .5); q = np.clip(d / bulge, 0, 1)
             r.z = 12 + 13 * np.sqrt(np.clip(1 - (1 - q) ** 2, 0, 1)) + .8 * noise(X, Y, 26, 12, seed + 5) + .22 * noise(X, Y, 3, 3, seed + 6) + .12 * noise(X, Y, 1.2, 1.2, seed + 7); r.rgb[:] = (.90, .93, .97); r.rough[:] = .85; finish(name, r, 'sky', coat=0)
         P[name] = f
-    snow('snow', 260, 31); snow('snow-b', 260, 57); snow('snow-wide', 600, 83, 20, 10)
+    snow('snow', 260, 31); snow('snow-b', 260, 57)
 
     # ---- small things ------------------------------------------------------------------------------
     @piece
@@ -227,7 +230,7 @@ def make(b):
         r.inside = (X > 1.5 + e(Y, 1)) & (X < W - 1.5 + e(Y, 5)) & (Y > 1.5 + e(X, 9)) & (Y < H - 1.5 + e(X, 13)); d = dist(r.inside); u, v = X / W, Y / H; curl = 26 * np.clip((u + v - 1.72) / .28, 0, 1) ** 2 + 12 * np.clip((1 - u + v - 1.80) / .2, 0, 1) ** 2
         lines = (X - W / 2, Y - H / 3, Y - 2 * H / 3) if folds else (); fold = sum(1.7 * np.exp(-(np.abs(t) / 7)) for t in lines) if folds else 0; crease = sum(step(.9, 0, np.abs(t + .5 * noise(X, Y, 18, 18, 21 + seed))) for t in lines) if folds else o; buckle = 1.6 * noise(X, Y, 150, 120, 22 + seed) + .7 * noise(X, Y, 60, 44, 23 + seed)
         r.z = 4 + curl * folds + fold + buckle + .10 * noise(X, Y, 2, 2, 24); stain = .5 + .5 * fbm(X, Y, 120, 100, 25 + seed, 4); r.crease = crease; r.d = d
-        r.rgb = mix(lin('#f0e0bf'), lin('#d6b888'), (np.clip(.10 + .42 * step(.45, .9, stain) + .55 * step(16, 0, d) * (.4 + .6 * stain) + .35 * crease, 0, 1))[..., None]) * (1 + .035 * noise(X, Y, 2.4, 1.1, 26)[..., None]); r.rough[:] = .85; return r
+        fox = step(.50, .80, noise(X, Y, 26, 22, 27 + seed)) * step(.0, .6, noise(X, Y, 8, 8, 28 + seed)); r.rgb = mix(lin('#f0e0bf'), lin('#c9a672'), (np.clip(.08 + .46 * step(.42, .9, stain) + .70 * step(20, 0, d) * (.35 + .65 * stain) + .35 * crease + .20 * fox, 0, 1))[..., None]) * (1 + .05 * noise(X, Y, 2.4, 1.1, 26)[..., None] + .03 * noise(X, Y, 30, 1.4, 29)[..., None]); r.rough[:] = .85; return r
     P['paper'] = lambda: finish('paper', sheet(320, 230, 40, False), 'sky', coat=0)
     @piece
     def map():

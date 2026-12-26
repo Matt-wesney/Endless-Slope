@@ -22,8 +22,8 @@ test('development server serves runtime files only, refuses repository data and 
   assert.throws(()=>runtimePath('/%ZZ'));
   assert.equal(runtimePath('/assets/lodge/lighting.bin'),'/assets/lodge/lighting.bin');
   assert.equal(runtimePath('/assets/lodge/scene.bin'),null);
-  // The riders' portraits, the typeface and its licence are runtime files; nothing else under assets/ui is.
-  for(const path of ['/assets/ui/finn.webp','/assets/ui/signika.woff2','/assets/ui/signika-license.txt','/assets/lodge/rough-wood.webp'])assert.equal(runtimePath(path),path);
+  // The interface's pictures, its two typefaces and their licences are runtime files; nothing else under assets/ui is.
+  for(const path of ['/assets/ui/finn.webp','/assets/ui/lodge-sign.woff2','/assets/ui/ranchers-license.txt','/assets/ui/national-park-license.txt','/assets/lodge/rough-wood.webp'])assert.equal(runtimePath(path),path);
   for(const path of ['/assets/ui/notes.txt','/assets/ui/../../package.json','/assets/ui/Finn.WEBP','/assets/ui/x/finn.webp','/assets/lodge/draft.png','/assets/lodge/draft/source.webp'])assert.equal(runtimePath(path),null,path);
  }finally{if(server)await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true})}
 });

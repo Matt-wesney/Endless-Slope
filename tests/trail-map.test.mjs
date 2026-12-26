@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TrailLog,trailPath} from '../src/trail-map.js';
+import {TrailLog,trailLine,regionNames,reach,LANE,SHEET} from '../src/trail-map.js';
+import {hourAt,hourOf} from '../src/hours.js';
+import {weatherAt,ATMOSPHERES,TIME_OF_DAY} from '../src/weather.js';
+import {REGIONS} from '../src/world.js';
 
 const ride=(metres,x=z=>Math.sin(z*.014)*13+Math.sin(z*.05)*5)=>{
- const log=new TrailLog();for(let d=0;d<=metres;d+=.2)log.sample({distance:d,x:x(d)});return log;
+ const log=new TrailLog();for(let d=0;d<=metres;d+=.2)log.sample({distance:d,x:x(d),z:d*.97});return log;
 };
-const boards=[{width:340,height:196,gauge:14},{width:342,height:150,gauge:14},{width:262,height:150,gauge:14},{width:330,height:130,gauge:14}];
+const RIDES=[0,3,60,400,900,1500,2600,12000,60000],LINES=[undefined,()=>0,z=>z%80<40?60:-60];
 
 test('a run is remembered in bounded memory, however long it lasts',()=>{
  const log=ride(60000);
@@ -15,35 +18,42 @@ test('a run is remembered in bounded memory, however long it lasts',()=>{
  assert.ok(log.marks.length<=60);
 });
 
-test('the drawn line stays on its board and ends exactly on the post',()=>{
- for(const metres of [0,3,60,400,430,900,1500,2600,12000])for(const board of boards)for(const x of [undefined,()=>0,z=>z%80<40?60:-60]){
-  const {d,line,rows}=trailPath(ride(metres,x),board),name=metres+' m on '+board.width+'x'+board.height;
-  assert.doesNotMatch(d,/NaN|Infinity/,name);
-  assert.ok(rows>=1&&rows<=6,name);
-  for(const [px,py] of line){
-   assert.ok(px>=board.gauge/2-.6&&px<=board.width-board.gauge/2+.6,name+' x '+px);
-   assert.ok(py>=board.gauge/2-.6&&py<=board.height+.6,name+' y '+py);
+test('every run is drawn on the piste, from the summit down, without a jump or a scribble',()=>{
+ const lane=LANE.map(([x,y,room])=>[x*SHEET.width,y*SHEET.height,room*SHEET.width]);
+ for(const metres of RIDES)for(const x of LINES){
+  const line=trailLine(ride(metres,x),reach(metres)),name=metres+' m';
+  assert.ok(line.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)),name);
+  assert.deepEqual([Math.round(line[0].x),Math.round(line[0].y)],lane[0].slice(0,2).map(Math.round),name+' starts at the summit');
+  for(const p of line){
+   const [near,room]=lane.map(([lx,ly,r])=>[Math.hypot(p.x-lx,p.y-ly),r]).sort((a,b)=>a[0]-b[0])[0];
+   assert.ok(near<room+14,name+' leaves the piste by '+near.toFixed(1));
+   assert.ok(p.x>12&&p.x<SHEET.width-12&&p.y>12&&p.y<SHEET.height-12,name+' leaves the sheet');
   }
-  const [endX,endY]=line.at(-1);
-  assert.ok(Math.abs(endX-board.gauge/2)<.01,name+' ends at '+endX);
-  assert.ok(endY<=board.height,name);
-  assert.ok(d.endsWith('L'+board.gauge/2+' '+board.height),name);
+  for(let i=1;i<line.length;i++)assert.ok(Math.hypot(line[i].x-line[i-1].x,line[i].y-line[i-1].y)<8,name+' jumps at '+i);
  }
 });
 
-test('neighbouring rows never touch and the line never jumps',()=>{
- for(const board of boards){
-  const {line,rows}=trailPath(ride(9000),board);assert.ok(rows>=2);
-  for(let i=1;i<line.length;i++)assert.ok(Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])<board.gauge*1.4,'a jump at '+i);
-  // Points far apart along the ride must also be at least a gauge apart on the board.
-  for(let i=0;i<line.length;i+=3)for(let j=i+Math.ceil(80/6);j<line.length;j+=3)
-   assert.ok(Math.hypot(line[i][0]-line[j][0],line[i][1]-line[j][1])>board.gauge*.98,'rows touch on '+board.width+'x'+board.height);
- }
+test('further is always further down the map, and there is always some way left to go',()=>{
+ let last=0;for(const metres of [0,400,900,2600,12000]){const down=reach(metres);assert.ok(down>=last&&down<=1);last=down}
+ assert.ok(reach(1000)-reach(500)>reach(6000)-reach(5500),'the first kilometres take most of the paper');
 });
 
-test('marks sit on the line where they happened',()=>{
- const log=ride(2000);log.mark('stumble',{distance:0});log.mark('cabin',{distance:1000});log.mark('trick',{distance:2000});
- const {line,marks}=trailPath(log,boards[0]);
- assert.deepEqual(marks.map(m=>m.type),['stumble','cabin','trick']);
- for(const m of marks)assert.ok(Math.min(...line.map(([x,y])=>Math.hypot(x-m.x,y-m.y)))<5);
+test('the regions named on the map were ridden through, and their names keep clear of each other',()=>{
+ for(const metres of RIDES){
+  const log=ride(metres),names=regionNames(log,reach(metres));
+  assert.ok(names.length>=1&&names.length<=5,metres+' m names '+names.length);
+  assert.ok(names.every(({name,share})=>REGIONS.includes(name)&&share>=0&&share<=1));
+ }
+ assert.equal(regionNames(new TrailLog(),.18).length,0,'nothing is named before the first metre');
+});
+
+test('the signs take their light from the same hour as the mountain',()=>{
+ assert.equal(ATMOSPHERES.length,10);assert.ok(hourOf('9')&&!hourOf('10'),'one set of colours for every mood');
+ for(const time of TIME_OF_DAY.filter(t=>t!=='auto'))assert.ok(hourOf(time),time);
+ for(let z=0;z<13000;z+=130){
+  const hour=hourAt(z);assert.equal(hour.night,weatherAt(z,1).night);
+  for(const role of ['light','shade','deep','high','low','line'])assert.ok(hour[role].length===3&&hour[role].every(v=>v>=0&&v<=255),role);
+ }
+ assert.deepEqual(hourAt(0,{timeOfDay:'day'}),hourAt(5000,{timeOfDay:'day'}),'a chosen hour lasts the whole ride');
+ assert.deepEqual(hourAt(0,{},7).light,hourOf('7').light,'photo mode can put any mood in its place');
 });

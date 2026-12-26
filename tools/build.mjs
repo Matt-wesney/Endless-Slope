@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
 const ROOT_FILES=['index.html','styles.css','favicon.svg','favicon.ico','manifest.webmanifest','sw.js','LICENSE'];
-const NAMED_FILES=new Set(['assets/ui/signika-license.txt','assets/lodge/lighting.bin']);
+const NAMED_FILES=new Set(['assets/ui/ranchers-license.txt','assets/ui/national-park-license.txt','assets/lodge/lighting.bin']);
 const ASSET_EXTENSIONS=new Set(['.png','.svg','.webp','.avif','.jpg','.jpeg','.gif','.ogg','.mp3','.wav','.woff2']);
 
 async function collect(root,directory,accept){
