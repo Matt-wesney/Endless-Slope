@@ -1,0 +1,9 @@
+{
+ "shots":[
+  "before-sheet-(trees|trees-lod|trees-vista|trees-close|rocks|deadfall|wild|props|flags|slide|kicker|cabins|resort|peaks)",
+  "before-(classic|alpine)-(pines|meadow|basin|granite|outskirts)-day",
+  "before-(classic|alpine)-pines-(golden|night)",
+  "before-rider-(male|female)-(board|ski)-day",
+  "before-stats"
+ ]
+}
