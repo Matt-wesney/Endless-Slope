@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {Run,World,STEP,CHUNK,route,biome,lakeAt,height,obstacleContact,generateChunk} from '../src/world.js';
 import {KICKERS,RAIL,GRADES,local,featureName} from '../src/park.js';
 import {STRETCH,LANE,WAY,FREE,FLIGHT,flightRange,landingHalf,refugeSide,wayOffset,laneItems} from '../src/features.js';
-import {trail,sight,search,dodge,loadGame} from '../tools/ride-sim.mjs';
+import {trail,sight,search,dodge,tap,beginner,loadGame} from '../tools/ride-sim.mjs';
 
 const game=await loadGame(fileURLToPath(new URL('..',import.meta.url)));
 const seeds=n=>Array.from({length:n},(_,i)=>(i+1)*7919);
@@ -132,4 +132,20 @@ test('Zen keeps the rides and the flags without the obstacles, and the park keep
 test('dodging three metres is no slower than it was with the old steering',()=>{
  // Seconds from a straight run at 20 m/s in the game before edges had weight.
  for(const [gear,before] of [['ski',.346],['board',.349]])assert.ok(dodge(game,gear,20,3)<=before,gear+' got slower');
+});
+
+// Steering that lags is quick on paper and still impossible to aim. These two hold what the riders with
+// foresight never show: a tap is a small, finished correction, and pressing toward a thing gets you there.
+test('a quick tap moves the rider less than it used to, and a long carve still carries',()=>{
+ for(const [gear,before] of [['ski',1.74],['board',1.95]]){
+  assert.ok(tap(game,gear,.08)<before-.3,gear+' drifts '+tap(game,gear,.08)+' m after a tap');
+  assert.ok(tap(game,gear,.7)>12,gear+' stops dead after a carve');
+ }
+});
+
+test('someone who only presses toward the next jump takes it straight and lands it',()=>{
+ const rides=[1,2,3,4,5,6,7,8,9,10,11,12].flatMap(seed=>['ski','board'].flatMap(gear=>[.08,.15].map(poll=>beginner(game,seed,{gear,poll,first:true}))));
+ const crooked=rides.flatMap(r=>r.crooked).sort((a,b)=>a-b);
+ assert.ok(rides.filter(r=>r.landed).length>=rides.length*.9,rides.filter(r=>r.landed).length+' of '+rides.length+' landed');
+ assert.ok(crooked[Math.floor(crooked.length/2)]<12,'take-offs '+crooked[Math.floor(crooked.length/2)].toFixed(0)+'° off line');
 });

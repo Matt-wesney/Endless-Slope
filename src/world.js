@@ -331,8 +331,8 @@ export function obstacleContact(o,x,z){
 // fill: load stored per second at 20 m/s. snap: push of an unloaded and of a fully loaded edge
 // change (m/s). pop: what a full load adds to a jump (m/s).
 export const GEAR=Object.freeze({
- ski:Object.freeze({reach:.92,deep:.18,rate:5.0,bite:30,over:.30,fill:1.18,snap:[.7,2.1],pop:1.1}),
- board:Object.freeze({reach:.94,deep:.26,rate:4.75,bite:23,over:.40,fill:.98,snap:[.8,2.8],pop:1.7})
+ ski:Object.freeze({reach:.92,deep:.18,rate:4.6,bite:80,over:.30,fill:1.18,snap:[.7,2.1],pop:1.1}),
+ board:Object.freeze({reach:.94,deep:.26,rate:4.4,bite:60,over:.40,fill:.98,snap:[.8,2.8],pop:1.7})
 });
 export const SNAP_LOAD=.28;
 // One step on the edge. Held, it bends the gear and stores load, which tightens the arc. Coming off
@@ -363,8 +363,11 @@ export function carve(e,steer,dt,speed,gear='board',ground='packed',brake=false,
  if(!brake)e.skid=Math.max(e.strain>=1?.7:0,e.skid-dt*2.8);
  e.rebound*=Math.exp(-dt*5.5);
  const target=steer*(g.reach+g.deep*e.load)*(brake?.9:1),across=side?clamp(-e.heading*side*1.6,0,1):0;
- const rate=g.rate*grip*(ice?.63:powder?.86:1)*(side?1:.72)*(1-g.over*across+.25*e.load+.12*e.rebound-.25*e.skid);
- e.yaw+=(rate*(target-e.heading)-e.yaw)*(1-Math.exp(-dt*g.bite));
+ // Let go, a loaded edge comes off with weight, but a quick tap ends at once. Any lag here makes a rider
+ // who simply presses toward what they want weave past it, so the edge also lets go faster than it bites.
+ const ease=side?1:Math.max(.7,1.25-.9*e.load);
+ const rate=g.rate*grip*(ice?.63:powder?.86:1)*ease*(1-g.over*across+.25*e.load+.12*e.rebound-.25*e.skid);
+ e.yaw+=(rate*(target-e.heading)-e.yaw)*(1-Math.exp(-dt*g.bite*(side?1:2)));
  e.heading+=e.yaw*dt;
  return snap;
 }
@@ -500,9 +503,10 @@ export class Run{
   const flying=this.air>0,keen=smooth(.6,1,this.flow);
   if(flying||this.grind)this.settle();
   else{
-   // The deck of a natural lip guides the gear, so a take-off points where the landing is clear. Lined
-   // up with a fallen log, letting go of the keys keeps the line instead of turning down the slope.
-   const deck=this.lift>0&&this.feature?.natural&&this.feature.type==='kicker';
+   // The deck of a ramp guides the gear, so a take-off points down the landing and a key held early for
+   // a spin does not throw the rider off to the side. Lined up with a fallen log, letting go of the keys
+   // keeps the line instead of turning down the slope.
+   const deck=this.lift>0&&this.feature?.type==='kicker';
    const snap=carve(this,steer,dt,this.speed,this.gear,s,!!input.brake,(1+.06*keen)*(deck?.3:this.lined&&Math.abs(steer)<.1?.1:1));
    if(snap){
     // The load comes back as a push along the new line.
@@ -667,7 +671,7 @@ export class Run{
       const deck=featureLift(o,this.x,this.z,this.seed);on=o;lz=along;
       // Coming down on a deck is a landing, not a drop through it.
       if(this.air>0&&this.vy<0&&this.air<=deck){this.air=0;this.vy=0;this.land=1;this.lift=deck;this.pendingLanding=true}
-      if(this.air===0){lift=deck;if(o.natural)this.heading=mix(this.heading,o.rot,1-Math.exp(-travel*.35))}
+      if(this.air===0){lift=deck;this.heading=mix(this.heading,o.rot,1-Math.exp(-travel*.35))}
      }
     }else{
      const start=-RAIL.length/2-RAIL.ramp;if(Math.abs(lx)>RAIL.reach||along<start||along>RAIL.length/2-1)continue;

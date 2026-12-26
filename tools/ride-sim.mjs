@@ -5,7 +5,8 @@
 //   node tools/ride-sim.mjs sight --seeds 1-12 --km 6
 //   node tools/ride-sim.mjs trail --seeds 1-60
 //   node tools/ride-sim.mjs goals --seeds 1-8 --km 12
-//   node tools/ride-sim.mjs dodge | cost | same
+//   node tools/ride-sim.mjs beginner --seeds 1-30
+//   node tools/ride-sim.mjs dodge | tap | cost | same
 // --src <folder> rides another checkout, to compare a change with the game before it.
 // --out <file> also writes the figures as JSON.
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -283,6 +284,40 @@ export function dodge(game,gear,speed,metres){
 
 const median=list=>list.slice().sort((a,b)=>a-b)[Math.floor(list.length/2)];
 const mean=list=>list.reduce((a,b)=>a+b,0)/list.length;
+// How far a key held for `hold` seconds carries the rider across in all, until they run straight again.
+export function tap(game,gear,hold,speed=20){
+ let sum=0,n=0;
+ for(let seed=1;n<8&&seed<60;seed++){
+  const run=new game.Run(seed,gear,'zen');run.world.nearby=()=>[];run.z=300;run.x=game.route(300,seed);run.world.ensure(300);run.lastX=run.x;run.lastZ=run.z;
+  for(let i=0;i<60;i++){run.speed=speed;run.tick(game.STEP,{})}
+  if(game.surface(run.x,run.z,seed)!=='packed')continue;
+  const x=run.x,t=run.time;while(run.time<t+hold+2){run.speed=speed;run.tick(game.STEP,{steer:run.time<t+hold?1:0})}
+  sum+=Math.abs(run.x-x);n++;
+ }
+ return +(sum/n).toFixed(2);
+}
+
+// Someone new, on the tricks course: press toward the next jump while it is off to one side, hold the
+// grab key in the air, let go to land. They look up every `poll` seconds and foresee nothing, so
+// steering that lags or drifts sets them weaving, which none of the riders above would show.
+export function beginner(game,seed,{gear='board',poll=.08,first=false}={}){
+ const run=new game.Run(seed,gear,'park'),course=game.parkFeatures(seed).filter(o=>o.type!=='gate'),kicker=course.find(o=>o.type==='kicker'),crooked=[];
+ let peak=0,last=0,keys={},spent=false,landed=false;
+ while(!run.finished&&run.time<75&&!(first&&(landed||run.z>kicker.z+55))){
+  if(run.air>.1){peak=Math.max(peak,run.air);spent||=run.air<last-.01&&run.air<Math.max(1.1,peak*.45);keys={tuck:!spent}}
+  else{const next=course.find(o=>o.z>run.z-1),off=next?next.x-run.x:0;peak=0;spent=false;keys={steer:Math.abs(off)>.45?Math.sign(off):0}}
+  last=run.air;
+  for(let t=0;t<poll;t+=game.STEP){
+   run.tick(game.STEP,keys);
+   for(const e of run.events.splice(0)){
+    if(e==='launch'||e==='pop')crooked.push(Math.abs(run.heading-course.reduce((a,b)=>Math.abs(a.z-run.z)<Math.abs(b.z-run.z)?a:b).rot)*180/Math.PI);
+    if(e==='trick'&&run.z>kicker.z&&run.z<kicker.z+55)landed=true;
+   }
+  }
+ }
+ return {landed,tricks:run.tricks,bails:run.bails,score:Math.round(run.score),crooked};
+}
+
 export function summary(rides){
  const d=rides.map(r=>r.distance);
  return {rides:rides.length,median:median(d),shortest:Math.min(...d),longest:Math.max(...d),perKm:Math.round(rides.reduce((a,r)=>a+r.score,0)/rides.reduce((a,r)=>a+r.distance,0)*1000),speed:+mean(rides.map(r=>r.speed)).toFixed(1),down:+mean(rides.map(r=>r.down)).toFixed(1),flow:+mean(rides.map(r=>r.flow)).toFixed(2),firstFull:median(rides.map(r=>r.fullAt??9999)),inFull:+mean(rides.map(r=>r.full||0)).toFixed(2),held:median(rides.map(r=>r.held||0)),under800:d.filter(v=>v<800).length,over1500:d.filter(v=>v>=1500).length,crashes:+(rides.reduce((a,r)=>a+r.crashes,0)/rides.reduce((a,r)=>a+r.distance,0)*1000).toFixed(2)};
@@ -316,7 +351,12 @@ async function main(argv){
   const rows=seeds.map(seed=>trail(game,seed));figures.trail=RANGES.map(([from,to],i)=>{const r=rows.map(v=>v[i]),worst=r.reduce((a,b)=>b.empty>a.empty?b:a);return {from,to,share:+mean(r.map(v=>v.share)).toFixed(3),least:+Math.min(...r.map(v=>v.share)).toFixed(2),empty:worst.empty,at:worst.at,seed:seeds[r.indexOf(worst)]/7919}});
   for(const f of figures.trail)console.log(`${f.from}-${f.to} m: ${(f.share*100).toFixed(0)}% of screens hold something (least ${(f.least*100).toFixed(0)}%), longest empty run ${f.empty} m (seed ${f.seed} at ${f.at} m)`);
  }else if(job==='dodge')for(const gear of ['ski','board'])for(const speed of [14,20,28]){const row=[1,2,3,4,6].map(m=>dodge(game,gear,speed,m));figures[gear+speed]=row;console.log(gear,speed+' m/s',row.join(' '))}
- else if(job==='cost'){
+ else if(job==='tap')for(const gear of ['ski','board']){const row=[.08,.15,.25,.4,.7].map(hold=>tap(game,gear,hold));figures[gear]=row;console.log(gear,row.join(' '))}
+ else if(job==='beginner'){
+  const all=seeds.flatMap(seed=>['ski','board'].flatMap(gear=>[.05,.08,.12,.17].map(poll=>beginner(game,seed,{gear,poll})))),mean=k=>all.reduce((s,r)=>s+Number(r[k]),0)/all.length;
+  Object.assign(figures,{runs:all.length,landed:mean('landed'),tricks:mean('tricks'),bails:mean('bails'),score:mean('score'),crooked:median(all.flatMap(r=>r.crooked))});
+  console.log(`${all.length} runs: first jump landed in ${(figures.landed*100).toFixed(0)}%, ${figures.tricks.toFixed(1)} tricks, ${figures.bails.toFixed(1)} bails, ${Math.round(figures.score)} points, take-offs ${figures.crooked.toFixed(0)}° off line`);
+ }else if(job==='cost'){
   const runs=seeds.slice(0,6).map(seed=>new game.Run(seed,'board'));let ticks=0,worst=0;const start=performance.now();
   for(const run of runs)for(let i=0;i<120*90;i++){const t=performance.now(),u=run.x-game.route(run.z+14,run.seed)-(game.features?.wayOffset(run.z+14,run.seed)||0);run.lives=3;run.tick(game.STEP,{steer:Math.abs(u)>.8?-Math.sign(u):0,jump:i%500===0});run.events.length=0;worst=Math.max(worst,performance.now()-t);ticks++}
   figures.tick=(performance.now()-start)/ticks;figures.worst=worst;console.log('tick',figures.tick.toFixed(4)+' ms, slowest',worst.toFixed(2)+' ms');
