@@ -169,8 +169,8 @@ export function chipped(planes,seed,count,size){
  })];
 }
 // Snow lies over the faces of a block that look to the sky as one soft sheet. Where the stone falls away
-// it breaks off thick, here drawn back from the edge, there hanging over it. Against a neighbouring
-// block it banks up, and where a face runs down to the ground it runs on into the drift there.
+// it ends in a thick round edge, drawn back a little here and more there. It runs on up to a
+// neighbouring block, and down into the drift where a face reaches the ground.
 export function snowcap(s,planes,{seed=1,thick=.10,bare=.03,ground=()=>-99,beside=[],lod=false,around=lod?9:24,tones=[SNOW_SHADE,DRIFT]}={}){
  const beds=planes.filter(f=>f.n[1]>HOLDS),walls=planes.filter(f=>f.n[1]<=HOLDS),over=(f,x,z)=>(f.d-f.n[0]*x-f.n[2]*z)/f.n[1];
  const top=(x,z)=>Math.min(...beds.map(f=>over(f,x,z))),soft=(a,b,k)=>Math.max(a,b)+Math.log(1+Math.exp(-k*Math.abs(a-b)))/k,round=(x,z)=>beds.map(f=>over(f,x,z)).reduce((a,b)=>-soft(-a,-b,16));
@@ -190,44 +190,51 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=.03,ground=()=>-99,besid
   for(let k=0;k<6;k++){const m=(near+far)/2;if(at(m))far=m;else near=m}
   return {x,z,a,r:near,end:at(far)};
  });
- for(const q of rays){const k=Math.min(1,q.r/.45);q.r=q.end===1?q.r-k*(bare+.038*(Math.sin(q.a*3+seed)+.6*Math.sin(q.a*5+seed*2.1))):q.end===2?q.r+.03:q.r}
+ for(const q of rays)if(q.end===1)q.r-=Math.min(q.r*.5,bare+thick*.26*(1+.6*Math.sin(q.a*3+seed)+.4*Math.sin(q.a*5+seed*2.1)));
  // No tongues: a stretch reaches little further than the ones beside it.
- for(let pass=0;pass<2;pass++)rays.map((q,i)=>1.3*Math.min(rays[(i+around-1)%around].r,rays[(i+1)%around].r)+.05).forEach((most,i)=>{const q=rays[i];if(q.r>most){q.r=most;q.end=1}});
- const rows=lod?[[0,1],[.72,1],[1,-.3]]:[[0,1],[.42,1],[.72,.98],[.87,.88],[.95,.68],[.99,.40],[1,.10],[.97,-.40]],last=rows.length-1;
- const lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
+ const next=i=>[rays[(i+around-1)%around].r,rays[(i+1)%around].r];
+ for(let pass=0;pass<2;pass++)rays.map((q,i)=>1.35*Math.min(...next(i))+.04).forEach((most,i)=>{const q=rays[i];if(q.r>most){q.r=most;q.end=1}});
+ rays.map((q,i)=>(next(i)[0]+next(i)[1])/4+q.r/2).forEach((r,i)=>{rays[i].r=Math.min(rays[i].r,r)});
+ const last=lod?2:6,lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
  s.surface(around,last,(u,v,i,j)=>{
-  const q=rays[i%around],[t,h]=rows[j],x=cx+q.x*q.r*t,z=cz+q.z*q.r*t,low=ground(x,z),y=round(x,z)+thick*(q.end===1?h:q.end===2?1+.5*t*t:1);
-  return {p:[x,soft(y,low,14)-(j===last&&low>y-.25?.015:0),z],out:lean,c:q.end!==1||j<last-2?tones[1]:j===last?tones[0].map(c=>c*.80):blend(tones[1],tones[0],j===last?1:.5*(j-last+3))};
+  const q=rays[i%around],b=Math.min(thick*.75,q.r*.22),r=q.r-(lod?[q.r,q.r*.3,0]:[q.r,q.r*.55,q.r*.28,b,b*.5,b*.17,0])[j],x=cx+q.x*r,z=cz+q.z*r;
+  return {p:[x,round(x,z)+thick*(q.end===1?(lod?[1,1,-.25]:[1,1,1,.96,.78,.45,-.25])[j]:1),z],out:lean,c:blend(tones[1],tones[0],q.end===1?ease(last-3,last-1,j):0)};
  });
 }
-// Round a rock the wind packs a drift against the uphill side, which thins out along both flanks, and
-// scours the front down to a thin collar. It falls away on every side to well below the ground, so it
-// shows no edge, whatever the slope there really does; `fall` is what it drops in a metre, about.
+// Round a rock the wind packs a low drift against the uphill side, which thins out along both flanks,
+// and scours the front bare. It falls away on every side to well below the ground, so it shows no edge,
+// whatever the slope there really does; `fall` is what it drops in a metre, about.
 const drifted=(fall,seed)=>(x,z)=>{
- const r=Math.hypot(x,z)||.01,a=Math.atan2(x,-z),up=Math.cos(a-.3),collar=fall<.3?.05:-.12;
- const crest=collar+(.38-collar)*ease(-.55,.95,up)+.030*Math.sin(a*3+seed)+.022*Math.sin(a*5+seed*2.3);
- return -fall*z+(crest+.5)*Math.exp(-((Math.max(0,r-.5)/(.80+.25*ease(-.2,1,up)))**2))-.5-.6*ease(1.2,1.62,r);
+ const r=Math.hypot(x,z)||.01,a=Math.atan2(x,-z),collar=fall<.3?.03:-.12;
+ const crest=collar+(.21-collar)*ease(-.45,.9,Math.cos(a-.3))+.025*Math.sin(a*3+seed)+.02*Math.sin(a*5+seed*2.3);
+ return -fall*z+(crest+.5)*Math.exp(-((Math.max(0,r-.55)/.78)**2))-.5-.6*ease(1.1,1.5,r);
 };
 // Four boulders, each one block or a few that split from it: a slab with a broken front, a stone frost
 // has parted in two, a ridge with a shoulder, and a cluster. At the ground they fill the circle that
 // stops a rider, and they stand about as high as each other.
 const BOULDERS=[
- [[0,0,[12,6,.74,.40],[-36,9,.66,.62],[62,9,.77,.85],[110,19,.78,.22],[150,33,.86,.50],[-84,12,.77,.95],[-128,27,.80,.45],[6,37,1.12,.75],[186,64,.77,.60]],[-.36,.34,[-22,7,.34,.70],[-66,9,.33,.35],[-110,14,.36,.50],[60,10,.36,.50],[150,10,.40,.50],[-40,73,.44,.60]]],
- [[-.20,0,[-6,6,.74,.35],[80,3,.28,.10],[-50,10,.66,.70],[-86,14,.59,.92],[-138,28,.69,.40],[176,44,.90,.65],[2,36,1.10,.75],[-158,66,.80,.60]],[.40,.04,[-100,2,.20,.10],[94,15,.40,.30],[52,11,.47,.85],[10,8,.68,.55],[126,26,.52,.65],[162,38,.82,.45],[24,35,.92,.60],[128,67,.60,.70]]],
- [[0,0,[34,23,.72,.55],[-14,8,.80,.35],[-62,13,.78,.92],[-104,24,.82,.60],[84,17,.79,.25],[126,20,.82,.55],[168,34,.86,.40],[-146,50,.83,.65]],[.34,.34,[20,7,.42,.72],[64,10,.40,.30],[-30,6,.36,.50],[110,14,.40,.50],[200,10,.40,.50],[58,72,.46,.65]]],
- [[-.22,-.12,[-14,7,.70,.40],[-54,11,.62,.78],[74,13,.42,.85],[134,27,.66,.30],[-172,45,.80,.65],[-130,27,.63,.50],[-92,13,.58,.95],[-18,36,1.06,.70],[168,66,.80,.60]],[.40,.02,[22,9,.47,.75],[88,16,.40,.25],[126,26,.52,.80],[160,38,.78,.55],[-85,8,.36,.40],[112,68,.56,.65]],[.04,.47,[8,11,.32,.90],[-36,15,.38,.55],[-78,17,.41,.35],[60,13,.39,.60],[180,20,.30,.50],[-62,70,.38,.70]]]
+ [[0,0,[12,6,.74,.40],[-36,9,.66,.62],[62,9,.77,.85],[110,19,.78,.22],[150,33,.86,.50],[-84,12,.77,.95],[-128,27,.80,.45],[6,37,1.30,.75],[186,65,.71,.60]],[-.34,.32,[-20,10,.38,.70],[-64,13,.37,.35],[-108,18,.40,.50],[60,12,.44,.50],[150,10,.40,.50],[-46,68,.37,.60]]],
+ [[-.20,0,[-6,6,.74,.35],[80,3,.28,.10],[-50,10,.66,.70],[-86,14,.59,.92],[-138,28,.69,.40],[176,44,.90,.65],[-158,67,.69,.60]],[.40,.04,[-100,2,.20,.10],[94,15,.40,.30],[52,11,.47,.85],[10,8,.68,.55],[126,26,.52,.65],[162,38,.82,.45],[24,35,1.04,.60],[128,68,.60,.70]]],
+ [[0,0,[34,23,.70,.55],[-14,8,.80,.35],[-62,13,.78,.92],[-104,24,.82,.60],[84,17,.79,.25],[126,20,.82,.55],[168,34,.86,.40],[-146,50,.83,.65]],[.34,.34,[20,7,.42,.72],[64,10,.40,.30],[-30,6,.36,.50],[110,14,.40,.50],[200,10,.40,.50],[58,72,.46,.65]]],
+ [[-.22,-.12,[-14,7,.70,.40],[-54,11,.62,.78],[74,13,.42,.85],[134,27,.66,.30],[-172,45,.80,.65],[-130,27,.63,.50],[-92,13,.58,.95],[-18,36,1.24,.70],[168,67,.74,.60]],[.40,.02,[22,9,.47,.75],[88,16,.40,.25],[126,26,.52,.80],[160,38,.78,.55],[-85,8,.36,.40],[112,68,.56,.65]],[.04,.47,[8,11,.32,.90],[-36,15,.38,.55],[-78,17,.41,.35],[60,13,.39,.60],[180,20,.30,.50],[-62,70,.38,.70]]]
 ];
-const GRANITE=[.550,.538,.516],GRANITE_DARK=[.405,.412,.430];
+const GRANITE=[.550,.538,.516],GRANITE_DARK=[.405,.412,.430],FOOT=[.80,.86,.935];
 export function boulder(variant,lod=false,{steep=false}={}){
  const s=new Sculpt(),v=variant%4,ground=drifted(steep?.5:.17,v*1.9),blocks=BOULDERS[v].map(joints),floor={n:[0,-1,0],d:steep?1.05:.55};
  blocks.forEach((planes,i)=>{
   s.stone(hew([...lod?planes:chipped(planes,811+v*17+i,i?2:4,i?.05:.08),floor]).filter(f=>f.n[1]>-.9),{edge:lod?0:.028,paint:(p,f,worn)=>blend(GRANITE_DARK,GRANITE,f.tone).map(c=>c*(1-.40*ease(.40,-.35,p[1]))*(1+.16*worn))});
-  snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,bare:i?.01:.025,ground,beside:blocks.filter(b=>b!==planes),lod,around:lod?i?7:9:i?16:26});
+  snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,bare:.006,ground,beside:blocks.filter(b=>b!==planes),lod,around:lod?i?7:9:i?16:26});
  });
+ const from=s.data.length,fall=steep?.5:.17;
  s.surface(lod?9:26,lod?2:6,(u,t,i,j)=>{
-  const a=u*TAU,r=(lod?[.50,1.05,1.60]:[.45,.68,.86,1.03,1.20,1.38,1.62])[j],x=r*Math.sin(a),z=r*Math.cos(a);
-  return {p:[x,ground(x,z),z],out:[0,1,0],c:DRIFT};
+  const a=u*TAU,r=(lod?[.55,.95,1.45]:[.48,.66,.80,.92,1.05,1.20,1.45])[j],x=r*Math.sin(a),z=r*Math.cos(a);
+  return {p:[x,ground(x,z),z],out:[0,1,0],c:blend(FOOT,DRIFT,ease(.74,.98,r))};
  });
+ // It takes the light as the slope under it does, more so further out, and so has no outline.
+ for(let i=from;i<s.data.length;i+=9){
+  const k=.7*(1-ease(.66,1.05,Math.hypot(s.data[i],s.data[i+2]))),n=norm([3,4,5].map((c,q)=>s.data[i+c]*k+[0,1,fall][q]*(1-k)));
+  for(let q=0;q<3;q++)s.data[i+3+q]=n[q];
+ }
  return s.finish();
 }
 

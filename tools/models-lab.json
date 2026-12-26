@@ -1,13 +1,12 @@
 {
  "shots": [
   "stats",
-  "merged-sheet-(rocks|rocks-b|rocks-far|peaks|props|cabins)",
-  "merged-sheet-rocks-night",
-  "merged-classic-(rocks|rocksb)-day",
-  "merged-classic-rocks-night",
+  "merged-sheet-(rocks|rocks-b|rocks-far|peaks)",
+  "merged-classic-(rocks|rocksb|rocksc)-day",
+  "merged-classic-rocks-(golden|night)",
   "merged-alpine-rocks-day",
   "merged-alpine-rocksc-night",
-  "merged-alpine-basin-day",
+  "merged-classic-granite-day",
   "merged-classic-mobile-rocks-day"
  ]
 }

@@ -429,7 +429,7 @@ void main(){
    // steep faces and a little lichen has taken hold. Its planes and edges are modelled.
    vec3 facing=abs(vNormal);vec2 q=facing.y>.72*length(vNormal)?vWorld.xz:facing.x>facing.z?vWorld.zy:vWorld.xy;
    float mottle=noise(q*3.1+5.0)*.6+noise(q*11.0)*.4,run=noise(vec2(q.x*6.0,q.y*.9)+20.0),lichen=smoothstep(.62,.70,noise(q*7.0+40.0)*.45+noise(q*1.4+70.0)*.55),sunny=smoothstep(-.12,.42,dot(n,uSun));
-   vec3 pale=albedo*(.78+.44*mottle)*(.86+.28*run)*mix(vec3(2.75,3.05,3.45)*(1.0-.30*uNight),vec3(1.84,1.74,1.60),sunny);
+   vec3 pale=albedo*(.74+.52*mottle)*(.84+.32*run)*mix(vec3(2.25,2.42,2.68)*(1.0-.22*uNight),vec3(1.72,1.62,1.48),sunny);
    albedo=mix(albedo,min(mix(pale,vec3(.34,.335,.215)*mix(1.7,1.0,sunny),lichen*.30),vec3(.85)),granite);
   }
   // Fur has longitudinal guard hairs in model space; never timber bands or

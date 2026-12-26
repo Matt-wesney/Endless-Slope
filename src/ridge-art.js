@@ -34,10 +34,12 @@ function crags(s,palette,specs){
  });
 }
 
-function drift(s,x,y,z,w,d,h){
- s.ball([x,y,z],[w,h,d],snow,{around:15,up:6,
-  warp:([u,v,t],p)=>[u,v+.10*p[0]+.043*Math.sin(4*p[2]),t],
-  paint:(p,n)=>blend(blueSnow,snow,.35+.74*n[1])});
+// Snow heaped against the foot of them, running out below the ground.
+function heap(s,x,z,w,d,h){
+ s.surface(16,4,(u,t)=>{
+  const a=u*Math.PI*2,r=t*1.5;
+  return {p:[x+w*r*Math.cos(a),(h+1.3)*Math.exp(-r*r*1.5)-1.3+.05*Math.sin(a*3+x),z+d*r*Math.sin(a)],out:[0,1,0],c:blend(snow,blueSnow,.25*t)};
+ });
 }
 
 function serac(){
@@ -55,8 +57,8 @@ function serac(){
   [1.64,1.33,1.09,.98,2.08,.27,.39,11],
   [3.03,1.10,.83,.91,3.23,.35,-.45,6]
  ]);
- drift(s,-1.83,.33,1.70,1.75,.89,.86);
- drift(s,2.54,.15,1.80,1.54,.81,.57);
+ heap(s,-1.83,1.72,1.85,1.0,.72);
+ heap(s,2.54,1.86,1.7,.9,.40);
  return s.finish();
 }
 
@@ -74,9 +76,9 @@ function buttress(){
  ]);
  // Fluted blue ice runs from a snowy lip to the talus. A second, broken
  // row hangs free of the wall, exposing the dark rock behind the points.
- s.surface(14,7,(u,t)=>{
-  const w=2*u-1;
-  return {p:[.17+1.42*w,6.12-8.9*t,.80+1.34*t*t-.62*w**6+.05*Math.sin(u*31+t*3)],out:[w*.4,0,1],c:blend(ice[0],ice[1],.45+.4*Math.sin(u*31+t*3)**2)};
+ s.surface(18,7,(u,t)=>{
+  const w=2*u-1,flute=Math.sin(u*34+t*2);
+  return {p:[.17+1.36*w,6.12-8.9*t,.98+1.37*t*t-.62*w**8+.09*flute],out:[w*.4,0,1],c:blend(ice[1],glaze,.36+.16*flute)};
  },{wrap:false});
  for(let i=0;i<11;i++){
   const x=-1.08+i*.25,free=i%2===1||i===0||i===10;
@@ -88,10 +90,8 @@ function buttress(){
    paint:(p,t,a)=>blend(ice[1],glaze,.49+.31*Math.cos(a*2)+.12*Math.sin(i+t*6))
   });
  }
- drift(s,.16,6.08,.74,1.78,.94,.43);
- drift(s,-1.93,5.64,.52,1.29,.68,.25);
- drift(s,2.62,4.65,.83,1.12,.69,.28);
- drift(s,.19,.06,1.64,2.02,1.01,.83);
+ s.ball([.17,6.08,.70],[1.66,.36,.86],snow,{around:18,up:6,warp:([u,v,t],p)=>[u,v+.10*p[0]+.05*Math.sin(4*p[2]+u*2),t],paint:(p,n)=>blend(blueSnow,snow,.35+.74*n[1])});
+ heap(s,.19,1.9,2.1,1.15,.5);
  return s.finish();
 }
 
