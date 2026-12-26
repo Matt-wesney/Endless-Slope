@@ -560,7 +560,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .lesson:before{content:"";position:absolute;z-index:-1;inset:0;background:var(--print) center/100% 100%;filter:var(--hour) brightness(var(--lift))}
 .steps{font-size:clamp(12.5px,1.4cqw + 9px,17px)}
 .steps>div{position:absolute;left:var(--x);top:var(--y);display:grid;justify-items:center;gap:.28em;width:max-content;max-width:var(--room,9em);translate:-50% -50%;text-shadow:0 0 3px #fff8ee,0 0 8px #fff8ee}
-.steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:30.5%}.steps .right{--x:45%;--y:50.5%}.steps .jump{--x:86.5%;--y:49.5%;--room:4.6em}.steps .brake{--x:64%;--y:90.5%;--room:6.4em}
+.steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:30.5%}.steps .right{--x:45%;--y:50.5%}.steps .jump{--x:84.5%;--y:48%;--room:4.6em}.steps .brake{--x:64%;--y:90.5%;--room:6.4em}
 .steps :is(kbd,i){--k:clamp(31px,5cqw + 18px,44px);text-shadow:inherit}
 .steps kbd.wide{font-size:calc(var(--k)*.45)}
 .steps i{display:grid;place-items:center;width:var(--k);height:var(--k);background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) drop-shadow(0 2px 2px rgb(23 2 0/.4))}
@@ -568,7 +568,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .gesture-steps .tuck svg{transform:scaleY(-1)}
 @container ui ((aspect-ratio>1.6) and (max-height:600px)) or ((max-aspect-ratio:11/10) and (min-width:500.1px)){
  .lesson{--print:url("./assets/ui/lesson.webp");--r:1.156}
- .steps .tuck{--x:80%;--y:17%;--room:9em}.steps .left{--x:56%;--y:38%}.steps .right{--x:45.5%;--y:62%}.steps .jump{--x:84.5%;--y:62%;--room:9em}.steps .brake{--x:14.5%;--y:85%;--room:5.6em}
+ .steps .tuck{--x:80%;--y:17%;--room:9em}.steps .left{--x:56%;--y:38%}.steps .right{--x:45.5%;--y:62%}.steps .jump{--x:85%;--y:62%}.steps .brake{--x:14.5%;--y:85%;--room:5.6em}
 }
 .rules{display:grid;gap:12px}
 .rules li,.moves li{display:flex;gap:14px;align-items:flex-start}
@@ -731,7 +731,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .poster-foot{padding:6px 26px max(18px,env(safe-area-inset-bottom))}
  .lead,.poster-text{padding:0}
  .poster-text{margin:0;overflow:visible;mask-image:none}
- .lesson{width:auto;height:auto;aspect-ratio:var(--r);margin:0 -19px 8px -23px}
+ .lesson{place-self:normal;width:auto;height:auto;aspect-ratio:var(--r);margin:0 -19px 8px -23px}
 }
 @keyframes rise-rack{from{transform:translateY(100%)}}
 @container ui (aspect-ratio>11/10) and (max-width:900px){

@@ -29,7 +29,7 @@ const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.u
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const report=[];
-const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true}};
+const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true},figure:{width:720,height:720,scale:1.5}};
 async function open(view,settings={}){
  const v=VIEW[view],context=await browser.newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.scale||(v.touch?2:1),hasTouch:!!v.touch,isMobile:!!v.touch,serviceWorkers:'block'}),page=await context.newPage();
  page.setDefaultTimeout(300000);page.on('pageerror',e=>report.push(view+' PAGE ERROR '+(e.stack||e.message).slice(0,900)));page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))report.push(view+' '+m.type()+' '+m.text().slice(0,900))});
@@ -54,7 +54,7 @@ async function open(view,settings={}){
  await page.evaluate(async()=>{const w=await import('/src/world.js');window.__plan=(await import('/src/camera.js')).planCamera;window.__world={route:w.route,solid:o=>o.radius>0,reach:o=>o.radius}});
  for(let i=0;i<4000&&!(await page.evaluate(()=>['true','error'].includes(document.body.dataset.ready)));i++){await page.evaluate(()=>window.__pump(16));await new Promise(r=>setTimeout(r,50))}
  page.view=view;page.pump=(ms=33)=>page.evaluate(ms=>window.__pump(ms),ms);
- page.shot=async(name,note='')=>{await new Promise(r=>setTimeout(r,650));await page.screenshot({path:out+'/'+view+'-'+name+'.png'});report.push(view+' '+name+' '+(typeof note==='string'?note:JSON.stringify(note)))};
+ page.shot=async(name,note='',wait=650,lossless=view==='sharp'&&name.startsWith('studio'))=>{await new Promise(r=>setTimeout(r,wait));await page.screenshot({path:out+'/'+view+'-'+name+(lossless?'.png':'.jpg'),...(lossless?{}:{type:'jpeg',quality:92})});report.push(view+' '+name+' '+(typeof note==='string'?note:JSON.stringify(note)))};
  // Ride until a test on the run is met, then draw one frame.
  page.ride=async(name,goal,{warm=1.6,style='null'}={})=>{const info=await page.evaluate(([goal,warm,style])=>{window.__style=eval('('+style+')');return window.__lab.ride(eval('('+goal+')'),warm)},[goal,warm,style]);for(let i=0;i<3;i++)await page.pump();await page.shot(name,info);return info};
  // However the ride ended: a rider still up is paused first and then ends the run, a crash leads to the results by itself.
@@ -65,8 +65,36 @@ async function open(view,settings={}){
  };
  page.done=()=>context.close();return page;
 }
+// Draws the rider or a thing alone, from any side, on a plain ground.
+async function still(p){
+  await p.evaluate(async()=>{document.querySelector('.ui').style.visibility='hidden';const {ortho,lookAt,mul}=await import('/src/math.js'),r=window.__lab.renderer,draw=r.draw.bind(r),none=new Float32Array();
+   r.draw=f=>{const s=window.__studio;if(!s)return draw(f);const aim=s.aim||[f.riderLine[0],f.riderLine[1]+(s.dy||0),f.riderLine[2]],D=30,a=s.yaw*Math.PI/180,b=s.pitch*Math.PI/180,eyeOffset=[Math.sin(a)*Math.cos(b)*D,Math.sin(b)*D,Math.cos(a)*Math.cos(b)*D],eye=aim.map((v,i)=>v+eyeOffset[i]),ratio=r.w/r.h,near=D-(s.deep||4),far=D+(s.deep||4),projection=ortho(s.vh*ratio,s.vh,near,far),vp=mul(projection,lookAt(eye,aim,[0,1,0]));
+    const keep=[r.chunkMeshes,r.modelMeshes,r.guestMeshes,r.landscapeMesh,r.forestMesh];r.chunkMeshes=r.guestMeshes=new Map();r.landscapeMesh=r.forestMesh=null;if(!s.models)r.modelMeshes=new Map();
+    draw({...f,clear:s.clear||[0,.10,0],recovery:0,sky:null,sprites:{soft:none,glow:none},camera:{...f.camera,eye,aim,eyeOffset,vp,vh:s.vh,halfWidth:s.vh*ratio/2,near,far,lensScale:projection[5],projectionKind:'orthographic',up:[0,1,0]},post:{...f.post,mist:0,lens:0,dof:0,flare:0}});
+    [r.chunkMeshes,r.modelMeshes,r.guestMeshes,r.landscapeMesh,r.forestMesh]=keep};
+   window.__pose=(controls,seconds)=>{const run=window.__lab.run;for(let i=0;i<Math.round(seconds*60);i++){run.tick(1/60,controls(run,i/60));window.__lab.trail?.sample?.(run)}run.drain();return {air:+run.air.toFixed(2),edge:+(run.edge||0).toFixed(2),speed:+run.speed.toFixed(1),down:!!(run.recovery>0||run.fall)}};
+   window.__still=s=>{window.__studio=s;r.render(window.__lab.run,0,false)}});
+}
+// Riders set in a pose by hand: [name, rider, fields of the run, yaw, pitch, height in view, lift of the aim].
+async function figures(view,list){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:42,fx:false,quality:'ultra'});await p.click('#zen');await p.pump();await still(p);
+ await p.evaluate(()=>window.__lab.ride(r=>r.distance>130&&!r.air&&!(r.recovery>0)&&r.world.nearby(r.x,r.z+4,12).filter(o=>o.radius>0&&Math.abs(o.x-r.x)<6).length===0,0));
+ for(const [name,rider,fields,yaw,pitch,vh=3.3,dy=.05] of list){await p.evaluate(([rider,fields,s])=>{const r=window.__lab.renderer,run=window.__lab.run;r.rider=rider;Object.assign(run,{gear:'board',edge:0,flex:0,tuck:0,land:0,rise:0,air:0,vy:0,speed:20,time:.55,flip:0,spin:0,grind:null,brakeBlend:0,brakeSide:1,grabBlend:0,grabCurrent:'',grabStyle:'',switchRiding:false,railBalance:0,recovery:0},fields);window.__still(s)},[rider,fields,{yaw,pitch,vh,dy,clear:[.10,.09,.16]}]);await p.shot(name,'',60)}
+ await p.done()}
+const GRAB=(grabCurrent,gear='board')=>({gear,air:2,grabBlend:1,grabCurrent}),M='male',F='female';
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
 const FLOWS={
+ async board(view){await figures(view,[
+  ['b-indy-a',M,GRAB('Indy'),-28,34],['b-indy-b',M,GRAB('Indy'),40,20],['b-indy-c',M,GRAB('Indy'),170,30],['b-indy-d',M,GRAB('Indy'),-90,12],
+  ['b-melon-a',M,GRAB('Melon'),-28,34],['b-melon-b',M,GRAB('Melon'),60,16],['b-melon-c',M,GRAB('Melon'),200,30],['b-tail-a',M,GRAB('Tail grab'),-28,30],['b-tail-b',M,GRAB('Tail grab'),80,14],['b-tail-c',M,GRAB('Tail grab'),190,30],
+  ['b-straight-a',M,{},-28,20],['b-straight-b',M,{},150,24],['b-tuck-a',M,{tuck:1,speed:26},-28,30],['b-tuck-b',M,{tuck:1,speed:26},70,14],['b-left',M,{edge:-1,flex:1,speed:24},-20,30],['b-right',M,{edge:1,flex:1,speed:24},20,30],['b-brake',M,{brakeBlend:1},0,30],['b-air',M,{air:1.4,vy:3},-28,26]])},
+ async skis(view){const s={gear:'ski'};await figures(view,[
+  ['s-safety-a',F,GRAB('Safety','ski'),-28,34],['s-safety-b',F,GRAB('Safety','ski'),60,14],['s-safety-c',F,GRAB('Safety','ski'),170,30],['s-japan-a',F,GRAB('Japan','ski'),-28,34],['s-japan-b',F,GRAB('Japan','ski'),-80,14],['s-japan-c',F,GRAB('Japan','ski'),200,30],
+  ['s-tail-a',F,GRAB('Tail grab','ski'),-28,30],['s-tail-b',F,GRAB('Tail grab','ski'),80,12],['s-tail-c',F,GRAB('Tail grab','ski'),160,30],
+  ['s-straight-a',F,s,-28,20],['s-straight-b',F,s,160,24],['s-tuck-a',F,{...s,tuck:1,speed:26},-28,28],['s-tuck-b',F,{...s,tuck:1,speed:26},85,12],['s-left',F,{...s,edge:-1,flex:1,speed:24},-20,30],['s-right',F,{...s,edge:1,flex:1,speed:24},20,30],['s-brake',F,{...s,brakeBlend:1},0,30],['s-air',F,{...s,air:1.4,vy:3},-28,26],['s-land',F,{...s,land:1},40,20]])},
+ async legs(view){const s={gear:'ski'};await figures(view,[
+  ['l-stand-a',M,{},-30,16,1.75,-.62],['l-stand-b',M,{},60,14,1.75,-.62],['l-stand-c',M,{},180,20,1.75,-.62],['l-tuck-a',M,{tuck:1,speed:26},-30,20,1.75,-.6],['l-tuck-b',M,{tuck:1,speed:26},90,8,1.75,-.6],['l-tuck-c',M,{tuck:1,speed:26},-120,16,1.75,-.6],
+  ['l-indy-a',M,GRAB('Indy'),-28,34,1.9,-.35],['l-indy-b',M,GRAB('Indy'),30,10,1.9,-.35],['l-indy-c',M,GRAB('Indy'),-120,20,1.9,-.35],['l-left',M,{edge:-1,flex:1,speed:24},-30,24,1.75,-.6],['l-right',M,{edge:1,flex:1,speed:24},30,24,1.75,-.6],
+  ['l-ski-a',F,s,-30,16,1.75,-.62],['l-ski-b',F,s,90,10,1.75,-.62],['l-ski-c',F,s,170,20,1.75,-.62],['l-ski-tuck',F,{...s,tuck:1,speed:26},70,12,1.75,-.6],['l-ski-edge',F,{...s,edge:1,flex:1,speed:24},-30,20,1.75,-.6]])},
  async endless(view){const p=await open(view,{best:900});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.finish();await p.done()},
  async day(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [90,300,640,1100,1700])if((await p.ride('day-'+m,at(m))).crashed)break;await p.ride('air','(r,t)=>r.air>1.1&&t>2',{warm:.25,style:HOP});await p.done()},
  async golden(view){const p=await open(view,{timeOfDay:'golden',weather:'clear',seed:42});await p.click('#zen');await p.pump();for(const m of [120,900,1600,2300])await p.ride('golden-'+m,at(m),{style:m>1000?'{tuck:true,swing:2}':'null'});await p.done()},
@@ -88,13 +116,7 @@ const FLOWS={
   for(const m of places)if((await p.ride('poster-'+seed+'-'+m,at(m),{style:'{swing:6.4}'})).crashed)break;await p.done()}},
  // The real rider, trees and flags on a plain ground, to be cut out and painted for the poster and the icon.
  async studio(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:42,fx:false,quality:'ultra'});await p.click('#zen');await p.pump();
-  await p.evaluate(async()=>{document.querySelector('.ui').style.visibility='hidden';const {ortho,lookAt,mul}=await import('/src/math.js'),r=window.__lab.renderer,draw=r.draw.bind(r),none=new Float32Array();
-   r.draw=f=>{const s=window.__studio;if(!s)return draw(f);const aim=s.aim||[f.riderLine[0],f.riderLine[1]+(s.dy||0),f.riderLine[2]],D=30,a=s.yaw*Math.PI/180,b=s.pitch*Math.PI/180,eyeOffset=[Math.sin(a)*Math.cos(b)*D,Math.sin(b)*D,Math.cos(a)*Math.cos(b)*D],eye=aim.map((v,i)=>v+eyeOffset[i]),ratio=r.w/r.h,near=D-(s.deep||4),far=D+(s.deep||4),projection=ortho(s.vh*ratio,s.vh,near,far),vp=mul(projection,lookAt(eye,aim,[0,1,0]));
-    const keep=[r.chunkMeshes,r.modelMeshes,r.guestMeshes,r.landscapeMesh,r.forestMesh];r.chunkMeshes=r.guestMeshes=new Map();r.landscapeMesh=r.forestMesh=null;if(!s.models)r.modelMeshes=new Map();
-    draw({...f,clear:s.clear||[0,.10,0],recovery:0,sky:null,sprites:{soft:none,glow:none},camera:{...f.camera,eye,aim,eyeOffset,vp,vh:s.vh,halfWidth:s.vh*ratio/2,near,far,lensScale:projection[5],projectionKind:'orthographic',up:[0,1,0]},post:{...f.post,mist:0,lens:0,dof:0,flare:0}});
-    [r.chunkMeshes,r.modelMeshes,r.guestMeshes,r.landscapeMesh,r.forestMesh]=keep};
-   window.__pose=(controls,seconds)=>{const run=window.__lab.run;for(let i=0;i<Math.round(seconds*60);i++){run.tick(1/60,controls(run,i/60));window.__lab.trail?.sample?.(run)}run.drain();return {air:+run.air.toFixed(2),edge:+(run.edge||0).toFixed(2),speed:+run.speed.toFixed(1),down:!!(run.recovery>0||run.fall)}};
-   window.__still=s=>{window.__studio=s;r.render(window.__lab.run,0,false)}});
+  await still(p);
   const POSES={left:['r=>({steer:-1})',.62],right:['r=>({steer:1})',.62],tuck:['r=>({steer:0,tuck:true})',.9],brake:['r=>({steer:.35,brake:true})',.5],jump:['(r,t)=>({steer:0,jump:t<.05})',.42],grab:['(r,t)=>({steer:0,jump:t<.05,tuck:t>.16})',.52],swing:['(r,t)=>({steer:t<.5?-1:1})',.72]},ANGLES=[[24,14],[-24,14],[0,34],[28,34],[-28,34]];
   let m=60;for(const [name,[controls,seconds]] of Object.entries(POSES)){m+=70;await p.evaluate(()=>{window.__studio=null});await p.evaluate(m=>window.__lab.ride(r=>r.distance>m&&!r.air&&!(r.recovery>0)&&r.world.nearby(r.x,r.z+14,15).filter(o=>o.radius>0&&Math.abs(o.x-r.x)<6).length===0,0),m);
    const info=await p.evaluate(([c,s])=>window.__pose(eval('('+c+')'),s),[controls,seconds]);

@@ -107,7 +107,7 @@ Left to itself, the mountain moves through a full day as you descend. A descent 
 
 The lodge renders at display resolution. A [baked lightmap](docs/lodge/art-direction.md#baked-lighting) holds the shadows of the furniture, soft lamplight and reflected firelight. Daylight changes through the windows, the fire flickers and the riders and tabby cast moving shadows.
 
-@@PICTURE@@
+The mountain is drawn at the resolution of your screen, up to 1,080 rows on high quality and 1,440 on ultra. Corduroy follows the run into drifts shaped by the wind. Tracks cut into the snow and throw up edges, spray casts its own shadow, and shadows soften the further they fall. Ice cracks and feathers at the shore, and granite stands in slabs with snow on every ledge. For the older look on a coarse grid, choose **Pixel art** as the style in the settings.
 
 Open the settings to stay in one moment instead: alpine day, golden hour, blue hour, or **moonlit night**. Pair it with automatic regional weather, clear air, light flurries, or **snowfall**. Night keeps the slope readable with cool ambient moonlight, a softly lit rider, and warm windows and trail lanterns. These are visual choices: terrain, handling, collision rules, and the daily seed stay the same.
 
@@ -191,7 +191,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/world.js`: seeded chunk generation, heightfield and surface model, fixed-step movement, collisions, and tracks.
 - `src/renderer.js`: WebGL 2 renderer. Scene-referred lighting with exposure keyed to the snow, multisampled high-range targets with an eight-bit fallback, two stable shadow cascades with contact-hardening penumbrae, instanced sprites, and adaptive resolution.
 - `src/shaders.js`: snow, ice, granite and canopy shading, the analytic sky with its far ranges, stars and aurora, and the optical passes.
-- `src/post.js`: ambient obscurance, light shafts, bloom, the filmic develop, and @@POST@@.
+- `src/post.js`: ambient obscurance, light shafts, bloom, the filmic develop, and the way to the screen: a clean enlargement, or the pixel-art grid.
 - `src/weather.js`: the ten moods of the mountain's day, explicit light and weather, and their continuous blend.
 - `src/camera.js`: steady panorama perspective and overhead orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
@@ -221,7 +221,12 @@ The workflow uses the existing Pages settings and respects environment protectio
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and hold still in photo mode and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
-@@NOTES@@
+**0.17.0** rebuilds the interface, the riding and the picture.
+
+- **Interface.** Everything you press or read is now something the lodge could have made. Painted boards on ropes lead to the snow, pine planks do the rest, and two snowy boards hold the figures over the ride. Three lanterns are your chances, and a fall blows one out. A run ends at a notice board with your line drawn on a painted piste map. How to play is a ski-school poster that shows every move along one line, and the app has a new icon carved in the same workshop. The colours come from frames of the game, and outside the wood takes the light of the hour. Settings, photo mode and goals are on the pause board. Every screen has its own layout for wide, tall and small windows.
+- **Riding.** Turns store energy and pay it back when you change edges. Flow multiplies the score in Endless, Daily and Zen. Flags are worth more in a row, close passes pay by how close they were, and wind lips and fallen logs bring tricks to every mode. Endless and Daily now have trees, boulders and trunks in the lane, laid out in pieces with a way through each. Ten rated sets of goals carry over from run to run.
+- **Picture.** The mountain is drawn sharp, at the resolution of the screen. Snow, ice, granite, tracks, spray, sky and all ten lights of the day are redone, and so are both riders, the forest, the cabins and the cable cars.
+- The old pixel picture is a choice in the settings. Records and settings from earlier versions are kept.
 
 **0.16.0** adds 54 Sound recordings and variations to the effects mix. Ski runners and snowboard rumble respond to edge pressure. Passing obstacles pan to the side of the rider, lift cables grow louder near crossings, and local weather changes the wind and snowfall. The lodge has footsteps, gear, cocoa and cat sounds. Use the effects slider to adjust these layers independently of the score.
 

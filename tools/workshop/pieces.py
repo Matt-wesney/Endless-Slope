@@ -327,4 +327,9 @@ def make(b):
             r.z = ndi.gaussian_filter(r.z, .7); finish(name, r, 'sky', 128, coat=.7)
         P[name] = f
     pin('pin-gold', '#ffb53d', ('#933519', '#fff3d6', '#f2b3ab', '#ffe6d6')); pin('pin-silver', '#d5dbe4', ('#28456d', '#ffffff', '#9fb6dc', '#dfeafa')); pin('pin-bronze', '#c9713a', ('#22495e', '#f6c7c0', '#a98fb0', '#f3d9cf'))
+    # The ski-school poster is printed, not carved, so it needs no lamp.
+    def printed(name, k):
+        import lesson
+        os.makedirs(OUT, exist_ok=True); lesson.lesson(name, k).save(os.path.join(OUT, name + '.png'))
+    P['lesson'] = lambda: printed('lesson', 2); P['lesson-tall'] = lambda: printed('lesson-tall', 3)
     return P
