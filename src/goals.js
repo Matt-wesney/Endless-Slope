@@ -38,7 +38,7 @@ export const GOAL_SETS=Object.freeze([
   goal('clean-4','Ride 4 km without a stumble',4000,r=>r.feats.clean),
   goal('pops-3','Time 3 perfect pops in a run',3,r=>r.feats.pops,true)],
  ['black',
-  goal('trick-4000','Land a trick worth 4,000',4000,r=>r.bestTrick,true),
+  goal('trick-5000','Land a trick worth 5,000',5000,r=>r.bestTrick,true),
   goal('score-50','Score 50,000 in one run',50000,r=>r.score),
   goal('slide-5','Slide 5 logs in one run',5,r=>r.feats.slides)],
  ['double',

@@ -40,7 +40,7 @@ jobs:
           name: record-${{ matrix.part }}
           path: out
   sim:
-    if: "!contains(github.event.head_commit.message, '[record]')"
+    if: "!contains(github.event.head_commit.message, '[record]') && !contains(github.event.head_commit.message, '[checks]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
