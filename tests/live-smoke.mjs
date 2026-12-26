@@ -45,7 +45,7 @@ try{
  assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#load-message').textContent());
  assert.equal(await state(page),'home');
  const footer=(await page.locator('.version').textContent()).trim();
- assert.ok(footer.startsWith('BUILD '+release.version+' ·'),'The visible footer must match release.json: '+footer);
+ assert.ok(footer==='Version '+release.version,'The visible footer must match release.json: '+footer);
  report.footer=footer;
 
  await page.locator('#settings').click();assert.equal(await state(page),'settings');
@@ -66,10 +66,10 @@ try{
  const before=await meters(page);
  await page.waitForFunction(distance=>Number(document.querySelector('#distance').dataset.meters)>distance+1,before);
  report.descent={before,after:await meters(page)};
- assert.equal((await page.locator('#mode-label').textContent()).trim(),'ZEN');
+ assert.equal((await page.locator('#mode-label').textContent()).trim(),'Zen');
  report.stages.push('Zen descent advances on the published game');
 
- await page.locator('#photo').click();assert.equal(await state(page),'photo');
+ await page.keyboard.press('KeyP');assert.equal(await state(page),'photo');
  const frozen=await meters(page);
  assert.equal(await page.locator('#photo-camera').inputValue(),'inherit');
  await page.locator('#photo-camera').selectOption('classic');

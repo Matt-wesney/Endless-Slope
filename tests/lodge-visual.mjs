@@ -201,7 +201,7 @@ try{
     assert.ok(clear,spec.name+' '+name+' selectable');
    }
    assert.ok(result.focusPoints.every(([x,y])=>x>0&&x<spec.width&&y>0&&y<spec.height),spec.name+' hearth, cat and companion in frame');
-   const titleTop=await page.locator('#home-title').evaluate(el=>el.getBoundingClientRect().top);
+   const signsTop=await page.locator('#start').evaluate(el=>el.getBoundingClientRect().top);
    const railRight=await page.locator('#start').evaluate(el=>el.getBoundingClientRect().right);
    const layout=await page.evaluate(async ({focusPoints})=>{
     document.body.dataset.state='lodge';document.querySelector('#home').hidden=true;
@@ -209,10 +209,10 @@ try{
     document.querySelector('#lodge-place').textContent='Whispering Pines';
     document.querySelector('#lodge-status').textContent='The fire restores a chance.';
     await document.fonts.ready;
-    const rect=document.querySelector('#lodge-panel .camp-menu').getBoundingClientRect(),covers=focusPoints.some(([x,y])=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom);
+    const rect=document.querySelector('#lodge-panel .home-menu').getBoundingClientRect(),covers=focusPoints.some(([x,y])=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom);
     return {covers,card:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom}};
    },{focusPoints:result.focusPoints});
-   layout.titleTop=titleTop;
+   layout.signsTop=signsTop;
    await page.screenshot({path:'artifacts/'+spec.name+'-layout.png',animations:'disabled'});
    layout.targets=[];
    for(const id of ['lodge-warm','lodge-cocoa','lodge-cat','lodge-gear','lodge-leave']){
@@ -230,7 +230,7 @@ try{
    // Preserve the complete geometry before assertions, including a failing
    // case, so the corresponding frame can be reviewed without another run.
    await writeFile('artifacts/'+spec.name+'-layout.json',JSON.stringify(summary,null,2)+'\n');
-   if(spec.width<=spec.height*1.1)assert.ok(result.bootY<titleTop,spec.name+' boots clear the home title');
+   if(spec.width<=spec.height*1.1)assert.ok(result.bootY<signsTop,spec.name+' boots clear the signs');
    else assert.ok(result.sleeveX>railRight,spec.name+' sleeve clears the home buttons');
    assert.equal(layout.covers,false,spec.name+' panel must not cover the hearth or cat: '+JSON.stringify({card:layout.card,focusPoints:result.focusPoints}));
    for(const target of layout.targets){

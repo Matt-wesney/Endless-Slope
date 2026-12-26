@@ -45,8 +45,8 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  assert.equal(await page.locator('body').getAttribute('data-mode'),'park');
  assert.equal(await page.locator('#park-guide').isVisible(),true);
- assert.match(await page.locator('#park-chapter').textContent(),/WARM-UP/);
- assert.match(await page.locator('#park-medal').textContent(),/Bronze/);
+ assert.match(await page.locator('#park-chapter').textContent(),/Warm-up/);
+ assert.match(await page.locator('#park-medal').textContent(),/to bronze/);
  assert.equal(await page.locator('#chain-meter').isVisible(),true);
  const seed=await page.locator('#world').getAttribute('data-seed');
  const kicker=await page.evaluate(async()=>{const {parkFeatures}=await import('./src/park.js');const f=parkFeatures(7).find(o=>o.type==='kicker');return {x:f.x,z:f.z}});
@@ -55,7 +55,7 @@ try{
  const began=Date.now();
  while(Date.now()-began<240000){
   const at=await page.evaluate(()=>{const c=document.querySelector('#world'),card=document.querySelector('#trick-card');return {x:Number(c.dataset.x),z:Number(c.dataset.z),air:Number(c.dataset.air),phase:document.querySelector('#trick-phase').textContent,points:document.querySelector('#trick-points').textContent,card:!card.hidden,score:Number(document.querySelector('#score').textContent.replace(/,/g,''))}});
-  peak=Math.max(peak,at.air);preview||=at.card&&at.phase==='IN THE AIR'&&at.points.includes('pending');
+  peak=Math.max(peak,at.air);preview||=at.card&&at.phase==='In the air'&&at.points.includes('pending');
   if(at.air>.1){
    await hold('KeyA',false);await hold('KeyD',false);
    const spotting=at.air<previousAir-.01&&at.air<Math.max(1.1,peak*.45);
@@ -74,16 +74,16 @@ try{
  assert.match(await page.locator('#trick-announcer').textContent(),/points/);
  await page.keyboard.press('Escape');await page.locator('#end-run').click();assert.equal(await state(page),'results');
  assert.equal(await page.locator('#park-report').isVisible(),true);
- assert.deepEqual(await page.locator('.result-stats small').allTextContents(),['SCORE','BEST TRICK','TIME','TRICKS','BAILS']);
+ assert.deepEqual(await page.locator('.result-stats small').allTextContents(),['Score','Best trick','Time','Top speed','Tricks','Bails']);
  const saved=await page.evaluate(()=>({best:JSON.parse(localStorage.getItem('endless-slope.best')),park:JSON.parse(localStorage.getItem('endless-slope.park')),journal:JSON.parse(localStorage.getItem('endless-slope.park-journal'))}));
  assert.equal(saved.best,123456,'A new park score must never overwrite the endless distance record');
  assert.ok(saved.park>0);assert.equal(saved.journal.runs,1);assert.equal(saved.journal.lastSeed,7);assert.ok(saved.journal.goals.includes('first-tracks'));
  assert.ok(saved.journal.bestByGear.board>0);assert.equal(saved.journal.bestByGear.ski,0);
- await page.locator('#retry').focus();await page.keyboard.press('Shift+Tab');
+ await page.locator('#share-run').focus();await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'park-report-goals','The journal must be reachable by keyboard within the results dialog');
  await page.keyboard.press('Enter');assert.equal(await page.locator('#park-report-details').getAttribute('open'),'');
  assert.equal(await page.locator('#park-goals li').count(),6);
- assert.match(await page.locator('#park-report-records').textContent(),/Board best .*Ski best/);
+ assert.match(await page.locator('#park-report-records').textContent(),/Board best .*ski best/);
  await page.screenshot({path:'artifacts/park-keyboard-results.png',animations:'disabled'});
  await page.locator('#retry').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
  assert.equal(await page.locator('#world').getAttribute('data-seed'),seed,'Replay must retain the learned course');
@@ -116,10 +116,9 @@ try{
     picture.getContext('2d').putImageData(new ImageData(pixels,picture.width,picture.height),0,0);canvas.replaceWith(picture);
     document.body.dataset.state='playing';document.body.dataset.mode='park';document.body.dataset.ready='true';document.body.classList.add('reduced','steady-display','buttons','peek-all','peek-info');
     document.querySelector('#loading').hidden=true;document.querySelector('#home').hidden=true;document.querySelector('#hud').hidden=false;document.querySelector('#weather-panel').hidden=true;
-    document.querySelector('#pause').hidden=false;document.querySelector('#photo').hidden=false;document.querySelector('#play-hint').hidden=true;
-    document.querySelector('#mode-label').textContent='PARK';document.querySelector('#distance').textContent='1,234';document.querySelector('#region').textContent='to the finish';document.querySelector('#resolve-meter').hidden=true;
-    document.querySelector('#resolve-count').textContent='4 tricks';document.querySelector('#resolve-next').textContent='Chain ×3';
-    document.querySelector('#score').textContent='123,456';document.querySelector('#combo').textContent='×3.0';
+    document.querySelector('#pause').hidden=false;document.querySelector('#play-hint').hidden=true;
+    document.querySelector('#mode-label').textContent='Tricks course';document.querySelector('#distance').textContent='1,234';document.querySelector('#region').textContent='to the finish';document.querySelector('#resolve-meter').hidden=true;
+    document.querySelector('#score').textContent='123,456';document.querySelector('#combo').textContent='×3';
     const ui=new ParkUI(id=>document.getElementById(id)),view={...run,park:true,chain:3,chainTime:7,bestChain:3,grind:{},railBalance:.8,railStyle:'Boardslide',featureHint:{type:'rail',name:'Skyline log rail',distance:22},trickPreview:{name:'Switch Backflip 720 + Melon + Boardslide',points:123456,landing:'clean'},parkStats:{stomped:4,clean:3,unique:5,longestCombo:7},bestTrickName:'Switch Backflip 720 + Melon + Boardslide',tricks:7};
     ui.update(view,'playing');window.parkLayout={ui,view};
     await document.fonts.ready;
@@ -132,14 +131,14 @@ try{
     return {card:rect('#trick-card'),guide:rect('#park-guide'),name:rect('#trick-name'),distance:rect('.distance-panel'),horizontal:document.documentElement.scrollWidth>innerWidth,view:{w:innerWidth,h:innerHeight}};
    });
    await writeFile('artifacts/'+name+'-geometry.json',JSON.stringify(geometry,null,2));
-   for(const [label,b] of [['card',geometry.card],['guide',geometry.guide]])assert.ok(b.x>=-1&&b.y>=-1&&b.right<=viewport.width+1&&b.bottom<=viewport.height+1,name+' '+label+' fits: '+JSON.stringify(b));
+   for(const [label,b] of [['card',geometry.card]])assert.ok(b.x>=-1&&b.y>=-1&&b.right<=viewport.width+1&&b.bottom<=viewport.height+1,name+' '+label+' fits: '+JSON.stringify(b));
    assert.equal(geometry.name.overflow,false,name+' long trick name wraps');assert.equal(geometry.horizontal,false);
-   assert.ok(geometry.guide.x>=geometry.distance.right-1||geometry.guide.y>=geometry.distance.bottom-1,name+' course guide does not overlap distance: '+JSON.stringify({guide:geometry.guide,distance:geometry.distance}));
-   assert.ok(geometry.card.y>=geometry.guide.bottom-1||geometry.card.right<=geometry.guide.x+1||geometry.card.x>=geometry.guide.right-1,name+' pending trick stays clear of the course guide: '+JSON.stringify({card:geometry.card,guide:geometry.guide}));
+   assert.ok(geometry.card.width>0&&geometry.guide.width===0,name+' the pending trick takes the course guide\'s place: '+JSON.stringify({card:geometry.card,guide:geometry.guide}));
+   assert.ok(geometry.card.x>=geometry.distance.right-1||geometry.card.y>=geometry.distance.bottom-1,name+' pending trick does not overlap distance: '+JSON.stringify({card:geometry.card,distance:geometry.distance}));
    assert.equal(await p.locator('#rail-balance').getAttribute('aria-valuenow'),'80');assert.equal(await p.locator('#rail-balance').getAttribute('data-danger'),'true');
    for(const selector of ['#pause','[data-touch="left"]','[data-touch="right"]','[data-touch="jump"]'])if(await p.locator(selector).isVisible())await usable(p,selector);
    await p.evaluate(()=>{const {ui,view}=window.parkLayout;view.air=0;view.grind=null;view.trickPreview=null;view.lastTrickName='Switch Backflip 720 + Melon + Boardslide';view.lastTrick=123456;view.lastTrickDetail={quality:'stomped',switch:true,variety:1.2};ui.event('trick',view);ui.update(view,'playing')});
-   assert.equal(await p.locator('#trick-card').getAttribute('data-quality'),'stomped');assert.equal(await p.locator('#rail-balance').isVisible(),false);assert.match(await p.locator('#trick-announcer').textContent(),/Stomped landing/);
+   assert.equal(await p.locator('#trick-card').getAttribute('data-quality'),'stomped');assert.equal(await p.locator('#rail-balance').isVisible(),false);assert.match(await p.locator('#trick-announcer').textContent(),/Stomped it/);
    await p.screenshot({path:'artifacts/'+name+'-landing.png',animations:'disabled'});
    await p.evaluate(()=>{const {ui,view}=window.parkLayout;document.body.dataset.state='results';document.querySelector('#hud').hidden=true;document.querySelector('#results').hidden=false;ui.report(view,{goals:['first-tracks','flow-state']},['first-tracks']);document.querySelector('#park-report-details').open=true});
    assert.equal(await p.locator('#park-goals li').count(),6);
