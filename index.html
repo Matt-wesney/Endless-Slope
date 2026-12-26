@@ -20,8 +20,8 @@
 <body data-state="loading" data-mode="endless" data-hands="keys">
  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <!-- The hour's light on everything made of wood, rope, felt and paper. src/dress.js keeps the two in turn. -->
-  <filter id="hour-a" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values="1.06 0 0 0 0 0 .76 0 0 0 0 0 .50 0 0 0 0 0 1 0"/></filter>
-  <filter id="hour-b" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values="1.06 0 0 0 0 0 .76 0 0 0 0 0 .50 0 0 0 0 0 1 0"/></filter>
+  <filter id="hour-a" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="gamma" amplitude=".881" exponent=".8"/><feFuncG type="gamma" amplitude=".77" exponent="1"/><feFuncB type="gamma" amplitude=".714" exponent="1.25"/></feComponentTransfer></filter>
+  <filter id="hour-b" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="gamma" amplitude=".881" exponent=".8"/><feFuncG type="gamma" amplitude=".77" exponent="1"/><feFuncB type="gamma" amplitude=".714" exponent="1.25"/></feComponentTransfer></filter>
   <!-- Letters burnt into pine: a shaded upper edge, and light caught on the lower one. -->
   <filter id="burn" color-interpolation-filters="sRGB" x="-.04" y="-.15" width="1.08" height="1.3">
    <feOffset in="SourceAlpha" dx=".9" dy="1.5" result="down"/><feGaussianBlur in="down" stdDeviation=".7" result="soft"/><feComposite in="SourceAlpha" in2="soft" operator="out" result="edge"/><feFlood flood-color="#000" flood-opacity=".6"/><feComposite in2="edge" operator="in" result="shade"/>
@@ -42,7 +42,6 @@
   <symbol id="t-daily" viewBox="0 0 24 24"><path d="M2.6 2.6h18.8v18.8H2.6z"/></symbol>
   <symbol id="t-zen" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.4"/></symbol>
   <symbol id="t-park" viewBox="0 0 24 24"><rect x=".6" y="5" width="22.8" height="14" rx="7"/></symbol>
-  <symbol id="t-double" viewBox="0 0 24 24"><path d="M6.4 5.2 12.2 12l-5.8 6.8L.6 12ZM17.6 5.2 23.4 12l-5.8 6.8L11.8 12Z"/></symbol>
   <!-- A view of the mountain at an hour: sky, summit, light and shade. -->
   <symbol id="view" viewBox="0 0 48 48"><path fill="var(--high)" d="M0 0h48v48H0z"/><path fill="var(--low)" d="M0 17c12-4 34-4 48 0v31H0z"/><path fill="var(--shade)" d="m-2 38 14-20 4 5 8-13 11 17 4-4 11 15v12H-2z"/><path fill="var(--light)" d="m24 10 11 17 4-4 11 15v12H26l-4-9 5-8-5-6 2-10zM12 18l4 5-3 5 2 7-6 13H-2v-2l9-13 5-15z"/><path fill="var(--deep)" d="M5 48l4-13 4 13zM34 48l5-15 5 15zM29 48l3-9 3 9z"/></symbol>
   <!-- Everything else is cut with a knife. -->
@@ -50,7 +49,6 @@
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M2.2 8.9 6.6 8.6 12.4 3.6 12.9 20.3 6.8 15.6 2.5 15.3ZM15.3 9.6 17 7.9 19.3 10.2 21.6 7.9 23.2 9.6 20.9 11.9 23.2 14.3 21.5 15.9 19.2 13.6 16.9 15.9 15.3 14.2 17.6 11.9Z"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19.2 9.9 22.6 10.1 22.7 13.7 19.4 14.2 18.5 15.8 20.8 18.3 18.3 20.7 15.9 18.7 14.0 19.5 13.7 22.7 10.2 22.8 9.9 19.4 8.2 18.4 5.6 20.9 3.2 18.2 5.5 15.7 4.5 13.9 1.3 13.8 1.3 10.0 4.6 9.8 5.4 8.3 3.1 5.7 5.6 3.2 8.4 5.5 9.8 4.7 10.1 1.3 13.8 1.3 14.1 4.8 15.7 5.5 18.3 3.2 20.9 5.6 18.6 8.2ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8Z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M5.7 4.2 10.4 3.7 10.6 20.1 6 20.4ZM13.6 3.8 18.2 4.1 18.1 20.3 13.4 20Z"/></symbol>
-  <symbol id="i-help" viewBox="0 0 24 24"><path d="M6 8.6C6 4.8 8.7 2.3 12.3 2.3 15.9 2.3 18.4 4.6 18.4 7.8 18.4 10.2 17.1 11.6 15.5 12.8 14.3 13.7 14 14.2 14 15.6L10.1 15.7C10.1 12.9 10.8 11.9 12.5 10.6 13.6 9.8 14.2 9.1 14.2 8 14.2 6.8 13.4 6 12.2 6 10.9 6 10 6.9 9.9 8.6ZM9.9 17.6 14.2 17.5 14.3 21.8 10 21.9Z"/></symbol>
   <symbol id="i-cabin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.2 23 11.6 21.3 13.9 19.4 12.4 19.3 21.4 4.8 21.4 4.7 12.3 2.6 13.9 1 11.6 5.1 8.1 5 3.9 8.2 3.8 8.2 5.5ZM9.6 21.4 14.5 21.4 14.4 14.2 9.7 14.3Z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M4.2 6.6 6.7 4 12 9.3 17.3 3.9 20 6.7 14.7 12 20.1 17.3 17.4 20 12.1 14.7 6.6 20.1 3.9 17.4 9.3 12Z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 1.8 18 8.2 15.9 10 13.6 7.7 13.6 15.2 10.5 15.2 10.4 7.7 8.1 10.1 6 8.2ZM3.2 12.6 6.3 12.5 6.4 18.9 17.7 18.8 17.7 12.5 20.9 12.6 20.9 21.8 3.2 21.9Z"/></symbol>
@@ -114,12 +112,12 @@
     </div>
     <div class="rail">
      <div role="group" aria-label="Choose your rider">
-      <button data-rider="male" aria-pressed="true" title="Ride as Finn"><i class="finn" aria-hidden="true"></i>Finn</button>
-      <button data-rider="female" aria-pressed="false" title="Ride as Mira"><i class="mira" aria-hidden="true"></i>Mira</button>
+      <button data-rider="male" aria-pressed="true" title="Ride as Finn"><i class="finn" aria-hidden="true"></i><span>Finn</span></button>
+      <button data-rider="female" aria-pressed="false" title="Ride as Mira"><i class="mira" aria-hidden="true"></i><span>Mira</span></button>
      </div>
      <div role="group" aria-label="Choose your equipment">
-      <button data-gear="board" aria-pressed="true" title="Snowboard: wide, flowing turns"><i class="gear-board" aria-hidden="true"></i>Board</button>
-      <button data-gear="ski" aria-pressed="false" title="Skis: quick, precise turns"><i class="gear-ski" aria-hidden="true"></i>Skis</button>
+      <button data-gear="board" aria-pressed="true" title="Snowboard: wide, flowing turns"><i class="gear-board" aria-hidden="true"></i><span>Board</span></button>
+      <button data-gear="ski" aria-pressed="false" title="Skis: quick, precise turns"><i class="gear-ski" aria-hidden="true"></i><span>Skis</span></button>
      </div>
     </div>
    </div>
@@ -139,7 +137,7 @@
      <p class="hud-line"><span id="region">Whispering Pines</span><span id="surface-label">Fresh powder</span></p>
      <div class="course" hidden aria-hidden="true"><i id="resolve-progress"></i></div>
     </div>
-    <div class="resolve" role="group" aria-label="Chances"><span id="resolve-meter" aria-hidden="true"><i class="resolve-pip"></i><i class="resolve-pip"></i><i class="resolve-pip"></i></span><span id="resolve-count" class="visually-hidden">3 chances</span><span class="tag" id="resolve-next"></span></div>
+    <div class="resolve" role="group" aria-label="Chances"><span id="resolve-meter" aria-hidden="true"><i class="resolve-pip"></i><i class="resolve-pip"></i><i class="resolve-pip"></i></span><span id="resolve-count" class="visually-hidden">3 chances</span><span class="tag" id="resolve-next" hidden><span><span class="spare">Lit again </span>in <span id="resolve-left"></span></span></span></div>
     <span class="tag" id="ahead"></span>
    </div>
    <div class="hang score-panel" id="score-panel">
@@ -217,9 +215,9 @@
       <p id="result-note" class="result-note"></p>
       <p id="result-trick" class="best-trick" hidden><span></span></p>
       <div class="result-actions">
-       <button id="retry" class="ride-sign" data-trail><span class="name">Ride again</span><span class="note" id="retry-note"></span></button>
+       <button id="retry" class="ride-sign" data-trail><span class="name">Ride again</span><span class="tag" id="retry-note"></span></button>
        <button id="result-home" class="plank"><span class="name">Back to the lodge</span></button>
-       <button id="share-run" class="plank small dark"><svg aria-hidden="true"><use href="#i-share"/></svg><span class="name">Share this mountain</span></button>
+       <button id="share-run" class="plank b" aria-label="Share this mountain" title="Copies a link to this mountain"><svg aria-hidden="true"><use href="#i-share"/></svg><span class="name">Share</span></button>
        <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
       </div>
      </div>
@@ -236,6 +234,7 @@
   </section>
 
   <section id="settings-panel" class="rack settings-rack" role="dialog" aria-modal="true" hidden aria-labelledby="settings-title">
+   <i class="post" aria-hidden="true"></i><i class="post right" aria-hidden="true"></i>
    <header class="rack-head"><h2 id="settings-title">Settings</h2><button class="disc" id="close-settings" aria-label="Close settings"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
    <div class="rack-body scroll">
     <fieldset><legend>Picture</legend>
@@ -346,9 +345,10 @@
   </section>
 
   <section id="photo-panel" class="photo-mode" hidden aria-labelledby="photo-title">
-   <div class="photo-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+   <div class="photo-frame"><i></i><i></i><i></i><i></i><p id="photo-status" class="tag" role="status" aria-live="polite">Drag the picture to frame it</p></div>
    <div class="photo-actions"><button id="photo-preview" class="plank small" aria-pressed="false"><span class="name">Hide panel</span></button><button id="photo-exit" class="plank small b" aria-label="Exit photo mode"><span class="name">Exit</span></button></div>
    <aside class="rack photo-rack">
+    <i class="post" aria-hidden="true"></i><i class="post right" aria-hidden="true"></i>
     <header class="rack-head"><h2 id="photo-title">Photo mode</h2></header>
     <div class="rack-body scroll">
      <p id="photo-location" class="rack-note">Whispering Pines, 0 m</p>
@@ -356,11 +356,11 @@
      <div class="row range"><label for="photo-zoom">Zoom</label><input type="range" id="photo-zoom" min=".82" max="1.65" step=".01" value="1"><output id="photo-zoom-value">1.00×</output></div>
      <div class="row range"><label for="photo-exposure">Exposure</label><input type="range" id="photo-exposure" min="-.7" max=".7" step=".05" value="0"><output id="photo-exposure-value">0.00</output></div>
      <div class="row range"><label for="photo-lens">Lens</label><input type="range" id="photo-lens" min="0" max="100" step="10" value="70"><output id="photo-lens-value" for="photo-lens">70%</output></div>
-     <div class="row pick views"><label for="photo-time-of-day">Time of day</label><select id="photo-time-of-day"><option value="inherit">As ridden</option><option value="auto" data-short="By distance">Changes with distance</option><option value="day" data-short="Day">Daylight</option><option value="golden" data-short="Golden">Golden hour</option><option value="blue" data-short="Dusk">Blue hour</option><option value="night" data-short="Moon">Moonlight</option></select></div>
-     <div class="row pick icons"><label for="photo-weather">Weather</label><select id="photo-weather"><option value="inherit" data-icon="i-camera">As ridden</option><option value="auto" data-short="By distance" data-icon="i-ridge">Changes with distance</option><option value="clear" data-icon="i-sun">Clear</option><option value="flurries" data-icon="i-flake">Light snow</option><option value="snow" data-icon="i-snowfall">Heavy snow</option></select></div>
-     <div class="row pick views moods"><label for="photo-atmosphere">Colour</label><select id="photo-atmosphere"><option value="auto">As found</option><option value="0">Golden morning</option><option value="1">Clear alpine light</option><option value="2">Glacial blue</option><option value="3">Highland flurries</option><option value="4">Amber timberline</option><option value="5">Dusk in the pines</option><option value="6">Moonlit meadows</option><option value="7">Aurora basin</option><option value="8">Rose dawn</option><option value="9">First light</option></select></div>
+     <div class="row pick views named"><label for="photo-time-of-day">Time of day</label><select id="photo-time-of-day"><option value="inherit">As ridden</option><option value="auto" data-short="By distance">Changes with distance</option><option value="day" data-short="Day">Daylight</option><option value="golden" data-short="Golden">Golden hour</option><option value="blue" data-short="Dusk">Blue hour</option><option value="night" data-short="Moon">Moonlight</option></select></div>
+     <div class="row pick icons named"><label for="photo-weather">Weather</label><select id="photo-weather"><option value="inherit" data-icon="i-camera">As ridden</option><option value="auto" data-short="By distance" data-icon="i-ridge">Changes with distance</option><option value="clear" data-icon="i-sun">Clear</option><option value="flurries" data-icon="i-flake">Light snow</option><option value="snow" data-icon="i-snowfall">Heavy snow</option></select></div>
+     <div class="row pick views named moods"><label for="photo-atmosphere">Colour</label><select id="photo-atmosphere"><option value="auto">As found</option><option value="0">Golden morning</option><option value="1">Clear alpine light</option><option value="2">Glacial blue</option><option value="3">Highland flurries</option><option value="4">Amber timberline</option><option value="5">Dusk in the pines</option><option value="6">Moonlit meadows</option><option value="7">Aurora basin</option><option value="8">Rose dawn</option><option value="9">First light</option></select></div>
     </div>
-    <footer class="rack-foot"><p id="photo-status" role="status" aria-live="polite">Drag the picture to frame it.</p><button id="photo-reset" class="plank small dark"><span class="name">Reset</span></button><button id="photo-save" class="plank"><svg aria-hidden="true"><use href="#i-camera"/></svg><span class="name">Save photo</span></button></footer>
+    <footer class="rack-foot"><button id="photo-reset" class="plank b"><span class="name">Reset</span></button><button id="photo-save" class="plank"><svg aria-hidden="true"><use href="#i-camera"/></svg><span class="name">Save photo</span></button></footer>
    </aside>
   </section>
   </div>

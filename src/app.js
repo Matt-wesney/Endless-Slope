@@ -117,7 +117,7 @@ function show(next,focus=false){
 // The score follows the ride; menus opened during a descent keep its music, softened.
 function sceneFor(next){if(next==='playing')return mode;if(next==='results')return 'results';if(next==='paused'||(next==='photo'&&photoReturn!=='home')||(next==='settings'&&['playing','paused'].includes(previousState))||(next==='help'&&helpReturn==='paused'))return 'paused';return next==='loading'?'none':'home'}
 function resetRun(newMode,newWorld=true){if(run&&['playing','paused'].includes(state))bank();mode=newMode;document.body.dataset.mode=newMode;parkUI.reset();rested.clear();lodgeNear=null;lodgeDwell=0;visit=null;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);recall();held={goals,record,parkBest,daily:dailyRecords[dailyDay],journal:null};renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;news.length=0;$('toast').classList.remove('visible');$('region-sign').classList.remove('visible');
- trail=new TrailLog();goalsMet=new Set(goalList().filter(g=>g.done).map(g=>g.id));setBest();for(const pip of pips)pip.classList.remove('spent','swing','kindled');
+ trail=new TrailLog();goalsMet=new Set(goalList().filter(g=>g.done).map(g=>g.id));setBest();for(const pip of pips)pip.classList.remove('spent','swing','kindled');dress.rest();
  // Boards that lead back to the snow are painted as the trail they lead to.
  for(const id of ['resume','retry','lodge-leave','result-title'])$(id).dataset.trail=mode;
  $('result-title').querySelector('use').setAttribute('href','#t-'+mode);
@@ -413,7 +413,7 @@ function readouts(){
   const out=i>=run.lives;if(out!==pip.classList.contains('spent')){pip.classList.toggle('spent',out);pip.classList.toggle('swing',out);pip.classList.toggle('kindled',!out)}
   pip.style.setProperty('--back',(i<run.lives?100:i===run.lives?clamp(run.cleanDistance/run.recoveryTarget,0,1)*100:0)+'%')});
  const left=Math.max(0,Math.ceil(run.recoveryTarget-run.cleanDistance));
- put('resolve-count',zen||park?'':run.lives+(run.lives===1?' chance left':' chances left'));put('resolve-next',!zen&&!park&&missing?'Lit again in '+left+' m':'');
+ put('resolve-count',zen||park?'':run.lives+(run.lives===1?' chance left':' chances left'));$('resolve-next').hidden=zen||park||!missing;put('resolve-left',left+' m');
  $('resolve-progress').parentElement.hidden=!park;$('resolve-progress').style.width=park?clamp(run.z/PARK.finish,0,1)*100+'%':'0%';
  $('recovery-banner').hidden=!recovering||state!=='playing';
  if(recovering){put('recovery-banner',park||run.lastTrickDetail?.quality==='bail'&&run.time-bailedAt<2?(run.lastTrickDetail?.reason==='impact'?'Look for clear snow to land on':'Finish the flip before you land'):zen?'Shake it off':missing?run.lives+(run.lives===1?' chance left':' chances left'):'Back on your feet');$('toast').classList.remove('visible')}
