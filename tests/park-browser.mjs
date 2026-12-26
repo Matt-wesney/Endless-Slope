@@ -115,7 +115,7 @@ try{
     for(let y=0;y<canvas.height;y++)pixels.set(bytes.subarray((canvas.height-1-y)*stride,(canvas.height-y)*stride),y*stride);
     picture.getContext('2d').putImageData(new ImageData(pixels,picture.width,picture.height),0,0);canvas.replaceWith(picture);
     document.body.dataset.state='playing';document.body.dataset.mode='park';document.body.dataset.ready='true';document.body.classList.add('reduced','steady-display','buttons','peek-all','peek-info');
-    document.querySelector('#loading').hidden=true;document.querySelector('#home').hidden=true;document.querySelector('#hud').hidden=false;document.querySelector('#weather-panel').hidden=true;
+    document.querySelector('#loading').hidden=true;document.querySelector('#home').hidden=true;document.querySelector('#hud').hidden=false;
     document.querySelector('#pause').hidden=false;document.querySelector('#play-hint').hidden=true;
     document.querySelector('#mode-label').textContent='Tricks course';document.querySelector('#distance').textContent='1,234';document.querySelector('#region').textContent='to the finish';document.querySelector('#resolve-meter').hidden=true;
     document.querySelector('#score').textContent='123,456';document.querySelector('#combo').textContent='×3';

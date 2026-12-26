@@ -10,15 +10,15 @@ window.__lab={
  get run(){return run},get renderer(){return renderer},get state(){return state},get mode(){return mode},
  // The same ticks, events and figures as a real frame, without drawing it.
  ride(goal,warm=1.6,limit=400){
-  const bot=window.__bot(run),seen=[];let n=0,left=Infinity;
+  const bot=window.__bot(run),seen=[];let n=0,left=Infinity,camera=null;
   while(state==='playing'&&n<limit*60&&left>0){
    if(left===Infinity&&goal(run,n/60))left=Math.round(warm*60);
    const c=bot(run);run.tick(STEP,c);const ev=run.drain();window.__clock+=STEP*1000;events(ev);seen.push(...ev);trail.sample(run);n++;
-   if(left<Infinity){left--;if(renderer.particlesStep)renderer.particlesStep(run,STEP,true,ev,renderer.currentWeather||undefined)}
+   if(left<Infinity){left--;camera=window.__plan(camera,run,STEP,renderer.w/renderer.h,null,{view:renderer.cameraMode,reduced:renderer.reduced});if(renderer.particlesStep)renderer.particlesStep(run,STEP,true,ev,renderer.currentWeather||undefined)}
    if(run.crashed||run.finished)break;
    if(n%30===0)updateHUD();
   }
-  updateHUD();lastTime=window.__clock;const count={};for(const e of seen)count[e]=(count[e]||0)+1;
+  updateHUD();lastTime=window.__clock;renderer.cameraState=camera;const count={};for(const e of seen)count[e]=(count[e]||0)+1;
   return {metres:Math.round(run.distance),seconds:Math.round(run.time),score:Math.round(run.score),speed:+run.speed.toFixed(1),lives:run.lives,crashed:run.crashed,air:+run.air.toFixed(2),flow:run.flow,line:run.line,trick:run.trickPreview?.name,events:count};
  }
 };
@@ -48,12 +48,12 @@ async function open(view,settings={}){
     return {steer,jump,tuck,brake}}};
  },settings);
  await page.goto(url+'?seed='+(settings.seed||1234));
- await page.evaluate(async()=>{const w=await import('/src/world.js');window.__world={route:w.route,solid:o=>o.radius>0,reach:o=>o.radius}});
+ await page.evaluate(async()=>{const w=await import('/src/world.js');window.__plan=(await import('/src/camera.js')).planCamera;window.__world={route:w.route,solid:o=>o.radius>0,reach:o=>o.radius}});
  for(let i=0;i<4000&&!(await page.evaluate(()=>['true','error'].includes(document.body.dataset.ready)));i++){await page.evaluate(()=>window.__pump(16));await new Promise(r=>setTimeout(r,50))}
  page.view=view;page.pump=(ms=33)=>page.evaluate(ms=>window.__pump(ms),ms);
  page.shot=async(name,note='')=>{await new Promise(r=>setTimeout(r,650));await page.screenshot({path:out+'/'+view+'-'+name+'.png'});report.push(view+' '+name+' '+(typeof note==='string'?note:JSON.stringify(note)))};
  // Ride until a test on the run is met, then draw one frame.
- page.ride=async(name,goal,{warm=1.6,style='null'}={})=>{const info=await page.evaluate(([goal,warm,style])=>{window.__style=eval('('+style+')');return window.__lab.ride(eval('('+goal+')'),warm)},[goal,warm,style]);await page.pump();await page.pump();await page.shot(name,info);return info};
+ page.ride=async(name,goal,{warm=1.6,style='null'}={})=>{const info=await page.evaluate(([goal,warm,style])=>{window.__style=eval('('+style+')');return window.__lab.ride(eval('('+goal+')'),warm)},[goal,warm,style]);for(let i=0;i<3;i++)await page.pump();await page.shot(name,info);return info};
  page.done=()=>context.close();return page;
 }
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';

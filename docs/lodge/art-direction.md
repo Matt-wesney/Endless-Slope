@@ -36,7 +36,7 @@ The [lighting asset](../../assets/lodge/lighting.bin) contains the mesh signatur
 
 The packed WebP maps in [assets/lodge](../../assets/lodge) use diffuse intensity in red and tangent-space normal X and Y in green and blue. The sources are [Rough Wood](https://polyhaven.com/a/rough_wood), [Wood Floor](https://polyhaven.com/a/wood_floor), [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry), [Brown Leather](https://polyhaven.com/a/brown_leather), [Wool Boucle](https://polyhaven.com/a/wool_boucle), [Rock Wall 08](https://polyhaven.com/a/rock_wall_08) and [Snow 02](https://polyhaven.com/a/snow_02) from [Poly Haven under CC0](https://polyhaven.com/license).
 
-The local fonts are [Cinzel](../../assets/lodge/cinzel-license.txt) and [DM Sans](../../assets/lodge/dm-sans-license.txt), distributed by Fontsource under the SIL Open Font License.
+The interface is set in [Signika](../../assets/ui/signika-license.txt), distributed by Fontsource under the SIL Open Font License.
 
 ## Style frames
 
