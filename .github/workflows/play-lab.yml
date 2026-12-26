@@ -1,0 +1,36 @@
+# Temporary: the whole game, ridden by a bot, for judging the merged picture and interface.
+name: Play lab
+on:
+  push:
+    branches: [ui/trail-signs]
+    paths: [tools/ui-lab/play.txt]
+permissions:
+  contents: read
+concurrency:
+  group: play-lab
+  cancel-in-progress: true
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ['desktop/endless', 'desktop/day', 'desktop/golden', 'desktop/panorama,desktop/park', 'phone/endless,phone/day', 'phone/park,landscape/endless']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: node tools/ui-lab/play.mjs
+        env:
+          ONLY: ${{ matrix.only }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: play-lab-${{ strategy.job-index }}
+          path: artifacts/play-lab/
+          if-no-files-found: ignore

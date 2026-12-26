@@ -533,7 +533,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hud-centre{top:calc(var(--et) - 4px);width:286px}
  .play-hint{top:calc(100cqh - 100px)}
  .bonus{margin-top:12px}
- .park-guide>small,.trick-card>small{display:none}
+ .park-guide>:not(.park-feature-row),.trick-card>small{display:none}
+ .park-guide{padding-bottom:11px}
  .trick-card>strong{font-size:21px}
  .home .sign{padding-right:calc(var(--h)/2 + 22px)}
  .board h2{font-size:28px}

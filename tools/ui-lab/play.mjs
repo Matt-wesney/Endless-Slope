@@ -1,0 +1,69 @@
+// Temporary: the whole game as shipped (app, riding, renderer), ridden by a bot, one drawn frame per picture.
+import http from 'node:http';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {extname,join,resolve} from 'node:path';
+import {chromium} from 'playwright';
+const root=resolve('.'),out='artifacts/play-lab',MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.webmanifest':'application/manifest+json','.ico':'image/x-icon','.mp3':'audio/mpeg'};
+await mkdir(out,{recursive:true});
+const HOOK=`
+window.__lab={
+ get run(){return run},get renderer(){return renderer},get state(){return state},get mode(){return mode},
+ // The same ticks, events and figures as a real frame, without drawing it.
+ ride(goal,warm=1.6,limit=400){
+  const bot=window.__bot(run),seen=[];let n=0,left=Infinity;
+  while(state==='playing'&&n<limit*60&&left>0){
+   if(left===Infinity&&goal(run,n/60))left=Math.round(warm*60);
+   const c=bot(run);run.tick(STEP,c);const ev=run.drain();window.__clock+=STEP*1000;events(ev);seen.push(...ev);trail.sample(run);n++;
+   if(left<Infinity){left--;if(renderer.particlesStep)renderer.particlesStep(run,STEP,true,ev,renderer.currentWeather||undefined)}
+   if(run.crashed||run.finished)break;
+   if(n%30===0)updateHUD();
+  }
+  updateHUD();lastTime=window.__clock;const count={};for(const e of seen)count[e]=(count[e]||0)+1;
+  return {metres:Math.round(run.distance),seconds:Math.round(run.time),score:Math.round(run.score),speed:+run.speed.toFixed(1),lives:run.lives,crashed:run.crashed,air:+run.air.toFixed(2),flow:run.flow,line:run.line,trick:run.trickPreview?.name,events:count};
+ }
+};
+requestAnimationFrame(boot);`;
+const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p==='/')p='/index.html';
+ try{let data=await readFile(join(root,p));if(p==='/src/app.js'){const text=data.toString();if(!text.includes('\nrequestAnimationFrame(boot);'))throw Error('hook');data=text.replace('\nrequestAnimationFrame(boot);',HOOK)}
+  s.writeHead(200,{'Content-Type':MIME[extname(p)]||'application/octet-stream'});s.end(data)}catch(e){s.writeHead(e.message==='hook'?500:404);s.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+const report=[];
+const VIEW={desktop:{width:1280,height:800},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true}};
+async function open(view,settings={}){
+ const v=VIEW[view],context=await browser.newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.touch?2:1,hasTouch:!!v.touch,isMobile:!!v.touch,serviceWorkers:'block'}),page=await context.newPage();
+ page.setDefaultTimeout(300000);page.on('pageerror',e=>report.push(view+' PAGE ERROR '+(e.stack||e.message).slice(0,900)));page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))report.push(view+' '+m.type()+' '+m.text().slice(0,900))});
+ await context.addInitScript(settings=>{
+  localStorage.setItem('endless-slope.settings',JSON.stringify({audio:false,cameraRevision:1,camera:'classic',quality:'high',display:true,...settings}));
+  localStorage.setItem('endless-slope.best','4310');
+  window.__clock=1000;performance.now=()=>window.__clock;const queue=[];window.requestAnimationFrame=f=>queue.push(f);window.cancelAnimationFrame=()=>{};
+  window.__pump=ms=>{window.__clock+=ms;for(const f of queue.splice(0))f(window.__clock)};
+  // A tidy rider: swings down the trail, looks thirty metres ahead and steers round what is there.
+  window.__bot=run=>{let hold=0,plan=0,t=0;
+   return r=>{t+=1/60;const w=window.__world,x0=w.route(r.z+r.speed*.7,r.seed),swing=window.__style?.swing??4.2,want=swing*Math.sin(t*1.9);
+    if(hold<=0){hold=6;let best=1e9;const items=r.world.nearby(r.x,r.z+18,30).filter(o=>w.solid(o)&&o.z>r.z+1&&o.z<r.z+34);
+     for(let k=-12;k<=12;k+=1){const x=x0+k;let cost=Math.abs(k-want)*.5+Math.abs(x-r.x)*.12;for(const o of items){const f=Math.min(1,(o.z-r.z)/(r.speed*.9)),px=r.x+(x-r.x)*f,gap=Math.abs(px-o.x)-(w.reach(o)+.9);if(gap<0)cost+=60*(1-(o.z-r.z)/40)-gap*6}if(cost<best){best=cost;plan=x}}}hold--;
+    const error=plan-r.x,steer=Math.max(-1,Math.min(1,error*.55-(r.vx||0)*.12));let jump=false,tuck=!!window.__style?.tuck,brake=false;
+    if(window.__style?.act)({jump=jump,tuck=tuck,brake=brake}=window.__style.act(r,t)||{});
+    return {steer,jump,tuck,brake}}};
+ },settings);
+ await page.goto(url+'?seed='+(settings.seed||1234));
+ await page.evaluate(async()=>{const w=await import('/src/world.js');window.__world={route:w.route,solid:o=>o.radius>0,reach:o=>o.radius}});
+ for(let i=0;i<4000&&!(await page.evaluate(()=>['true','error'].includes(document.body.dataset.ready)));i++){await page.evaluate(()=>window.__pump(16));await new Promise(r=>setTimeout(r,50))}
+ page.view=view;page.pump=(ms=33)=>page.evaluate(ms=>window.__pump(ms),ms);
+ page.shot=async(name,note='')=>{await new Promise(r=>setTimeout(r,650));await page.screenshot({path:out+'/'+view+'-'+name+'.png'});report.push(view+' '+name+' '+(typeof note==='string'?note:JSON.stringify(note)))};
+ // Ride until a test on the run is met, then draw one frame.
+ page.ride=async(name,goal,{warm=1.6,style='null'}={})=>{const info=await page.evaluate(([goal,warm,style])=>{window.__style=eval('('+style+')');return window.__lab.ride(eval('('+goal+')'),warm)},[goal,warm,style]);await page.pump();await page.pump();await page.shot(name,info);return info};
+ page.done=()=>context.close();return page;
+}
+const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
+const FLOWS={
+ async endless(view){const p=await open(view);await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.keyboard.press('Escape');await p.pump(200);await p.shot('pause');await p.click('#end-run');await p.pump();await new Promise(r=>setTimeout(r,2200));await p.shot('results');await p.done()},
+ async day(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [90,300,640,1100,1700])if((await p.ride('day-'+m,at(m))).crashed)break;await p.ride('air','(r,t)=>r.air>1.1&&t>2',{warm:.25,style:HOP});await p.done()},
+ async golden(view){const p=await open(view,{timeOfDay:'golden',weather:'clear',seed:42});await p.click('#zen');await p.pump();for(const m of [120,900,1600,2300])await p.ride('golden-'+m,at(m),{style:m>1000?'{tuck:true,swing:2}':'null'});await p.done()},
+ async panorama(view){const p=await open(view,{camera:'alpine',seed:1234});await p.click('#start');await p.pump();for(const m of [80,760,1420,2100])if((await p.ride('panorama-'+m,at(m))).crashed)break;await p.done()},
+ async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
+};
+const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);
+await Promise.all(Array.from({length:2},async()=>{while(jobs.length){const [view,flow]=jobs.shift(),t=Date.now();try{await FLOWS[flow](view)}catch(e){report.push('FLOW '+view+'/'+flow+' '+String(e.message).slice(0,900))}report.push(view+'/'+flow+' took '+Math.round((Date.now()-t)/1000)+' s')}}));
+await writeFile(out+'/report.txt',report.join('\n')+'\n');console.log(report.join('\n'));await browser.close();server.close();
