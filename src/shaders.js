@@ -367,7 +367,8 @@ vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec3 blur){
  // So does the shade beneath it, or the edge would be a stair.
  float shade=max(1.0-smoothstep(.05,.55,under),1.0-smoothstep(0.0,blur.x*1.5,over));
  // A step buried up to its last hand's breadth stays white, or it would read as a crack.
- return vec4((1.0-mix(snow,clamp(.54+(load-drift)*.4,0.0,1.0),blur.y))*smoothstep(.30,.95,under-lies),-lies,shade,hash12(ivec2(slab*13+11,id)));
+ // Far away nothing is left of single steps, only how much of the wall is bare.
+ return vec4((1.0-mix(snow,clamp(.54+(load-drift)*.4,0.0,1.0),blur.y))*mix(smoothstep(.30,.95,under-lies),1.0,blur.y),-lies,shade,mix(hash12(ivec2(slab*13+11,id)),.5,blur.y));
 }
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
@@ -501,8 +502,9 @@ void main(){
     float joint=wall.x-(cell+.22+.56*hash12(ivec2(slab,71)))*9.5;if(joint>0.0)slab++;
     const vec2 GRAIN=vec2(.061,.083);float own=hash12(ivec2(slab,17)),near_=abs(joint)/max(plateFoot.x,1e-3);
     vec4 chip=cragGrad(wall*GRAIN+own*vec2(1.3,2.9),plateX*GRAIN,plateY*GRAIN);vec2 rough=chip.rg*2.0-1.0;
-    // An edge is never sharper than the pixel that sees it, along the wall or up it.
-    vec3 blur=vec3(.03+.7*plateFoot.y,smoothstep(.35,1.0,plateFoot.y),.03+.6*plateFoot.y+.35*plateFoot.x);
+    // An edge is never sharper than the pixel that sees it, along the wall or up it,
+    // and on the mountains behind the ledges merge before they turn into hairlines.
+    vec3 blur=vec3(.03+.7*plateFoot.y,smoothstep(mix(.16,.35,terrainLocal),mix(.42,1.0,terrainLocal),plateFoot.y),.03+.6*plateFoot.y+.35*plateFoot.x);
     float drifted=(chip.a-.5)*3.0+(wind.a-.5)*1.6;
     vec4 rise=slabAt(slab,wall,drifted,stone,blur);float bare=rise.x;
     // Where two slabs meet inside one pixel, both of them show.
