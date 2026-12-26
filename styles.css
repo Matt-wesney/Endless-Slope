@@ -244,6 +244,8 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
 .touch-controls{display:none}
 @media(any-pointer:coarse){
  .keys,.lodge-prompt kbd,#walk-action kbd,#walk-view kbd,.for-keys{display:none!important}
+ /* How to steer is told down where the thumbs are, clear of the rider. */
+ .play-hint{position:absolute;top:calc(68cqh - 78px)}
  .buttons .touch-controls{position:absolute;left:var(--el);right:var(--er);bottom:var(--eb);display:flex;justify-content:space-between;align-items:flex-end;user-select:none;-webkit-user-select:none}
  .touch-controls>div{display:flex;gap:clamp(6px,2cqw,10px)}
  .touch-controls button{display:grid;place-items:center;align-content:center;width:clamp(50px,15.4cqw,66px);height:clamp(50px,15.4cqw,66px);border-radius:50%;background:var(--plate);color:var(--on-plate);opacity:.86;touch-action:none;pointer-events:auto;transition:transform .1s}
@@ -499,10 +501,11 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hud-centre{top:calc(var(--et) + 68px)}
  .park-foot,.park-guide .tracks,.trick-card>small{display:none}
  .trick-card>strong{font-size:22px}
+ .bonus{margin-top:12px}
 }
 @container (max-width:350px){
  .kit button{gap:5px;font-size:14px}.kit button svg{display:none}.face{width:28px;height:28px}
- .distance-value{font-size:36px}.figure strong{font-size:22px}
+ .distance-value{font-size:36px}.figure strong{font-size:22px}.course{width:150px}
  .result-stats{grid-template-columns:repeat(3,auto)}
  .row.range{grid-template-columns:92px 1fr 44px}
  #resolve-next{display:none}
@@ -528,6 +531,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .distance-value{font-size:38px}.figure strong{font-size:25px}
  .hud:before{height:110px}
  .hud-centre{top:calc(var(--et) - 4px);width:286px}
+ .play-hint{top:calc(100cqh - 100px)}
+ .bonus{margin-top:12px}
  .park-guide>small,.trick-card>small{display:none}
  .trick-card>strong{font-size:21px}
  .home .sign{padding-right:calc(var(--h)/2 + 22px)}

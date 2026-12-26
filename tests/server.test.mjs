@@ -22,9 +22,9 @@ test('development server serves runtime files only, refuses repository data and 
   assert.throws(()=>runtimePath('/%ZZ'));
   assert.equal(runtimePath('/assets/lodge/lighting.bin'),'/assets/lodge/lighting.bin');
   assert.equal(runtimePath('/assets/lodge/scene.bin'),null);
-  // Interface art and its typeface are runtime files; nothing else under assets/ui is.
-  for(const path of ['/assets/ui/logo.png','/assets/ui/btn-amber.png','/assets/ui/hearth-display.woff2','/assets/lodge/rough-wood.webp','/assets/lodge/cinzel.woff2'])assert.equal(runtimePath(path),path);
-  for(const path of ['/assets/ui/notes.txt','/assets/ui/../../package.json','/assets/ui/Logo.PNG','/assets/ui/x/logo.png','/assets/lodge/draft.png','/assets/lodge/draft/source.webp'])assert.equal(runtimePath(path),null,path);
+  // The riders' portraits, the typeface and its licence are runtime files; nothing else under assets/ui is.
+  for(const path of ['/assets/ui/finn.webp','/assets/ui/signika.woff2','/assets/ui/signika-license.txt','/assets/lodge/rough-wood.webp'])assert.equal(runtimePath(path),path);
+  for(const path of ['/assets/ui/notes.txt','/assets/ui/../../package.json','/assets/ui/Finn.WEBP','/assets/ui/x/finn.webp','/assets/lodge/draft.png','/assets/lodge/draft/source.webp'])assert.equal(runtimePath(path),null,path);
  }finally{if(server)await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true})}
 });
 
