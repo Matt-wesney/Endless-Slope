@@ -129,7 +129,10 @@ export class Renderer{
   // without them those fit in eight bits and simply have less headroom.
   this.hdr=!!g.getExtension('EXT_color_buffer_float')||!!g.getExtension('EXT_color_buffer_half_float');
   this.quality=QUALITY[options.quality]?options.quality:'high';this.picture=options.picture==='pixel'?'pixel':'crisp';
-  this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier,{baked:true}));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.shade=program(g,screenVert,shadeFrag);this.sprites=program(g,spriteVert,spriteFrag);
+  // Some browsers name the driver outright, others only through an extension.
+  const named=g.getParameter(g.RENDERER),driver=/ANGLE/.test(named)?null:g.getExtension('WEBGL_debug_renderer_info');
+  this.direct=/Direct3D/.test(driver?g.getParameter(driver.UNMASKED_RENDERER_WEBGL):named);
+  this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier,{baked:true,direct:this.direct}));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.shade=program(g,screenVert,shadeFrag);this.sprites=program(g,spriteVert,spriteFrag);
   this.post=new PostChain(g,program,makeTexture,this.hdr);
   this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);
   addResortModels(this.modelData);
@@ -182,7 +185,7 @@ export class Renderer{
   const q=QUALITY[opts.quality]?opts.quality:this.quality;
   if(q!==this.quality){
    const g=this.gl,tier=QUALITY[q].tier!==QUALITY[this.quality].tier;this.quality=q;
-   if(tier){g.deleteProgram(this.scene.p);this.scene=program(g,sceneVert,sceneFrag(QUALITY[q].tier,{baked:true}))}
+   if(tier){g.deleteProgram(this.scene.p);this.scene=program(g,sceneVert,sceneFrag(QUALITY[q].tier,{baked:true,direct:this.direct}))}
    this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.trackAtlas.resize(QUALITY[q].track);this.shadowMaps();this.resize(true);
   }
  }
@@ -491,9 +494,11 @@ export class Renderer{
    const smoke=p.kind==='smoke';
    soft.set([p.x,p.y,p.z,p.size*1.45,...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),fade*(smoke?.24:.17),POWDER+.40,p.turn,smoke?1:.38,smoke?.9:1],s);s+=SPRITE;
   }
+  // By moonlight flakes are paler than the blue slope, or nobody would see them fall.
+  const pale=tint.map(v=>(v+(1-v)*.5*weather.night)*(1+.7*weather.night));
   for(let i=0;i<snowfall.length;i+=8){
    const bokeh=clamp((snowfall[i+3]-.10)/.12,0,1),[size,turn,thin]=smear(weather.wind*.4,-.9,weather.wind*.12,.03+snowfall[i+3]*1.75,.0030);
-   soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size,snowfall[i+4],snowfall[i+5],snowfall[i+6],snowfall[i+7],FLAKE,turn,thin,bokeh],s);s+=SPRITE;
+   soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size,...pale,snowfall[i+7],FLAKE,turn,thin,bokeh],s);s+=SPRITE;
   }
   // Lanterns and windows warm the air around them; markers keep a small pulse.
   // Over sunlit snow a halo could only darken, so it belongs to the evening.
@@ -560,7 +565,7 @@ export class Renderer{
   const tilt=norm(camera.eyeOffset),lightDirection=norm([sun[0],sun[1]*tilt[2]-sun[2]*tilt[1],0]);
   this.draw({
    camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],creek:[run.seed%39,run.seed%7,run.seed%8,mix(brook[region.a],brook[region.b],region.t)],time,headlamp,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
-   lampPower:[4.3*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
+   lampPower:[4.3*weather.lamps*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
    // Softer, wider penumbrae under cloud; a hard winter sun on a clear day.
    penumbra:.019+.05*weather.cloud,fresh:clamp((weather.snow-.7)/1.9,0,1),fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
    sky:alpine?{stars:weather.stars,aurora:weather.aurora,scroll:run.z*.00028+run.seed%97*.13,veil:.55+weather.fog*.85}:null,

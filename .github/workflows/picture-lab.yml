@@ -6,8 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: picture-lab
-  cancel-in-progress: true
+  group: picture-lab-${{ github.sha }}
 jobs:
   shots:
     runs-on: ubuntu-24.04
@@ -38,15 +37,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: windows-latest, angle: d3d11-warp}
-          - {os: macos-latest, angle: metal}
+          - {os: windows-latest, angle: d3d11-warp, only: '^(classic-ride-carve|alpine-lane-night|(classic|alpine)-bench-day)$'}
+          - {os: macos-latest, angle: metal, only: '^(classic-ride-carve|alpine-lane-night)$'}
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1
       - run: node tools/picture-lab.mjs
         env:
           ANGLE: ${{ matrix.angle }}
-          LAB_ONLY: '^(classic-ride-carve|alpine-lane-night|classic-pines-day-low|alpine-translated|classic-pixel-day)$'
+          LAB_ONLY: ${{ matrix.only }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,6 +77,34 @@ jobs:
         if: always()
         with:
           name: bench-${{ matrix.quality }}-${{ matrix.camera }}
+          path: artifacts/picture-lab/
+          if-no-files-found: ignore
+  # The same comparison through Direct3D 11 in software and on a real Metal GPU.
+  drivers:
+    if: contains(github.event.head_commit.message, '[drivers]')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, angle: d3d11-warp, frames: 9}
+          - {os: macos-latest, angle: metal, frames: 60}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 8139903202b1e7f21a76f1c46ff96fd4d14d19c0
+          path: old
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1
+      - run: node tools/picture-bench.mjs
+        env:
+          ANGLE: ${{ matrix.angle }}
+          LAB_FRAMES: ${{ matrix.frames }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-driver-${{ matrix.angle }}
           path: artifacts/picture-lab/
           if-no-files-found: ignore
   # The repository's own checks, when a commit asks for them.

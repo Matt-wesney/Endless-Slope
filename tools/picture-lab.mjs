@@ -79,7 +79,7 @@ add('classic-1080-golden',{camera:'classic',z:Z.pines,timeOfDay:'golden',viewpor
 // Variants render the same shots with a few lines of the source changed.
 const variants=plan.variants?.length?plan.variants:[null];
 const picks=(plan.scenes||['.']).map(p=>new RegExp('^(?:'+p+')$'));
-const chosen=S.filter(s=>picks.some(p=>p.test(s.name))&&(!only||only.test(s.name))).flatMap(s=>variants.map(v=>v?{...s,name:s.name+'-'+v.name,edits:v.edits}:s));
+const chosen=S.filter(s=>picks.some(p=>p.test(s.name))&&(!only||only.test(s.name))).flatMap(s=>{const own=variants.filter(v=>!v?.only||new RegExp('^(?:'+v.only+')$').test(s.name));return own.length?own.map(v=>v?{...s,name:s.name+'-'+v.name,edits:v.edits}:s):[s]});
 const cost=s=>((s.viewport||D).width*(s.viewport||D).height*(s.dsf||1)**2/1e6+.6)*(s.frames||1)+1.5;
 const bins=Array.from({length:shards},()=>({load:0,list:[]}));
 for(const s of [...chosen].sort((a,b)=>cost(b)-cost(a))){const bin=bins.reduce((a,b)=>b.load<a.load?b:a);bin.load+=cost(s);bin.list.push(s)}
@@ -169,7 +169,7 @@ for(const spec of mine){
    let steady=null;
    // The same frames with one part switched on and off in turn, in one page.
    if(spec.bench){
-    const parts={lamp:['headlamp',()=>({at:[0,0,0],power:0,glow:0,toward:[0,1],posts:[]})],spray:['particlesStep',()=>{renderer.particles.length=0}]},[name,stub]=parts[spec.toggle],real=renderer[name].bind(renderer),cost=[[],[]];
+    const parts={lamp:['headlamp',()=>({at:[0,0,0],power:0,glow:0,toward:[0,1],posts:[]})],spray:['particlesStep',()=>{renderer.particles.length=0}]},[name,stub]=parts[spec.toggle]||['govern',()=>{}],real=renderer[name].bind(renderer),cost=[[],[]];
     advance(true);
     for(let i=0;i<spec.bench*2;i++){renderer[name]=i%2?stub:real;const at=performance.now();advance(true);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));cost[i%2].push(performance.now()-at)}
     renderer[name]=real;const middle=a=>Math.round(a.sort((p,q)=>p-q)[a.length>>1]);steady={with:middle(cost[0]),without:middle(cost[1])};

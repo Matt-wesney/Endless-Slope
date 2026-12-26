@@ -204,7 +204,15 @@ void main(){}`;
 
 // TIER: 0 efficient, 1 balanced, 2 cinematic, 3 fine detail. The renderer reads
 // the baked relief; without it the shader works the same relief out per pixel.
-export const sceneFrag=(tier,{baked=false}={})=>HEAD+`#define TIER ${tier}
+// Direct3D only keeps a branch around shadow reads that need no derivatives, and
+// reaches those through textureGrad; everywhere else textureLod is the light way.
+export const sceneFrag=(tier,{baked=false,direct=false}={})=>HEAD+`#define TIER ${tier}
+#define DIRECT ${direct?1:0}
+#if DIRECT
+#define shadowRead(map,p) textureGrad(map,p,vec2(0.0),vec2(0.0))
+#else
+#define shadowRead(map,p) textureLod(map,p,0.0)
+#endif
 `+LIB+SKY+LAMP+(baked?`
 uniform sampler2D uRelief;
 uniform sampler2D uCrag;
@@ -291,14 +299,14 @@ vec4 trackAt(vec2 p,vec2 across,vec2 down){
 // result is a smooth function of position, so no edge shows steps or a lattice.
 float tent3(highp sampler2DShadow map,float size,vec3 p,vec2 tilt){
  vec2 at=p.xy*size+.5,base=floor(at),f=at-base,w0=3.0-2.0*f,w1=1.0+2.0*f,a=(base+(2.0-f)/w0-1.5)/size-p.xy,b=(base+f/w1+.5)/size-p.xy;
- float s=w0.x*w0.y*texture(map,vec3(p.xy+a,p.z+dot(a,tilt)))+w1.x*w0.y*texture(map,vec3(p.xy+vec2(b.x,a.y),p.z+dot(vec2(b.x,a.y),tilt)));
- return (s+w0.x*w1.y*texture(map,vec3(p.xy+vec2(a.x,b.y),p.z+dot(vec2(a.x,b.y),tilt)))+w1.x*w1.y*texture(map,vec3(p.xy+b,p.z+dot(b,tilt))))/16.0;
+ float s=w0.x*w0.y*shadowRead(map,vec3(p.xy+a,p.z+dot(a,tilt)))+w1.x*w0.y*shadowRead(map,vec3(p.xy+vec2(b.x,a.y),p.z+dot(vec2(b.x,a.y),tilt)));
+ return (s+w0.x*w1.y*shadowRead(map,vec3(p.xy+vec2(a.x,b.y),p.z+dot(vec2(a.x,b.y),tilt)))+w1.x*w1.y*shadowRead(map,vec3(p.xy+b,p.z+dot(b,tilt))))/16.0;
 }
 float tent5(highp sampler2DShadow map,float size,vec3 p,vec2 tilt){
  vec2 at=p.xy*size+.5,base=floor(at),f=at-base;float s=0.0;
  vec3 wx=vec3(4.0-3.0*f.x,7.0,1.0+3.0*f.x),wy=vec3(4.0-3.0*f.y,7.0,1.0+3.0*f.y);
  vec3 ox=vec3((3.0-2.0*f.x)/wx.x-2.5,(3.0+f.x)/7.0-.5,f.x/wx.z+1.5),oy=vec3((3.0-2.0*f.y)/wy.x-2.5,(3.0+f.y)/7.0-.5,f.y/wy.z+1.5);
- for(int j=0;j<3;j++)for(int i=0;i<3;i++){vec2 o=(base+vec2(ox[i],oy[j]))/size-p.xy;s+=wx[i]*wy[j]*texture(map,vec3(p.xy+o,p.z+dot(o,tilt)));}
+ for(int j=0;j<3;j++)for(int i=0;i<3;i++){vec2 o=(base+vec2(ox[i],oy[j]))/size-p.xy;s+=wx[i]*wy[j]*shadowRead(map,vec3(p.xy+o,p.z+dot(o,tilt)));}
  return s/144.0;
 }
 float cascadeFar(vec3 p){
@@ -353,13 +361,13 @@ vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec3 blur){
  float upper=step(cut,u),low=upper*cut,over=(u-low)*STAIR,under=(low+mix(cut,1.0-cut,upper)-u)*STAIR;int id=int(k)*2+int(upper);
  // Some slabs have broken out and left a gully, and snow closes over the rock
  // wherever the wall eases.
- float filled=(1.0-stone)*3.6+smoothstep(.77,.82,own)*2.8,lies=hash12(ivec2(slab*13+5,id))*2.4-.70+filled+drift-over;
- float closed=smoothstep(.5,1.6,filled),snow=smoothstep(-blur.z,blur.z,lies)*mix(smoothstep(0.0,blur.x,over),1.0,closed);
- snow=max(snow,closed*(1.0-smoothstep(0.0,blur.x,under)));
- // The shade under a lip starts on the lip itself, one pixel wide, so the edge is smooth.
+ float load=(1.0-stone)*3.6+smoothstep(.77,.82,own)*2.8+drift-.70,lies=hash12(ivec2(slab*13+5,id))*2.4+load-over,next=hash12(ivec2(slab*13+5,id+1))*2.4+load;
+ // The snow of the next step reaches over its lip by one pixel, and only there.
+ float snow=max(smoothstep(-blur.z,blur.z,lies),smoothstep(-blur.z,blur.z,next)*(1.0-smoothstep(0.0,blur.x,under)));
+ // So does the shade beneath it, or the edge would be a stair.
  float shade=max(1.0-smoothstep(.05,.55,under),1.0-smoothstep(0.0,blur.x*1.5,over));
  // A step buried up to its last hand's breadth stays white, or it would read as a crack.
- return vec4((1.0-mix(snow,clamp(.26+filled*.4,0.0,1.0),blur.y))*smoothstep(.30,.95,under-lies),-lies,shade,hash12(ivec2(slab*13+11,id)));
+ return vec4((1.0-mix(snow,clamp(.54+(load-drift)*.4,0.0,1.0),blur.y))*smoothstep(.30,.95,under-lies),-lies,shade,hash12(ivec2(slab*13+11,id)));
 }
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
@@ -685,7 +693,7 @@ void main(){
  if(!room){
   // Lamps that stand together add up as on film, never to white, and close to a
   // flame the eye no longer sees the blue of the night. By day they only add.
-  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*smoothstep(.35,1.1,uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4)));
+  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*smoothstep(.08,.40,uNight)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0));
  }
  lit+=albedo*warm*uLampPower.x;
  if(uHeadlamp.w>0.0&&inside<.5){
@@ -747,10 +755,14 @@ uniform float uAurora;
 uniform float uScroll;
 uniform float uVeil;
 float wave(float x,int salt){float i=floor(x),f=x-i;f=f*f*(3.0-2.0*f);int c=int(i);return mix(hash12(ivec2(c,salt)),hash12(ivec2(c+1,salt)),f);}
-// A skyline of sharp summits and long shoulders: detail gathers on the heights.
+// A skyline of broad summits and long shoulders: detail gathers on the heights.
+// The widest folds are blunted, or a steep one would stand up like a needle.
 float skyline(float x,int salt){
- float s=0.0,a=.5,hold=1.0;
- for(int i=0;i<7;i++){float n=1.0-abs(wave(x,salt+i)*2.0-1.0);n*=n;s+=a*n*hold;hold=mix(.25,1.0,n);x=x*2.03+5.7;a*=.5;}
+ float s=-.065,a=.5,hold=1.0;
+ for(int i=0;i<7;i++){
+  float w=abs(wave(x,salt+i)*2.0-1.0),n=i==0?1.10-sqrt(w*w+.01):1.0-w;
+  n=mix(n,n*n,min(.12+.44*float(i),1.0));s+=a*n*hold;hold=mix(.25,1.0,n);x=x*2.03+5.7;a*=.5;
+ }
  return s;
 }
 // Stars are round in screen space and keep one size; what varies is how bright
