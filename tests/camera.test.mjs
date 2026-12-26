@@ -38,13 +38,21 @@ test('Alpine perspective exposes a horizon while Classic retains its original co
  const classic=planCamera(null,run,0,16/9);
  assert.equal(classic.projectionKind,'orthographic');
  assert.deepEqual(classic.eyeOffset,[0,62,29]);
- assert.equal(classic.vh,43);assert.equal(classic.lookZ,8.8);
+ assert.equal(classic.vh,52);assert.ok(Math.abs(classic.lookZ-14.8)<1e-9);
  assert.equal(classic.far,180);assert.equal(alpine.far,1400);
  for(const aspect of [.2,390/844,16/9,5])for(const x of [-90,0,90]){
   const edge=planCamera(null,{...run,x},0,aspect);
   assert.ok(edge.lookX-edge.halfWidth>=-95-1e-6);
   assert.ok(edge.lookX+edge.halfWidth<=95+1e-6);
   assert.ok(Math.abs(x-edge.lookX)<edge.halfWidth);
+ }
+});
+
+test('Classic shows two seconds of snow ahead at riding speed, with the rider in one place at any speed',()=>{
+ for(const aspect of [320/568,390/844,844/390,16/9])for(const [speed,seconds] of [[17,2.2],[22,1.75],[28,1.35]]){
+  let view=null,z=500;for(let i=0;i<300;i++){z+=speed/60;view=planCamera(view,{x:0,z,speed,seed:5},1/60,aspect)}
+  const y=d=>project(view,[0,height(0,z+d,5),z+d])[1];
+  assert.ok(y(speed*seconds)>-1,`${speed} m/s at ${aspect}`);assert.ok(y(0)>.28&&y(0)<.6,'the rider stays in the upper part, clear of the edge: '+y(0));
  }
 });
 

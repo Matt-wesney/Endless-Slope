@@ -331,8 +331,8 @@ export function obstacleContact(o,x,z){
 // fill: load stored per second at 20 m/s. snap: push of an unloaded and of a fully loaded edge
 // change (m/s). pop: what a full load adds to a jump (m/s).
 export const GEAR=Object.freeze({
- ski:Object.freeze({reach:.92,deep:.18,rate:4.6,bite:80,over:.30,fill:1.18,snap:[.7,2.1],pop:1.1}),
- board:Object.freeze({reach:.94,deep:.26,rate:4.4,bite:60,over:.40,fill:.98,snap:[.8,2.8],pop:1.7})
+ ski:Object.freeze({reach:.70,deep:.22,rate:3.7,bite:80,over:.30,fill:1.18,snap:[.7,2.1],pop:1.1}),
+ board:Object.freeze({reach:.70,deep:.28,rate:3.5,bite:60,over:.40,fill:.98,snap:[.8,2.8],pop:1.7})
 });
 export const SNAP_LOAD=.28;
 // One step on the edge. Held, it bends the gear and stores load, which tightens the arc. Coming off
@@ -345,8 +345,7 @@ export function carve(e,steer,dt,speed,gear='board',ground='packed',brake=false,
  const side=steer>.2?1:steer<-.2?-1:0;let snap=0;
  if(side){
   if(e.side&&side!==e.side){
-   if(ice&&e.load>.2&&e.rest<.12)e.skid=Math.max(e.skid,.85);
-   else if(e.load>SNAP_LOAD&&e.skid<.3)e.rebound=snap=e.load*(ice?.6:1);
+   if(e.load>SNAP_LOAD&&e.skid<.3)e.rebound=snap=e.load*(ice?.6:1);
    e.load=0;e.strain=0;
   }
   e.side=side;e.rest=0;
@@ -354,13 +353,9 @@ export function carve(e,steer,dt,speed,gear='board',ground='packed',brake=false,
  if(brake){e.load*=Math.exp(-dt*8);e.skid=Math.min(1,e.skid+dt*5)}
  else if(side&&e.strain<1&&e.skid<.35)e.load=Math.min(1,e.load+dt*g.fill*hold*Math.pow(clamp(speed/20,.3,1.6),1.15)*(ice?.6:powder?.8:1)*(1-.25*e.load));
  else e.load*=Math.exp(-dt*2.6);
- // A full edge holds for about half a second at speed. Broken, it slides until it is let go or slow.
- if(e.strain>=1){if(!side||speed<13)e.strain=0}
- else{
-  e.strain=e.load>.97&&side&&speed>15?e.strain+dt*speed/11.5:Math.max(0,e.strain-dt*2);
-  if(e.strain>=1){e.strain=1;e.skid=1;e.load=0}
- }
- if(!brake)e.skid=Math.max(e.strain>=1?.7:0,e.skid-dt*2.8);
+ // Held on, a full edge bites deeper and deeper and slows the ride. It never lets go by itself.
+ e.strain=e.load>.8&&side?Math.min(1,e.strain+dt*1.8):Math.max(0,e.strain-dt*4);
+ if(!brake)e.skid=Math.max(0,e.skid-dt*2.8);
  e.rebound*=Math.exp(-dt*5.5);
  const target=steer*(g.reach+g.deep*e.load)*(brake?.9:1),across=side?clamp(-e.heading*side*1.6,0,1):0;
  // Let go, a loaded edge comes off with weight, but a quick tap ends at once. Any lag here makes a rider
@@ -377,7 +372,7 @@ export const TOP_SPEED=31;
 // Flags in a row are worth more and more, up to a cap.
 export const flagPoints=line=>Math.min(200,40+20*(line-1));
 // How near counts: to a flag to take it, and to something solid to be a close pass. Below TOUCH it is a hit.
-const FLAG_REACH=1.75,NEAR=1.4,TOUCH=.36;
+const FLAG_REACH=2.2,NEAR=1.4,TOUCH=.02;
 // Turns and flags bring less the more flow there is, so alone they settle at about .6. The last third
 // takes what the mountain offers: lips, logs, tricks and close passes. The same move twice in a row
 // brings half. The amounts are tuned together with tools/ride-sim.mjs, which reports how soon full flow
@@ -517,12 +512,12 @@ export class Run{
   // In flight the same buttons select tricks, not ground braking/tucking.
   // Keeping horizontal momentum lets a rider read a landing before take-off.
   const groundTuck=!flying&&input.tuck,groundBrake=!flying&&input.brake;
-  const cruise=this.park||this.mode==='zen'?23:mix(21.5,24.5,progress(this.z));
-  const max=(groundTuck?29:cruise)+2*keen,drag=powder?1.0:ice?.19:.48;
+  const cruise=this.park?23:this.mode==='zen'?18:mix(16.5,22,progress(this.z));
+  const max=(groundTuck?this.park?29:cruise+5:cruise)+2*keen,drag=powder?1.0:ice?.19:.48;
   const gradient=(height(this.x,this.z-.35,this.seed)-height(this.x,this.z+.35,this.seed))/.7;
   const excessDrag=Math.max(0,this.speed-max)*2.4,push=this.kick*(1-Math.exp(-dt*8));this.kick-=push;
   // A clean carve keeps its speed. Only a sliding edge scrubs it.
-  const scrub=Math.max(groundBrake?7.2:0,this.skid*5.5);
+  const scrub=Math.max(groundBrake?7.2:0,this.skid*5.5,this.strain*4.5);
   if(!flying)this.speed=clamp(this.speed+(2.5+Math.max(-.6,gradient)*8.2-drag-this.speed*.12-excessDrag-Math.abs(steer)*.25-scrub+(groundTuck?2.5:0))*dt+push,4.2,TOP_SPEED);
   this.topSpeed=Math.max(this.topSpeed,this.speed);
   if(this.jumpBuffer>0&&this.air===0&&this.vy===0){

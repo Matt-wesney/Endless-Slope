@@ -17,7 +17,7 @@ const load=(root,name)=>import(pathToFileURL(resolve(root,'src',name)));
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 // How far down the slope the rider can see in the default view on a desktop screen.
-export const VIEW=26;
+export const VIEW=40;
 
 export async function loadGame(root){
  const world=await load(root,'world.js'),park=await load(root,'park.js');

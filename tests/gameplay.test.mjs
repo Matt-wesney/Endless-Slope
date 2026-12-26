@@ -57,7 +57,7 @@ test('recovery grace suppresses a separate impact but player input can override 
  assert.deepEqual(collide(r,'second').events,[]);assert.equal(r.lives,2);assert.equal(r.crashes,1);
  assert.ok(r.recovery<remaining,'a protected collision must not restart the timer');
  r.world.nearby=()=>[];
- for(let i=0;i<30;i++)r.tick(STEP,{steer:-Math.sign(assistedHeading)});
+ for(let i=0;i<48;i++)r.tick(STEP,{steer:-Math.sign(assistedHeading)});
  assert.ok(Math.sign(r.heading)===-Math.sign(assistedHeading),'deliberate steering overrides the neutral-input assist');
 });
 

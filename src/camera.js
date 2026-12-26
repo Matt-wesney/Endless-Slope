@@ -35,13 +35,17 @@ export function planCamera(previous,target,dt,aspect,photo=null,{view='classic',
  const zoom=Number.isFinite(photo?.zoom)?clamp(photo.zoom,.82,1.65):1;
  const panX=Number.isFinite(photo?.panX)?clamp(photo.panX,-12,12):0;
  const panZ=Number.isFinite(photo?.panZ)?clamp(photo.panZ,-12,12):0;
- const lookZ=z+8.8+pace*2.8+panZ,near=.1,far=alpine?1400:180;
+ // Classic looks down the hill: the rider holds one place in the upper part of the picture at any speed, and
+ // the rest of it is snow still to come. The follow lags by speed/5, so the aim leads by as much,
+ // eased so that a fall does not jerk the picture.
+ const ahead=clamp(Number.isFinite(target.speed)?target.speed:0,0,32)/5,trail=alpine?0:Number.isFinite(previous?.trail)?previous.trail+(ahead-previous.trail)*(1-Math.exp(-elapsed*3)):ahead;
+ const lookZ=z+(alpine?8.8+pace*2.8:(ratio<1?11:13)+trail)+panZ,near=.1,far=alpine?1400:180;
  const eyeOffset=alpine?[0,13,48]:[0,62,29];
  const distance=Math.hypot(...eyeOffset);
  // A raised aim, rather than a steep downward tilt, exposes a true horizon
  // while retaining 18–30m of foreground in which to choose the next turn.
  const tangent=Math.tan(radians((ratio<1?68:64)+pace*2.5)*.5);
- const classicSpan=ratio<1?52:43;
+ const classicSpan=ratio<1?60:52;
  const classicWidth=Math.min(classicSpan/zoom,(HALF*2-4)/ratio)*ratio*.5;
  // Alpine's continuous outer scenery fills the sides of the mountain. Keep
  // the rider centered there: Classic's old edge clamp would push nearby
@@ -68,6 +72,6 @@ export function planCamera(previous,target,dt,aspect,photo=null,{view='classic',
  // Snow occupies the widest supported photo view independent of current
  // zoom. Reframing a frozen photograph must never reshuffle its flakes.
  const snowSpan=Math.max(82,(alpine?span/.82:Math.min(span/.82,(HALF*2-4)/ratio))*ratio+30);
- return {x,z,lookX,lookZ,vh,halfWidth,snowSpan,pace,lift,eyeOffset,eye,aim,vp,groundY,near,far,
+ return {x,z,lookX,lookZ,vh,halfWidth,snowSpan,pace,trail,lift,eyeOffset,eye,aim,vp,groundY,near,far,
   lensScale:projection[5],projectionKind:alpine?'perspective':'orthographic'};
 }

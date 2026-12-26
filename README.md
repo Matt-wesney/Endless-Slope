@@ -61,13 +61,13 @@ Each run begins in a cleared starter lane to give you a moment to find the contr
 
 ### Riding well
 
-A turn held on its edge stores energy. Change edges at the right moment and it comes back as a push down the hill. Hold on too long at speed and the edge breaks loose. A board stores more, skis turn quicker.
+A turn held on its edge stores energy. Change edges at the right moment and it comes back as a push down the hill. Hold on and the edge bites deeper and slows you down; it never lets go by itself. A board stores more, skis turn quicker.
 
 **Flow** fills the two ski tracks under your score as you ride well: linked turns, flags, close passes and clean landings. It multiplies your score by up to ×4. Turns and flags carry it well past half; the rest takes lips, logs, tricks and close passes, and doing the same thing twice in a row brings half as much. Braking, skidding and drifting drain it, and a fall empties it.
 
 **Flags** mark a good line. Each one taken in a row is worth more than the last, up to 200 points. Leave one behind and the line starts over.
 
-The trail is laid out in pieces to read and ride: trees and boulders in midstream, rows to weave through, trunks to jump. There is always a way through, and the pieces close up as you get further down. Every mountain also has wind lips to launch from and fallen logs to slide, so tricks work in every mode. Zen keeps the lips, logs and flags and leaves out the obstacles.
+The trail is laid out in pieces to read and ride: trees and boulders in midstream, rows to weave through, trunks to jump. There is always a way through, about two seconds of it in view at riding speed, and the pieces close up as you get further down. Every mountain also has wind lips to launch from and fallen logs to slide, so tricks work in every mode. Zen keeps the lips, logs and flags and leaves out the obstacles.
 
 **Goals** come in sets of three, rated like trails from green to double black. They carry over from run to run, and finishing a set opens the next.
 
@@ -221,6 +221,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the pixel typeface used until 0.16. It is no longer part of the game.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and hold still in photo mode and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.18.0** makes the mountain rideable for people. The overhead view shows half as much snow again below the rider, runs start slower and gather pace with distance, and a tap on the keys is a small correction instead of a lurch. Edges no longer break loose by themselves, trees have to be touched to count, and the way through is wider. Messages over the rider are one slim line.
 
 **0.17.2** brings new releases in with an ordinary refresh. The game no longer has to be closed first.
 

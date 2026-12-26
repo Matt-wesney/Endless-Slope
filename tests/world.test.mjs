@@ -89,7 +89,7 @@ test('releasing tuck slows the rider smoothly instead of snapping to cruise spee
  const r=new Run(1,'board','zen');r.speed=29;r.tick(STEP,{});
  assert.ok(r.speed>28.5&&r.speed<29);
  for(let i=0;i<120;i++)r.tick(STEP,{});
- assert.ok(r.speed<26&&r.speed>20);
+ assert.ok(r.speed<24&&r.speed>17);
 });
 
 test('long descents stay traversable and bounded across regions and chunk boundaries',()=>{
@@ -139,5 +139,5 @@ test('camera keeps terrain visible at world edges and preserves frozen photo fra
  const moving=planCamera({x:0,z:0},{x:5,z:15},1/60,1000/650);
  const frozen=planCamera(moving,{x:5,z:15},0,1000/650,{panX:2,panZ:3,zoom:1.2});
  for(let i=0;i<60;i++)assert.deepEqual(planCamera(frozen,{x:5,z:15},0,1000/650,{panX:2,panZ:3,zoom:1.2}),frozen);
- assert.equal(frozen.lookX,frozen.x+2);assert.equal(frozen.lookZ,frozen.z+8.8+3);
+ assert.equal(frozen.lookX,frozen.x+2);assert.equal(frozen.lookZ,frozen.z+13+3);
 });

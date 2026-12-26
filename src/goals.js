@@ -24,7 +24,7 @@ export const GOAL_SETS=Object.freeze([
  ['blue',
   goal('flow','Reach full flow',1,r=>r.feats.flowTime>0?1:0),
   goal('grab','Hold a grab and land it',1,r=>r.feats.grab>=.3?1:0,true),
-  goal('speed-100','Reach 100 km/h',100,r=>r.topSpeed*3.6,true)],
+  goal('speed-100','Reach 90 km/h',90,r=>r.topSpeed*3.6,true)],
  ['blue',
   goal('flip','Land a backflip',1,r=>r.feats.flips,true),
   goal('ride-3','Ride 3 km in one run',3000,r=>r.distance),

@@ -19,7 +19,7 @@ export class ParkUI{
    if(d.switch)notes.push('Riding switch');
    if(d.repeat)notes.push('Seen before, so it pays less');else if(d.variety>1)notes.push('Something new pays extra');
    this.result={name:run.lastTrickName||d.name,points:'+'+number(run.lastTrick),detail:notes.join('. '),quality:d.quality||'clean',phase:GRADES[d.quality]||'Landed'};
-   this.until=run.time+2.8;
+   this.until=run.time+1.8;
    this.text('trick-announcer',[this.result.name,this.result.phase,number(run.lastTrick)+' points'].join('. '));
   }else if(event==='railslip'){
    this.result={name:'Lost the balance',points:'',detail:'Small turns keep you centred.',quality:'bail',phase:'Off the log'};

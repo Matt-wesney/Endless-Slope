@@ -10,9 +10,9 @@ export const STRETCH=96;
 // Half the width of the trail that the forest leaves free.
 export const LANE=8.05;
 // Free snow on either side of the way through. Nothing solid ever stands closer to it.
-export const WAY=2.35;
+export const WAY=2.9;
 // Nothing solid stands in the lane before this. A rider finds their feet first.
-export const FREE=130;
+export const FREE=200;
 // Fast riders fly this far, slow ones land this near. Everything in between stays clear.
 export const FLIGHT=Object.freeze({slow:14,fast:31});
 
@@ -44,7 +44,7 @@ function role(k,seed){
  if(k<0)return 'none';
  if(k<FIRST)return k===0?'open':k===1?'lip':pick(OPENINGS,roll(0,3,seed))[k-2];
  const block=Math.floor(k/6),hard=progress(block*6*STRETCH);
- const deck=['lip','shape','log','shape',hard<.62?'easy':'shape',hard<.22?'easy':'shape'];
+ const deck=['lip','shape','log',hard<.4?'easy':'shape','easy','lip'];
  for(let i=5;i>0;i--){const j=Math.floor(roll(block*6+i,1,seed)*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
  return deck[k%6];
 }
@@ -290,11 +290,12 @@ function finishStretch(k,seed){
  return s;
 }
 
-// No chunk stays empty: where the pieces leave one, a tree or a boulder stands close to the way, with a
+// Hardly a chunk stays empty, and further down none does: where the pieces leave one, a tree or a boulder stands close to the way, with a
 // flag on its far side.
 function fillGaps(s,way,free){
+ if(s.kind==='open')return;
  for(let half=0;half<2;half++){
-  const from=s.z0+half*CHUNK,within=(a,b)=>b>=from&&a<from+CHUNK;if(from+CHUNK<=FREE)continue;
+  const from=s.z0+half*CHUNK,within=(a,b)=>b>=from&&a<from+CHUNK;if(half===0&&s.hard<.5||from+CHUNK<=FREE)continue;
   if(s.solids.some(o=>within(o.z,o.z))||s.rides.some(o=>within(o.z-(o.type==='rail'?RAIL.length/2:KICKERS[o.variant].length),o.z+(o.type==='rail'?RAIL.length/2:0))))continue;
   for(let t=0;t<10;t++){
    const r=n=>roll(s.k*2+half,400+t*10+n,s.seed),z=Math.max(from,FREE)+6+r(1)*(from+CHUNK-12-Math.max(from,FREE)),side=(r(2)<.5?-1:1)*(t%2?-1:1);

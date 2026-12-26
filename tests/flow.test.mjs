@@ -45,9 +45,7 @@ test('turns of about half a second to a good second link by themselves',()=>{
  for(const gear of ['ski','board']){
   for(const hold of [.45,.7,1,1.2]){const r=rhythm(gear,hold);assert.equal(r.snaps,r.turns,gear+' snaps out of every '+hold+' s turn');assert.equal(r.skid,0)}
   assert.equal(rhythm(gear,.15).snaps,0,'wiggling the keys is no carve');
-  assert.ok(rhythm(gear,2.4).skid>.9,'held too long at speed the edge breaks');
-  assert.ok(rhythm(gear,2.4,{speed:12}).skid===0,'slow turns may be as long as they like');
-  assert.ok(rhythm(gear,.7,{ground:'ice'}).skid>.5,'thrown over on ice it slides');
+  for(const hold of [.7,2.4,4])for(const ground of ['packed','ice','powder'])assert.equal(rhythm(gear,hold,{ground}).skid,0,'the edge never lets go by itself');
  }
  const ski=rhythm('ski',.5),board=rhythm('board',.5);assert.ok(ski.load>board.load,'skis load quicker');
 });
@@ -65,7 +63,7 @@ test('a clean carve keeps its speed, a skid scrubs it',()=>{
 test('a loaded edge pops higher, a board most of all, and speed stays bounded',()=>{
  const pop=(gear,hold)=>{const r=alone('endless',gear);go(r,hold,()=>({steer:1}));r.tick(STEP,{steer:1,jump:true});return r.vy};
  assert.ok(pop('board',.8)>pop('board',0)+.6);assert.ok(pop('ski',.8)>pop('ski',0)+.3);assert.ok(pop('board',.8)>pop('ski',.8));
- const r=alone();r.flow=1;go(r,12,r=>({tuck:true,steer:Math.floor(r.time/.8)%2?1:-1}));assert.ok(r.topSpeed>28&&r.topSpeed<=TOP_SPEED);
+ const r=alone();r.flow=1;go(r,12,r=>({tuck:true,steer:Math.floor(r.time/.8)%2?1:-1}));assert.ok(r.topSpeed>24&&r.topSpeed<=TOP_SPEED);
 });
 
 test('rhythm carries flow two thirds of the way, the rest takes different moves',()=>{

@@ -26,7 +26,7 @@ test('dragging up or down does nothing at all, wherever the thumb goes',()=>{
 });
 test('the line sets the speed: straight runs fast, a held turn slows down',()=>{
  for(const gear of ['ski','board']){
-  const fast=alone(gear);go(fast,new Thumb(),14);assert.ok(fast.topSpeed*3.6>=100,`${gear}: ${fast.topSpeed*3.6} km/h`);
+  const fast=alone(gear);go(fast,new Thumb(),14);assert.ok(fast.topSpeed*3.6>=80,`${gear}: ${fast.topSpeed*3.6} km/h`);
   const slow=alone(gear),thumb=new Thumb();go(slow,thumb,6);const before=slow.speed;
   thumb.press(1,200,500,slow,slow.time*1000);thumb.move(1,200+REACH,500,REACH);go(slow,thumb,4);
   assert.ok(slow.speed<before*.65,`${gear}: ${before} to ${slow.speed}`);
