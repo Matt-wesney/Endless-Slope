@@ -70,7 +70,8 @@ export function poseRider(run,{guest=false,reduced=false}={}){
  const balance=(run.railBalance||0)*rail;
  // A loaded carve folds the legs, the change of edge stretches them, and a pop is a crouch let go.
  const angulation=stored*lean,spring=clamp((run.vy||0)/6,0,1)*Math.min(1,4*(run.air||0));
- const compression=clamp(.14*speed+.28*load+.54*tuck+.54*land+.22*brake+.18*flight+.12*rail+.24*stored*load+.42*coil-.34*rise-.26*spring,0,1);
+ const compression=clamp(.14*speed+.28*load+.54*tuck+.54*land+.22*brake+.18*flight+.12*rail+.34*stored*load+.42*coil-.34*rise-.26*spring,0,1);
+ const stretch=(1-grab)*(1-load)*Math.max(rise,spring);
  // In a skid the arms go up and out, and keep working.
  const wobble=reduced?0:brake*.05*Math.sin((run.time||0)*13);
  const parts=[],push=(key,offset,matrix=IDENTITY3)=>parts.push({key,offset,matrix});
@@ -104,15 +105,15 @@ export function poseRider(run,{guest=false,reduced=false}={}){
  const turn=ski?-.26*lean:Math.PI/2-direction*.50-lean*.13;
  const hipAngle=ski?-.09*lean:Math.PI/2-direction*.19;
  const hip=blend([
-  (ski?.30*lean:.34*lean-.075+.07*lean)+.10*angulation-balance*.17,
-  (ski?1.116:1.06)-compression*.285,
+  (ski?.30*lean:.34*lean-.075+.07*lean)+.19*angulation-balance*.17,
+  (ski?1.116:1.06)-compression*.285+.05*stretch,
   ski?-.065-.126*tuck-.055*land:direction*(.046-.107*brake)
  ],tail?[0,.84,-.18]:ski?[0,.79,.01]:[-grabSide*.09,.79,0],grab);
  // Keep shoulders quieter than the edged equipment. The heel-side sit
  // and the toe-side drive have different hip and chest positions.
  // Under load the hips drop inside the turn while the shoulders stay over the outside edge.
- const chest=ski?[.115*lean-.21*angulation-balance*.15,.192+.59*tuck+.12*land+.10*coil]:
-  [.192+.07*lean-.17*angulation-balance*.15,.18+.32*tuck+.09*land+.08*coil];
+ const chest=ski?[.115*lean-.34*angulation-balance*.15,.192+.59*tuck+.12*land+.10*coil]:
+  [.192+.07*lean-.26*angulation-balance*.15,.18+.32*tuck+.09*land+.08*coil];
  const forward=ski?[chest[0],1,chest[1]]:[chest[0],1,direction*chest[1]];
  const reach=tail?[.12,.46,-.82]:ski?[grabSide*.47,.47,grabSide*.64]:[grabSide*.78,.46,0];
  const neck=add(hip,mul(norm(blend(forward,reach,grab)),.599));
@@ -128,12 +129,13 @@ export function poseRider(run,{guest=false,reduced=false}={}){
   push('shin',ankle,bone(ankle,knee,.39,yawAngle));
   push('thigh',knee,transposeSide(bone(knee,joint,.43,hipAngle),side));
   const shoulder=add(neck,transform(torso,[side*.245,-.066,0]));
-  const wide=.26*flight+.23*rail+.15*brake,low=stored*Math.max(0,side*lean);
+  const wide=.26*flight+.23*rail+.15*brake,low=stored*Math.max(0,side*lean),high=stored*Math.max(0,-side*lean);
   let hand;
   if(ski){
    // Hands ahead of the body. The inside wrist comes through while
    // both pole baskets stream behind the boots in a downhill tuck.
-   hand=add(shoulder,[side*(.19-.29*tuck+wide+.10*low),-.39+.19*tuck+.27*flight+.19*rail+side*lean*.07+.17*brake+side*wobble-.21*low,.29+.13*tuck+side*lean*.09-.09*low]);
+   // Under load it drags low and the outside one lifts to balance it.
+   hand=add(shoulder,[side*(.19-.29*tuck+wide+.10*low+.09*high),-.39+.19*tuck+.27*flight+.19*rail+side*lean*.07+.17*brake+side*wobble-.27*low+.25*high,.29+.13*tuck+side*lean*.09-.22*low]);
   }else{
    const lead=side===-direction;
    // The trailing hand sweeps the snow on the toe edge, the leading one on the heel edge.

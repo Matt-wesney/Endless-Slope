@@ -29,7 +29,10 @@ test('the course is the same for a seed, in order, and stays on the cleared trai
  const park=new Run(7,'board','park'),plain=new Run(7,'board','endless');
  const items=[...park.world.chunks.values()].flatMap(c=>c.items);
  assert.ok(items.some(o=>o.type==='gate'));assert.ok(!items.some(o=>o.type==='marker'));
- assert.ok(![...plain.world.chunks.values()].flatMap(c=>c.items).some(o=>['gate','kicker','rail'].includes(o.type)));
+ // Out on the mountain there are lips and fallen logs of its own, but nothing built.
+ const wild=[...plain.world.chunks.values()].flatMap(c=>c.items);
+ assert.ok(!wild.some(o=>o.type==='gate'));assert.ok(wild.filter(o=>o.type==='kicker'||o.type==='rail').every(o=>o.natural));
+ assert.ok(!items.some(o=>o.natural));
  assert.ok(generateChunk(3,7).items.some(o=>o.type==='marker'),'the shared generator is untouched');
 });
 

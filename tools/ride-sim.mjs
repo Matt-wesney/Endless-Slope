@@ -242,7 +242,7 @@ function dodges(game,run,u,from,speed,gear,delay,length,body){
  const move=(s,steer)=>{
   turn(game,s.e,steer,dt,speed,gear);s.x+=Math.sin(s.e.heading)*speed*dt;s.z+=Math.cos(s.e.heading)*speed*dt;
   if(Math.abs(s.x-route(s.z,seed))>8.6)return false;
-  for(const o of near)if(Math.abs(o.z-s.z)<2.8&&Math.abs(o.x-s.x)<4&&room(game,o,s.x,s.z)<body)return false;
+  for(const o of near)if(Math.abs(o.z-s.z)<2.8&&Math.abs(o.x-s.x)<4&&room(game,o,s.x,s.z)<body-.04)return false;
   return true;
  };
  const start=()=>({x:route(begin,seed)+u,z:begin,e:{heading:slope,yaw:0,load:0,skid:0,side:0,rest:1,strain:0,rebound:0}});
