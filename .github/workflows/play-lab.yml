@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: ['desktop/hints,compact/hints,low/hints', 'phone/hints,mini/hints,landscape/hints']
+        only: ['sharp/yard']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

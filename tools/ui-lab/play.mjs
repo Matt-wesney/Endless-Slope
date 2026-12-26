@@ -91,6 +91,11 @@ const FLOWS={
   await p.evaluate(()=>{window.__lab.walk(false);document.querySelector('#zen').click()});await run(3);await p.evaluate(()=>window.__lab.enter());await run(12);await p.shot('lodge-visit','',200);
   for(const id of ['cat','cocoa','warm']){await p.evaluate(id=>document.querySelector('#lodge-'+id).click(),id);await run(26);await p.shot('lodge-'+id,'',120);await run(50)}
   await p.done()},
+ // The grounds of the lodge, through its windows and from above, by day and in the light it opens with.
+ async yard(view){for(const time of ['auto','day']){const p=await open(view,{timeOfDay:time,weather:time==='day'?'clear':'auto'});await p.pump();
+  await p.evaluate(()=>{document.querySelector('.ui').style.opacity='0';const r=window.__lab.renderer,f=r.renderRoom.bind(r);r.renderRoom=(...a)=>window.__skip?undefined:f(...a)});await p.shot('yard-'+time+'-home','',300);
+  await p.evaluate(()=>window.__lab.walk(true));const step=async()=>{await p.evaluate(()=>{window.__skip=true;for(let i=0;i<40;i++)window.__pump(33);window.__skip=false});await p.pump()};await step();await p.shot('yard-'+time+'-walk','',200);
+  await p.evaluate(()=>document.querySelector('#walk-view').click());await step();await p.shot('yard-'+time+'-above','',300);await p.done()}},
  async jumps(view){const s={switchRiding:true};await figures(view,[['Melon',-120],['Melon',-140],['Melon',-100],['Tail grab',-100],['Tail grab',-120],['Tail grab',-80],['Indy',-140],['Indy',-120]].map(([g,yaw])=>['studio-'+g.split(' ')[0].toLowerCase()+yaw,M,{...GRAB(g),...s},yaw,18,3.3]),[0,.10,0])},
  async board(view){await figures(view,[
   ['b-indy-a',M,GRAB('Indy'),-28,34],['b-indy-b',M,GRAB('Indy'),40,20],['b-indy-c',M,GRAB('Indy'),170,30],['b-indy-d',M,GRAB('Indy'),-90,12],

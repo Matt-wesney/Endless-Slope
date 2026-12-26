@@ -40,7 +40,7 @@ svg{display:block;flex-shrink:0;width:24px;height:24px;fill:currentColor}
 #game{position:relative;width:100%;isolation:isolate;overflow:hidden}
 #world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--soot)}
 #world:focus{outline:none}
-#world:focus-visible{outline:3px solid var(--glow);outline-offset:-3px}
+.tabbing #world:focus-visible{outline:3px solid var(--glow);outline-offset:-3px}
 body[data-ready=true] #world{animation:arrive 1.3s ease both}
 body[data-ready=true] #world.swap{animation:arrive .6s ease both}
 @keyframes arrive{from{opacity:0}}

@@ -536,6 +536,8 @@ function againKey(e){
  if(!early&&!button)start(mode,true);
 }
 window.addEventListener('keyup',e=>keys.delete(e.code));
+// The slope is ringed only when Tab brings the focus to it. In play the rider shows who has the keys.
+window.addEventListener('keydown',e=>document.body.classList.toggle('tabbing',e.code==='Tab'),true);
 // Instructions speak to the hands that were used last: a finger on the glass, or keys, mouse and pad.
 let hands='';
 function useHands(kind){if(kind!==hands){hands=kind;document.body.dataset.hands=kind}}

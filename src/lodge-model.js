@@ -1,7 +1,7 @@
 // A timber-frame refuge constructed in metres. Every object has a back,
 // thickness and a footprint. Cutaway mode lifts only the canopy.
-import {Sculpt,hex} from './sculpt.js';
-import {spruce} from './scenery.js';
+import {Sculpt,hex,blend} from './sculpt.js';
+import {CONIFERS,conifer} from './scenery.js';
 import {hash} from './world.js';
 import {SOFAS,TABLE_Z,WALL_X,WALL_Z,FOOTSTOOL} from './lodge.js';
 
@@ -550,16 +550,25 @@ function grounds(b){
  });
  // Forest and mountain skyline encircle the house in every direction.
  for(let i=0;i<64;i++){
-  const a=TAU*i/64,r=23+9*rnd(i),h=6+rnd(i,3)*11;
-  b.turnWood([r*cos(a),-1,r*sin(a)],[[6,0],[4,h*.4],[2,h*.81],[0,h]],'9db0ce',snow,[0,1,0],6);
+  const a=TAU*i/64,r=32+7*rnd(i),h=8+rnd(i,3)*14;
+  b.turnWood([r*cos(a),-1,r*sin(a)],[[8,0],[5.3,h*.4],[2.6,h*.81],[0,h]],'9db0ce',snow,[0,1,0],6);
  }
- const pines=[0,1,2,3,4,5].map(i=>spruce(i,true));
- for(let i=0;i<97;i++){
-  const a=TAU*i*.381966,r=8.881+rnd(i,74)*10.8,x=r*cos(a),z=r*sin(a);
-  if(z>4&&Math.abs(x)<9.36)continue;
-  const scale=1.025+rnd(i,88)*.94;
-  const s=new Sculpt();s.place(pines[i%6],[x,-.551,z],i*1.731,scale);
-  b.mesh(s,20);
+ // The mountain's own firs, old ones first and young ones in the gaps: loose about the house, with snow and shade
+ // between them, and closing to a wood further out. The nearer ones have notched boughs, the others are outlines.
+ const firs=[0,1,2,3,4,5,6,7].map(i=>[conifer(i,1),conifer(i,2)]),grown=[];
+ for(let i=0;i<460;i++){
+  const a=TAU*i*.381966,r=8.6+15*Math.sqrt(rnd(i,74)),x=r*cos(a),z=r*sin(a),age=i/460,kind=age>.6?6+i%2:i%6;
+  const scale=(1.62-.92*Math.pow(age,.7))*(.88+.24*rnd(i,88)),reach=CONIFERS[kind].r*scale,room=.88-.034*Math.max(0,r-12);
+  // The yard, the path and the creek stay open, and no bough touches a wall.
+  if(z>3.2&&Math.abs(x)<8.9+reach||Math.abs(z-9.7)<1.5+reach)continue;
+  if(Math.hypot(Math.max(0,Math.abs(x)-WALL_X-.4),Math.max(0,Math.abs(z)-WALL_Z-.4))<reach*1.08)continue;
+  if(grown.some(([u,v,w])=>Math.hypot(x-u,z-v)<(reach+w)*room))continue;
+  grown.push([x,z,reach]);
+  b.mesh(new Sculpt().place(firs[kind][r<16.5?0:1],[x,-.551,z],i*1.731,scale),20);
+  // Little light comes down to the snow under the boughs.
+  b.mesh(new Sculpt().surface(14,3,(u,v)=>({
+   p:[x+cos(TAU*u)*reach*1.34*v,-.4965,z+sin(TAU*u)*reach*1.34*v],out:[0,1,0],c:blend([.46,.53,.68],hex(WHITE),v*v*(3-2*v))
+  })),snow);
  }
  // The stack projects above the back wall and carries its own snow cap.
  b.box(0,5.406,-4.166,2.212,.172,1.145,'5c4538',rock,.044);
