@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {Run,STEP,CHUNK,SNAP_LOAD,TOP_SPEED,carve,flagPoints,route,surface,height,RECOVERY_SECONDS} from '../src/world.js';
 import {loadGame,ride as bot} from '../tools/ride-sim.mjs';
 
@@ -166,7 +167,7 @@ test('a stumble takes all flow and ends the clean ride, but not the best of it',
 });
 
 test('the same seed and the same keys give the same run, on skis and board',async()=>{
- const game=await loadGame('.'),keys=t=>({steer:[1,0,-1,-1,0,1][Math.floor(t*2.3)%6],tuck:t%5>4,brake:t%7>6.8,jump:t%3<.02});
+ const game=await loadGame(fileURLToPath(new URL('..',import.meta.url))),keys=t=>({steer:[1,0,-1,-1,0,1][Math.floor(t*2.3)%6],tuck:t%5>4,brake:t%7>6.8,jump:t%3<.02});
  for(const gear of ['ski','board'])for(const mode of ['endless','zen','park']){
   const run=()=>{const r=new Run(99,gear,mode),events=go(r,25,r=>keys(r.time));return JSON.stringify([r.x,r.z,r.heading,r.score,r.flow,r.feats,r.lives,events])};
   assert.equal(run(),run());
@@ -175,7 +176,7 @@ test('the same seed and the same keys give the same run, on skis and board',asyn
 });
 
 test('hands off the keys is out soon, a careful rider gets well down the mountain',async()=>{
- const game=await loadGame('.');let out=0;
+ const game=await loadGame(fileURLToPath(new URL('..',import.meta.url)));let out=0;
  for(let i=1;i<=20;i++)if(bot(game,'idle',i*7919,{km:1.5}).crashed)out++;
  assert.ok(out>=18,out+' of 20 riders who never steer were out within 1.5 km');
  for(let i=1;i<=6;i++){const r=bot(game,'cautious',i*7919,{km:.8,gear:i%2?'ski':'board'});assert.ok(!r.crashed,'a careful rider was out after '+r.distance+' m on seed '+i)}

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {Run,World,STEP,CHUNK,route,biome,lakeAt,height,obstacleContact,generateChunk} from '../src/world.js';
 import {KICKERS,RAIL,GRADES,local,featureName} from '../src/park.js';
 import {STRETCH,LANE,WAY,FREE,FLIGHT,flightRange,landingHalf,refugeSide,wayOffset,laneItems} from '../src/features.js';
 import {trail,sight,search,dodge,loadGame} from '../tools/ride-sim.mjs';
 
-const game=await loadGame('.');
+const game=await loadGame(fileURLToPath(new URL('..',import.meta.url)));
 const seeds=n=>Array.from({length:n},(_,i)=>(i+1)*7919);
 // Everything the course adds between two distances.
 const laid=(seed,from,to,solid=true)=>{const items=[];for(let i=Math.floor(from/CHUNK);i<Math.ceil(to/CHUNK);i++)items.push(...laneItems(i,seed,solid));return items};
