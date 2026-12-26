@@ -344,6 +344,14 @@ vec2 sunShadow(float ground){
 #endif
  return vec2(mix(beyond,tent3(uShadow0,size,at,tilt),near),30.0);
 }
+// One slab of a granite wall: its relief (slope along and up the wall, height)
+// and how much snow it holds (w). Snow lies wherever the relief turns toward the
+// sky, fills slabs that have broken out, and closes over the rock as it eases.
+const vec2 BED=vec2(.019,.047);
+vec4 slabAt(int slab,vec2 wall,float lod,float stone){
+ float own=hash12(ivec2(slab,17));vec4 t=cragSoft(wall*BED+own*vec2(3.1,1.7),lod);t.rg=t.rg*2.0-1.0;
+ return vec4(t.rgb,-t.g*1.25+(.42-t.b)*.45+(1.0-stone)*1.2+smoothstep(.76,.82,own)*.75);
+}
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
 float lampShade(vec3 to){
@@ -425,10 +433,10 @@ void main(){
    // Whole mountainsides need a few great ribs and hollows, and at their distance
    // nothing else: read sharp, the creases of the relief would hatch them with
    // fine lines. Wind strips the steepest ribs to rock.
-   const vec2 RIBS=vec2(.0017,.0031),FLUTES=vec2(.0052,.0074);
+   const vec2 RIBS=vec2(.0021,.0010),FLUTES=vec2(.0060,.0026);
    float blur=log2(max(footprint,1e-3)*5.0);
    vec4 massif=cragSoft(p*RIBS+.21,max(blur,3.3)),flank=cragSoft(p*FLUTES+.4,max(blur+1.2,4.2));
-   vec2 lean=(massif.rg*2.0-1.0)*vec2(1.0,1.5)+(flank.rg*2.0-1.0)*vec2(.40,.52);grad+=lean*(1.0-terrainLocal);
+   vec2 lean=(massif.rg*2.0-1.0)*vec2(1.25,.60)+(flank.rg*2.0-1.0)*vec2(.42,.20);grad+=lean*(1.0-terrainLocal);
    float bare=massif.b*.72+flank.b*.34+(1.0-smoothstep(.62,.93,n.y))*.42;
    stone=max(stone,smoothstep(.80,1.0,bare)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
   }
@@ -469,36 +477,28 @@ void main(){
   }
   if(stone>.004){
    if(uMountain>.5&&!room){
-    // Granite stands in slabs some ten metres across, and each leans its own way
-    // and has its own tone. Joints run down the wall between them, ledges follow
-    // the contour and hold the snow, and the rock ends slab by slab.
-    vec2 wall=plate+vec2((swell.a-.5)*9.0+(wind.a-.5)*1.7,(swell.a-.5)*2.0+(wind.a-.5)*.9);
+    // Granite stands in slabs some ten metres across, each with its own tone and
+    // its own lean, parted by joints that run down the wall.
+    vec2 wall=plate+vec2((swell.a-.5)*9.0+(wind.a-.5)*1.7,(swell.a-.5)*4.0);
     float cell=floor(wall.x/9.5);int slab=int(cell);
     float joint=wall.x-(cell+.22+.56*hash12(ivec2(slab,71)))*9.5;if(joint>0.0)slab++;
-    float own=hash12(ivec2(slab,17)),spacing=1.15+.90*hash12(ivec2(slab,29)),up=wall.y/spacing+own*9.0,step_=floor(up),t=up-step_;
-    ivec2 block=ivec2(slab,int(floor(step_*.25)));
-    float tone=hash12(block+ivec2(5,83)),holds=hash12(ivec2(slab*7+3,int(step_))),blurred=plateFoot.y/spacing;
-    vec2 grainAt=wall*vec2(.071,.052)+own*vec2(3.1,1.7);
-    vec4 chip=cragGrad(grainAt,plateX*vec2(.071,.052),plateY*vec2(.071,.052));
-    // A step of the wall, from the lip of one ledge (0) to the next above it (1).
-    float shelf=clamp(.06+.44*holds+(chip.a-.5)*.75+(wind.a-.5)*.35,0.0,.72),blend=max(blurred,.05);
-    float lying=smoothstep(0.0,blend,t)*(1.0-smoothstep(shelf-blend*.5,shelf+blend,t))*smoothstep(.02,.10,shelf);
-    float merged=smoothstep(.28,.70,blurred);lying=mix(lying,.30,merged);
-    float outcrop=smoothstep(.45,.53,stone+(tone-.5)*.52+(holds-.5)*.26+(wind.a-.5)*.34)*smoothstep(.02,.16,stone)*(1.0-ice);
-    vec3 rock=mix(vec3(.070,.083,.104),vec3(.250,.256,.262),tone)*mix(vec3(1.0),vec3(1.20,1.0,.78),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.7);
-    // Dark in the joints and cracks, under each lip and at the foot of each step.
-    rock*=.58+1.0*chip.b;
-    rock*=1.0-.66*(1.0-smoothstep(.07,.07+max(.15,plateFoot.x),abs(joint)))*(1.0-smoothstep(.6,2.2,plateFoot.x));
-    rock*=1.0-(.48*smoothstep(.72,.97,t)+.26*(1.0-smoothstep(shelf,shelf+.30,t)))*(1.0-merged);
-    float ledge=smoothstep(0.0,.12,stone)*(1.0-ice);
-    cliffs=outcrop;outcrop*=1.0-lying;
-    albedo=mix(mix(albedo,vec3(.86,.885,.90),ledge),rock,outcrop);
-    snow=max(snow,ledge)*(1.0-outcrop);
-    // Steps rise steeply and face out of the wall, each slab turned a little.
-    vec3 outward=normalize(vec3(face.x,1e-4,face.z)),sideways=vec3(-outward.z,0.0,outward.x);vec2 lean=chip.rg*2.0-1.0;
-    float turned=(hash12(block+ivec2(41,19))-.5)*1.15-lean.x*1.5;
-    vec3 riser=normalize(outward+sideways*turned+vec3(0.0,.46+(tone-.5)*.30-lean.y*.9,0.0));
-    cliff=mix(riser,normalize(vec3(face.x*.45,1.0,face.z*.45)),lying*.8);
+    float own=hash12(ivec2(slab,17)),lod=max(log2(max(plateFoot.x*BED.x,plateFoot.y*BED.y)*512.0+1e-3),2.4),blur=.03+.45*plateFoot.y,close=abs(joint)/max(plateFoot.x,1e-3);
+    vec4 block=slabAt(slab,wall,lod,stone);float bare=1.0-smoothstep(.15-blur,.15+blur,block.w);
+    // Where two slabs meet inside one pixel, both of them show.
+    if(close<1.0)bare=mix(.5*(bare+1.0-smoothstep(.15-blur,.15+blur,slabAt(joint>0.0?slab-1:slab+1,wall,lod,stone).w)),bare,close);
+    const vec2 GRAIN=vec2(.083,.11);vec4 chip=cragGrad(wall*GRAIN+own*vec2(1.3,2.9),plateX*GRAIN,plateY*GRAIN);
+    float row=wall.y/8.0+own*7.0,tone=mix(hash12(ivec2(slab,31+int(floor(row)))),hash12(ivec2(slab,32+int(floor(row)))),smoothstep(.3,.7,fract(row)));
+    vec3 rock=mix(vec3(.080,.092,.112),vec3(.275,.278,.280),tone)*mix(vec3(1.0),vec3(1.18,1.0,.80),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.6);
+    // Dark in cracks and hollows, along the joints, and right under the snow.
+    rock*=(.50+1.10*block.z)*(.66+.75*chip.b);
+    rock*=1.0-.62*(1.0-smoothstep(.06,.06+max(.13,plateFoot.x),abs(joint)))*(1.0-smoothstep(.5,2.0,plateFoot.x));
+    rock*=1.0-.42*smoothstep(-.12,.15,block.w);
+    float held=smoothstep(0.0,.12,stone)*(1.0-ice),outcrop=bare*held;
+    albedo=mix(mix(albedo,vec3(.86,.885,.90),held),rock,outcrop);
+    snow=max(snow,held)*(1.0-outcrop);
+    vec3 outward=normalize(vec3(face.x,1e-4,face.z)),strike=vec3(.215,0.0,.977);vec2 rough=chip.rg*2.0-1.0;
+    vec3 riser=normalize(outward+strike*((hash12(ivec2(slab,41))-.5)*1.1-block.x*1.3-rough.x*.5)+vec3(0.0,.42-block.y*.9-rough.y*.35,0.0));
+    cliff=mix(normalize(vec3(face.x*.6,1.0,face.z*.6)-strike*block.x*.35),riser,outcrop);cliffs=held*max(outcrop,.75*smoothstep(.15,.5,stone));
    }else{
     // The lodge's authored stone and paving keep their original treatment.
     float local=float(uKind<.5),grain=mix(.045,.33,local);
@@ -624,7 +624,7 @@ void main(){
   vec3 mirror=atmosphere(reflect(-view,n));
   float clearIce=smoothstep(.75,1.0,ice)*(1.0-snow);
   lit=mix(lit,mirror,clearIce*fresnel*(1.0-cracks*.5)*.85);
-  lit+=uSunLight*pow(max(dot(normalize(vNormal),halfway),0.0),520.0)*4.0*sunlit*clearIce;
+  lit+=uSunLight*pow(max(dot(normalize(vNormal),halfway),0.0),420.0)*1.5*sunlit*clearIce;
   lit+=albedo*uAmbient*cracks*.35*ice;
  }
  if(uKind>1.5&&uKind<2.5&&inside<.5){
@@ -665,13 +665,13 @@ void main(){
    // Outdoors a lamp falls off with the square of distance, inside a wide window.
    float radius=room?4.1+strength*1.7:11.0+strength*5.0,rest=reach/radius;
    float falloff=room?pow(max(1.0-rest,0.0),2.0)/(1.0+reach*reach*.05):pow(max(1.0-rest*rest,0.0),2.0)/(2.3+reach*reach*.24);
-   warm+=(room?vec3(1.0,.73,.43):vec3(1.0,.56,.17))*falloff*(.22+diffuse*.78)*strength;
+   warm+=(room?vec3(1.0,.73,.43):vec3(1.0,.51,.16))*falloff*(.22+diffuse*.78)*strength;
   }
  }
  if(!room){
   // Lamps that stand together add up as on film, never to white, and close to a
   // flame the eye no longer sees the blue of the night.
-  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.80,.45),smoothstep(0.0,.17,warm.r)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0));
+  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0));
  }
  lit+=albedo*warm*uLampPower.x;
  if(uHeadlamp.w>0.0&&inside<.5){
@@ -870,7 +870,7 @@ void main(){
  // the rest of its own cloud.
  vLit=min(aShape.x*2.0408,1.0);
  // At night the spray also catches the lamp of the rider who throws it.
- vec3 off=aPosition.xyz-uHeadlamp.xyz;vLamp=uHeadlamp.w>0.0?uHeadlamp.w*max(beam(off),.30*exp(-dot(off,off)*.10)):0.0;
+ vec3 off=aPosition.xyz-uHeadlamp.xyz;vLamp=uHeadlamp.w>0.0?uHeadlamp.w*max(beam(off),.55*exp(-dot(off,off)*.12)):0.0;
  // Spray hangs in the light: it glows in the sun and goes blue in the shade.
  vec3 l=(uLightVP0*vec4(aPosition.xyz,1.0)).xyz*.5+.5;vSun=1.0;
  if(l.x>.004&&l.x<.996&&l.y>.004&&l.y<.996&&l.z>0.0&&l.z<1.0){
@@ -918,8 +918,8 @@ void main(){
   // White toward the light, blue-grey where the cloud stands in its own way, and
   // brightest of all where a thin edge lets the sun through.
   float facing=clamp(dot(vec3(vFacing,sqrt(body)),uLightView)*.5+.5,0.0,1.0);
-  float sunny=mix(.16,.62,vLit)*(.74+.52*facing)+.12*vLit*(1.0-cover);
-  rgb*=uAmbient*1.40+uSunLight*vSun*sunny+lamp*.9;
+  float sunny=mix(.13,.64,vLit)*(.74+.52*facing)+.12*vLit*(1.0-cover);
+  rgb*=mix(uAmbient,vec3(luma(uAmbient)),.22)*1.45+uSunLight*vSun*sunny+lamp*.9;
   alpha*=cover*smoothstep(0.0,max(worn*.25,.04),gap);
  }else if(kind<1.5){
   // Snowfall: a soft crystal up close, a lens disc when it drifts out of focus.

@@ -65,6 +65,7 @@ for(const camera of ['classic','alpine']){
  add(camera+'-close-carve-night',{camera,z:Z.meadow,timeOfDay:'night',photo:{zoom:1.65},style:'carve'});
  add(camera+'-close-ski-carve',{camera,z:Z.meadow,timeOfDay:'golden',photo:{zoom:1.65},style:'carve',gear:'ski'});
 }
+add('alpine-translated',{camera:'alpine',z:Z.pines,timeOfDay:'day',translate:true});
 add('classic-ultrawide-day',{camera:'classic',z:Z.pines,timeOfDay:'day',viewport:{width:1720,height:720}});
 add('alpine-ultrawide-golden',{camera:'alpine',z:Z.meadow,timeOfDay:'golden',viewport:{width:1720,height:720}});
 add('classic-1080-day',{camera:'classic',z:Z.pines,timeOfDay:'day',viewport:{width:1920,height:1080}});
@@ -73,8 +74,10 @@ add('alpine-1080-golden',{camera:'alpine',z:Z.meadow,timeOfDay:'golden',viewport
 add('alpine-1080-night',{camera:'alpine',z:Z.basin,timeOfDay:'night',viewport:{width:1920,height:1080}});
 add('classic-1080-golden',{camera:'classic',z:Z.pines,timeOfDay:'golden',viewport:{width:1920,height:1080}});
 
+// Variants render the same shots with a few lines of the source changed.
+const variants=plan.variants?.length?plan.variants:[null];
 const picks=(plan.scenes||['.']).map(p=>new RegExp('^(?:'+p+')$'));
-const chosen=S.filter(s=>picks.some(p=>p.test(s.name))&&(!only||only.test(s.name)));
+const chosen=S.filter(s=>picks.some(p=>p.test(s.name))&&(!only||only.test(s.name))).flatMap(s=>variants.map(v=>v?{...s,name:s.name+'-'+v.name,edits:v.edits}:s));
 const cost=s=>((s.viewport||D).width*(s.viewport||D).height*(s.dsf||1)**2/1e6+.6)*(s.frames||1)+1.5;
 const bins=Array.from({length:shards},()=>({load:0,list:[]}));
 for(const s of [...chosen].sort((a,b)=>cost(b)-cost(a))){const bin=bins.reduce((a,b)=>b.load<a.load?b:a);bin.load+=cost(s);bin.list.push(s)}
@@ -95,6 +98,11 @@ for(const spec of mine){
  page.on('pageerror',e=>notes.push('pageerror '+e));page.on('console',m=>{if(['error','warning'].includes(m.type()))notes.push(m.type()+' '+m.text())});
  try{
   await page.route(url,route=>route.fulfill({contentType:'text/html',body:fixture}));
+  for(const file of new Set((spec.edits||[]).map(e=>e[0])))await page.route(url+file,async route=>{
+   let text=(await readFile(file,'utf8')).replace(/\r\n/g,'\n');
+   for(const [f,from,to] of spec.edits)if(f===file){if(text.split(from).length!==2)throw Error('variant text found '+(text.split(from).length-1)+' times: '+from);text=text.replace(from,()=>to)}
+   await route.fulfill({contentType:'text/javascript; charset=utf-8',body:text});
+  });
   await page.goto(url,{waitUntil:'load'});
   const result=await page.evaluate(async({spec,defaults})=>{
    const [{Renderer},{Run,STEP,route,height,surfaceWeights,clamp},{planCamera},{weatherAt}]=await Promise.all([import('./src/renderer.js'),import('./src/world.js'),import('./src/camera.js'),import('./src/weather.js')]);
@@ -162,10 +170,14 @@ for(const spec of mine){
     for(let i=0;i<spec.bench*2;i++){renderer[name]=i%2?stub:real;const at=performance.now();advance(true);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));cost[i%2].push(performance.now()-at)}
     renderer[name]=real;const middle=a=>Math.round(a.sort((p,q)=>p-q)[a.length>>1]);steady={with:middle(cost[0]),without:middle(cost[1])};
    }
-   return {images,times,steady,compile:Math.round(compile),error:g.getError(),lost:g.isContextLost(),internal:[renderer.w,renderer.h],canvas:[canvas.width,canvas.height],samples:renderer.samples,hdr:renderer.hdr,gpu:info?g.getParameter(info.UNMASKED_RENDERER_WEBGL):'',
+   // What Direct3D or Metal is given: are the branches around the shadow reads still branches?
+   let translated=null;const debug=g.getExtension('WEBGL_debug_shaders');
+   if(spec.translate&&debug)translated=g.getAttachedShaders(renderer.scene.p).map(s=>debug.getTranslatedShaderSource(s));
+   return {images,times,steady,translated,compile:Math.round(compile),error:g.getError(),lost:g.isContextLost(),internal:[renderer.w,renderer.h],canvas:[canvas.width,canvas.height],samples:renderer.samples,hdr:renderer.hdr,gpu:info?g.getParameter(info.UNMASKED_RENDERER_WEBGL):'',
     x:run.x,z:run.z,speed:run.speed,edge:run.edge,particles:renderer.particles.length,lib:renderer.stats||null};
   },{spec,defaults:plan.options||{}});
-  const {images,...report}=result;
+  const {images,translated,...report}=result;
+  if(translated)for(const [i,source] of translated.entries())await writeFile(out+'/'+spec.name+'-'+angle+'-'+i+'.txt',source);
   for(const [i,png] of images.entries())await writeFile(out+'/'+spec.name+(images.length>1?'-f'+i:'')+'.png',Buffer.from(png,'base64'));
   reports.push({name:spec.name,...report,notes,seconds:(Date.now()-started)/1000});
   console.log(spec.name,JSON.stringify({...report,seconds:(Date.now()-started)/1000}),notes.slice(0,6).join(' | '));

@@ -1,15 +1,20 @@
 {
  "scenes": [
-  "(classic|alpine)-(meadow|granite)-day-2x",
-  "alpine-basin-day-2x",
-  "(classic|alpine)-meadow-1080-day",
-  "classic-auto-.*",
-  "(classic|alpine)-ride-(carve|skid|land)(-night)?",
-  "classic-ride-(snap|powder)",
-  "classic-close-(carve|skid|land|carve-night)",
+  "(classic|alpine)-granite-(day|golden)",
+  "classic-auto-(rose|dusk)",
+  "classic-ride-(carve|skid|land|carve-night)",
+  "alpine-ride-(carve|skid)",
   "alpine-meadow-day",
-  "classic-lane-night",
-  "(classic|alpine)-granite-golden"
+  "classic-close-(carve|land)"
  ],
- "options": {}
+ "options": {},
+ "variants": [
+  {"name": "a", "edits": []},
+  {"name": "b", "edits": [
+   ["src/shaders.js", "const vec2 BED=vec2(.019,.047);", "const vec2 BED=vec2(.027,.062);"],
+   ["src/shaders.js", "*512.0+1e-3),2.4)", "*512.0+1e-3),1.5)"],
+   ["src/shaders.js", "(flank.rg*2.0-1.0)*vec2(.42,.20)", "(flank.rg*2.0-1.0)*vec2(.18,.09)"],
+   ["src/renderer.js", "fling('mist',ice?6:12.5,pow?1.15:1.0,.68,pow?.68:.54,pow?.145:.115)", "fling('mist',ice?6:15.5,pow?1.3:1.2,.70,pow?.76:.64,pow?.175:.15)"]
+  ]}
+ ]
 }

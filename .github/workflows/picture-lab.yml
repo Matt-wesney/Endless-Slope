@@ -46,11 +46,38 @@ jobs:
       - run: node tools/picture-lab.mjs
         env:
           ANGLE: ${{ matrix.angle }}
-          LAB_ONLY: '^(classic-pines-day|alpine-lane-night|classic-pines-day-low|alpine-pines-golden|classic-pixel-day)$'
+          LAB_ONLY: '^(classic-ride-carve|alpine-lane-night|classic-pines-day-low|alpine-translated|classic-pixel-day)$'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: platform-${{ matrix.angle }}
+          path: artifacts/picture-lab/
+          if-no-files-found: ignore
+  # The picture before this branch against the one after it, quality by quality, when a commit asks.
+  bench:
+    if: contains(github.event.head_commit.message, '[bench]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, medium, high, ultra]
+        camera: [classic, alpine]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 8139903202b1e7f21a76f1c46ff96fd4d14d19c0
+          path: old
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1
+      - run: node tools/picture-bench.mjs
+        env:
+          LAB_QUALITY: ${{ matrix.quality }}
+          LAB_CAMERAS: ${{ matrix.camera }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.quality }}-${{ matrix.camera }}
           path: artifacts/picture-lab/
           if-no-files-found: ignore
   # The repository's own checks, when a commit asks for them.

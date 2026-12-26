@@ -362,10 +362,10 @@ export class Renderer{
     };
     const metres=travel*(.35+.65*speed)*(1+.9*torn);
     if(work>.05){
-     emit(metres*work*(ice?3:pow?42:36),()=>fling('mist',ice?5:9.5,pow?.95:.80,.66,pow?.62:.48,pow?.13:.10));
-     emit(metres*work*(ice?14:pow?20:28),()=>fling(ice?'ice':'grain',ice?6:11.5,ice?.55:.72,.74,ice?.42:.46,ice?.026:.021));
-     emit(metres*work*(ice?.2:pow?5:2.4),()=>fling('dust',5,pow?.9:.7,.44,pow?1.5:1.1,pow?.30:.20));
-     emit(metres*work*(ice?.9:.35)*(.3+flow),()=>fling('glint',9,.7,.70,.5,.045));
+     emit(metres*work*(ice?4:pow?60:52),()=>fling('mist',ice?6:12.5,pow?1.15:1.0,.68,pow?.68:.54,pow?.145:.115));
+     emit(metres*work*(ice?18:pow?24:34),()=>fling(ice?'ice':'grain',ice?7:14.5,ice?.6:.85,.76,ice?.42:.50,ice?.026:.022));
+     emit(metres*work*(ice?.2:pow?6:3),()=>fling('dust',6.5,pow?1.0:.85,.46,pow?1.6:1.2,pow?.32:.22));
+     emit(metres*work*(ice?.9:.35)*(.3+flow),()=>fling('glint',9,.7,.70,.5,.022));
     }
     // Even a flat base lifts a little; in deep snow it raises a wake.
     emit(metres*(pow?2.6:ice?.05:.55),()=>{
@@ -378,12 +378,12 @@ export class Renderer{
    if(landing||fall){
     // A ring of snow leaps out from under the weight and opens round the rider.
     const power=fall?1.25:.72+.42*speed;
-    const ring=(count,kind,out,up,life,size)=>emit(count*power,()=>{
-     const a=rnd()*6.283,v=out*(.62+.38*rnd())*power,along=run.speed*(.58+.16*rnd()),x=run.x+Math.sin(a)*.5,z=run.z+Math.cos(a)*.65,vx=Math.sin(a)*v+tx*along,vz=Math.cos(a)*v+tz*along;
+    const whim=rnd()*6.283,ring=(count,kind,out,up,life,size)=>emit(count*power,()=>{
+     const a=rnd()*6.283,burst=.72+.28*Math.sin(a*3+whim)*Math.sin(a*7-whim*2),v=out*(.45+.65*rnd())*burst*power,along=run.speed*(.58+.16*rnd()),x=run.x+Math.sin(a)*.5,z=run.z+Math.cos(a)*.65,vx=Math.sin(a)*v+tx*along,vz=Math.cos(a)*v+tz*along;
      spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.06,z,vx,up*(.25+.75*rnd())*power+vx*plane.dx+vz*plane.dz,vz,life*(.65+rnd()*.7),size*(.7+rnd()*.6),kind);
     });
-    if(!ice)ring(150,'mist',6.4,2.7,.62,.13);
-    ring(ice?26:18,ice?'ice':'dust',3.6,2.1,1.15,ice?.05:.26);ring(110,ice?'ice':'grain',8.2,4.4,.60,ice?.036:.024);ring(9,'glint',5.4,3.4,.6,.055);
+    if(!ice)ring(190,'mist',9.2,4.6,.66,.135);
+    ring(ice?26:20,ice?'ice':'dust',4.6,2.6,1.2,ice?.05:.28);ring(130,ice?'ice':'grain',11.5,6.2,.62,ice?.036:.024);ring(9,'glint',6,3.8,.6,.024);
    }
    if(events.includes('snap')&&!landing){
     // The new edge bites as the old one lets go, and flicks a fan to its outside.
@@ -400,7 +400,7 @@ export class Renderer{
     if(tree)for(let i=0;i<34;i++){const a=rnd()*6.283,r=(.2+rnd()*.9)*tree.scale;spawn(tree.x+Math.cos(a)*r,tree.y+(1.2+rnd()*3.0)*tree.scale,tree.z+Math.sin(a)*r,Math.cos(a)*.5,-.3-rnd()*.8,Math.sin(a)*.5,.9+rnd()*.8,i%3?.04+rnd()*.05:.16+rnd()*.2,i%3?'powder':'dust')}
    }
    // A collected marker scatters its light.
-   if(events.includes('collect'))for(let i=0;i<(this.reduced?8:20);i++){const a=rnd()*6.283,v=1.2+rnd()*2.6;spawn(run.x,ground+1.3,run.z,Math.cos(a)*v,1.2+rnd()*2.6,Math.sin(a)*v+run.speed*.35,.55+rnd()*.5,.08+rnd()*.08,'spark')}
+   if(events.includes('collect'))for(let i=0;i<(this.reduced?8:20);i++){const a=rnd()*6.283,v=1.2+rnd()*2.6;spawn(run.x,ground+1.3,run.z,Math.cos(a)*v,1.2+rnd()*2.6,Math.sin(a)*v+run.speed*.35,.45+rnd()*.45,.045+rnd()*.05,'spark')}
    if(!this.reduced&&weather.snow>.3&&weather.wind>1.0&&rnd()<dt*9){let x=run.x+(rnd()-.5)*42,z=run.z+(rnd()-.3)*45;spawn(x,height(x,z,run.seed)+.15,z,weather.wind*2.9,.08,weather.wind*.75,1.4+rnd(),.30+rnd()*.34,'drift')}
    if(this.activeCabins&&this.quality!=='low')for(const c of this.activeCabins){
     if(Math.abs(c.z-run.z)>38||Math.abs(c.x-run.x)>43||rnd()>dt*7)continue;
@@ -433,7 +433,7 @@ export class Renderer{
   for(const p of cloud){
    const u=(p.x*right[0]+p.y*right[1]+p.z*right[2])/cell,v=(p.x*up[0]+p.y*up[1]+p.z*up[2])/cell,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,dense=p.alpha*Math.min(4,p.radius*p.radius*1.6/(cell*cell));let over=0;
    for(let k=0;k<4;k++)over+=(k&1?a:1-a)*(k>1?b:1-b)*thick[(j+(k>>1)&63)*64+(i+(k&1)&63)];
-   p.lit=Math.exp(-.60*over);
+   p.lit=Math.exp(-.95*over);
    for(let k=0;k<4;k++){
     const x=i+(k&1),y=j+(k>>1),n=(y&63)*64+(x&63);if(!thick[n])touched.push(n);
     thick[n]+=(k&1?a:1-a)*(k>1?b:1-b)*dense;at[n*2]=x;at[n*2+1]=y;plane[n]=p.plane;
@@ -456,7 +456,7 @@ export class Renderer{
    if(p.kind!=='mist'&&p.kind!=='dust'){loose.push(p);continue}
    const age=clamp(p.life/p.max,0,1),born=Math.min(1,(1-age)*8+.35);
    // The sheet is thickest as it leaves the edge; the cloud behind it hangs.
-   p.radius=p.size*1.5;p.alpha=p.kind==='mist'?.66*born*Math.pow(age,.9):.27*born*Math.min(1,age*1.6);p.worn=p.kind==='mist'?.30+.65*(1-age):.80+.20*(1-age);
+   p.radius=p.size*1.5;p.alpha=p.kind==='mist'?.72*born*Math.pow(age,.85):.27*born*Math.min(1,age*1.6);p.worn=p.kind==='mist'?.30+.65*(1-age):.80+.20*(1-age);
    if(p.plane)cloud.push(p);else{p.lit=.8;loose.push(p)}
   }
   const shade=QUALITY[this.quality].tier>0?this.sunThrough(cloud,sun):[];if(!shade.length)for(const p of cloud)p.lit=.55;
@@ -466,7 +466,7 @@ export class Renderer{
   const low=clamp(sun[1],.18,1),along=Math.atan2(-sun[2],sun[0]);
   for(const [x,y,z,thick] of shade){
    if(thick<.03)continue;
-   soft.set([x,y,z,.40/low,.80,.84,.92,.17*(1-Math.exp(-.85*thick))*(1-weather.cloud*.8),SHADE,along,low,0],s);s+=SPRITE;
+   soft.set([x,y,z,.40/low,.80,.84,.92,.26*(1-Math.exp(-.85*thick))*(1-weather.cloud*.8),SHADE,along,low,0],s);s+=SPRITE;
   }
   // The far side of the plume is painted first, so its lit face lies over its shade.
   for(const p of cloud)p.toward=p.y*tilt[1]+p.z*tilt[2];
@@ -498,7 +498,7 @@ export class Renderer{
   const time=run.time*(this.reduced?.23:1);
   for(const l of this.activeLights){
    const flicker=.90+.10*Math.sin(time*7.3+l[0]*3.1)*Math.sin(time*3.7+l[2]*1.7),power=.92*flicker/exposure;
-   if(lamps>.02){soft.set([l[0],l[1],l[2],1.0+l[3]*.9,1.0*power,.60*power,.22*power,.46*lamps*Math.min(1,l[3]),HALO,0,1,.6],s);s+=SPRITE}
+   if(lamps>.02){soft.set([l[0],l[1],l[2],1.0+l[3]*.9,1.0*power,.54*power,.20*power,.46*lamps*Math.min(1,l[3]),HALO,0,1,.6],s);s+=SPRITE}
   }
   for(const m of this.activeMarkers){
    const pulse=.72+.28*Math.sin(time*2.6+m[3]*2.1+m[2]*.3),power=1.05*pulse/exposure;
