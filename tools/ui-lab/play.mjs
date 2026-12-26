@@ -29,7 +29,7 @@ const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.u
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const report=[];
-const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true},figure:{width:720,height:720,scale:1.5}};
+const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true},mini:{width:320,height:568,touch:true},compact:{width:1000,height:650},low:{width:1280,height:560},figure:{width:720,height:720,scale:1.5}};
 async function open(view,settings={}){
  const v=VIEW[view],context=await browser.newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.scale||(v.touch?2:1),hasTouch:!!v.touch,isMobile:!!v.touch,serviceWorkers:'block'}),page=await context.newPage();
  page.setDefaultTimeout(300000);page.on('pageerror',e=>report.push(view+' PAGE ERROR '+(e.stack||e.message).slice(0,900)));page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))report.push(view+' '+m.type()+' '+m.text().slice(0,900))});
@@ -105,6 +105,11 @@ const FLOWS={
   ['l-indy-a',M,GRAB('Indy'),-28,34,1.9,-.35],['l-indy-b',M,GRAB('Indy'),30,10,1.9,-.35],['l-indy-c',M,GRAB('Indy'),-120,20,1.9,-.35],['l-left',M,{edge:-1,flex:1,speed:24},-30,24,1.75,-.6],['l-right',M,{edge:1,flex:1,speed:24},30,24,1.75,-.6],
   ['l-ski-a',F,s,-30,16,1.75,-.62],['l-ski-b',F,s,90,10,1.75,-.62],['l-ski-c',F,s,170,20,1.75,-.62],['l-ski-tuck',F,{...s,tuck:1,speed:26},70,12,1.75,-.6],['l-ski-edge',F,{...s,edge:1,flex:1,speed:24},-30,20,1.75,-.6]])},
  async endless(view){const p=await open(view,{best:900});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.finish();await p.done()},
+ // The keys, a notice and the cabin door, together with the rider they must not cover.
+ async hints(view){const p=await open(view,{seed:1234,quality:'medium'}),$=f=>p.evaluate(f);await p.click('#start');await p.pump();await p.ride('hint-keys',at(60));
+  await $(()=>{const t=document.querySelector('#toast');t.textContent='Goal done: Snap from turn to turn 5 times';t.classList.add('visible')});await p.shot('hint-notice');
+  await $(()=>{document.querySelector('#toast').classList.remove('visible');document.querySelector('#lodge-prompt').hidden=false});await p.shot('hint-door');
+  await $(()=>{document.querySelector('#lodge-prompt').hidden=true;document.body.dataset.hands='touch';document.querySelector('#play-hint').hidden=false});await p.shot('hint-touch');await p.done()},
  async day(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [90,300,640,1100,1700])if((await p.ride('day-'+m,at(m))).crashed)break;await p.ride('air','(r,t)=>r.air>1.1&&t>2',{warm:.25,style:HOP});await p.done()},
  async golden(view){const p=await open(view,{timeOfDay:'golden',weather:'clear',seed:42});await p.click('#zen');await p.pump();for(const m of [120,900,1600,2300])await p.ride('golden-'+m,at(m),{style:m>1000?'{tuck:true,swing:2}':'null'});await p.done()},
  async panorama(view){const p=await open(view,{camera:'alpine',seed:1234});await p.click('#start');await p.pump();for(const m of [80,760,1420,2100])if((await p.ride('panorama-'+m,at(m))).crashed)break;await p.done()},

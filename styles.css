@@ -283,8 +283,9 @@ body:not([data-state=home]) .update,body:is([data-state=results],[data-state=pho
 .region-sign>.slab{min-width:27em;padding:1.7em 3.4em 1.4em;text-align:center}
 .region-sign strong{display:block;font:400 3em/1.02 var(--sign);white-space:nowrap}
 .region-sign small{display:block;margin-top:.2em;font:700 max(13px,1.5em)/1.2 var(--text);opacity:.86}
-/* It keeps its place while the keys are listed under it, so they do not jump. */
+/* It keeps its place while the keys are listed under it, so they do not jump. A notice hangs in that place. */
 :is(.settled,[data-mode=park]) .region-sign:not(.visible),.trick-card:not([hidden])~.region-sign,.recovery-banner:not([hidden])~.region-sign{display:none}
+body:not([data-mode=park]) .hud:not(.settled) .trick-card[hidden]~.recovery-banner[hidden]~.region-sign:not(.visible)~.news{position:absolute;inset:0 0 auto;display:grid;justify-items:center}
 /* Small rewards rise from the rider, where the eyes already are. */
 .bonus{position:absolute;left:calc(50% + 44px);top:33%;display:grid;align-content:center;gap:1px;width:max-content;height:56px;margin-top:-36px;opacity:0;color:var(--paint);font:400 36px/1 var(--sign);text-shadow:1px 1px 0 rgb(var(--fall)),-1px 1px 0 rgb(var(--fall)),1px -1px 0 rgb(var(--fall)),-1px -1px 0 rgb(var(--fall)),0 3px 0 rgb(var(--fall)),0 5px 9px rgb(var(--fall)/.6)}
 [data-camera=alpine] .bonus{top:50%}
@@ -296,9 +297,10 @@ body:not([data-state=home]) .update,body:is([data-state=results],[data-state=pho
 .keys kbd{--k:29px}
 .keys kbd+kbd{margin-left:-3px}
 .hud.settled .keys{opacity:0}
+:is(.park-guide,.trick-card):not([hidden])~.news:has(.visible)~.keys{display:none}
 body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display:none}
-.lodge-prompt{--h:58px;position:absolute;left:0;right:0;bottom:calc(var(--eb) + 6px);width:max-content;margin:0 auto;animation:rise .34s var(--drop)}
-@keyframes rise{from{transform:translateY(60px)}}
+.lodge-prompt{--h:58px;position:absolute;left:0;right:0;bottom:calc(var(--eb) + 6px);width:max-content;margin:0 auto;animation:rise .28s var(--drop)}
+@keyframes rise{from{transform:translateY(14px) rotate(-1.2deg);opacity:0}}
 
 /* The tricks course: what comes next, and the felt a trick is shown on. */
 .park-guide{width:100%;padding:12px 32px 14px}
@@ -560,7 +562,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .lesson:before{content:"";position:absolute;z-index:-1;inset:0;background:var(--print) center/100% 100%;filter:var(--hour) brightness(var(--lift))}
 .steps{font-size:clamp(12.5px,1.4cqw + 9px,17px)}
 .steps>div{position:absolute;left:var(--x);top:var(--y);display:grid;justify-items:center;gap:.28em;width:max-content;max-width:var(--room,9em);translate:-50% -50%;text-shadow:0 0 3px #fff8ee,0 0 8px #fff8ee}
-.steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:30.5%}.steps .right{--x:45%;--y:50.5%}.steps .jump{--x:88%;--y:45%;--room:4.6em}.steps .brake{--x:64%;--y:90.5%;--room:6.4em}
+.steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:30.5%}.steps .right{--x:45%;--y:50.5%}.steps .jump{--x:88%;--y:45%;--room:4.6em}.steps .brake{--x:64%;--y:90.5%;--room:6.4em}.key-steps .jump{--x:84.5%;--y:43.5%}
 .steps :is(kbd,i){--k:clamp(31px,5cqw + 18px,44px);text-shadow:inherit}
 .steps kbd.wide{font-size:calc(var(--k)*.45)}
 .steps i{display:grid;place-items:center;width:var(--k);height:var(--k);background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) drop-shadow(0 2px 2px rgb(23 2 0/.4))}
@@ -745,10 +747,13 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 /* Small phones, upright. */
 @container (max-aspect-ratio:11/10) and (max-height:700px){
  .hud-centre{top:88px}
+ .hud-centre>.keys{position:absolute;top:calc(100cqh - 146px);margin:0}
+ .hud:has(.lodge-prompt:not([hidden])) .keys{display:none}
  body[data-state=playing] .topbar{top:104px}
  .park-foot,.park-guide .course,.trick-card>small{display:none}
  .trick-card>strong{font-size:23px}
  .bonus{margin-top:14px}
+ .trick-card:not([hidden])~.keys{display:none}
 }
 @container (max-width:350px){
  .home .tag{height:22px;padding:0 6px 1px 14px;font-size:11px}
@@ -805,6 +810,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .distance-panel>.slab,.score-panel>.slab{min-height:7em}
  body[data-state=playing] .topbar{top:116px}
  .play-hint{top:calc(100cqh - 104px);max-width:min(460px,calc(100cqw - 24px))}
+ .hud-centre>.keys{position:absolute;top:calc(100cqh - 66px);margin:0}
+ .hud:has(.lodge-prompt:not([hidden])) .keys{display:none}
  .bonus{margin-top:12px}
  .park-guide>:not(.park-feature-row),.trick-card>small{display:none}
  .hud-centre>.slab,.toast,.trick-card{margin-top:14px}
