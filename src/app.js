@@ -98,7 +98,7 @@ function show(next,focus=false){
 }
 // The score follows the ride; menus opened during a descent keep its music, softened.
 function sceneFor(next){if(next==='playing')return mode;if(next==='results')return 'results';if(next==='paused'||(next==='photo'&&photoReturn!=='home')||(next==='settings'&&['playing','paused'].includes(previousState))||(next==='help'&&helpReturn==='paused'))return 'paused';return next==='loading'?'none':'home'}
-function resetRun(newMode,newWorld=true){mode=newMode;document.body.dataset.mode=newMode;parkUI.reset();rested.clear();lodgeNear=null;lodgeDwell=0;visit=null;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;$('toast').classList.remove('visible');$('region-sign').classList.remove('visible');
+function resetRun(newMode,newWorld=true){mode=newMode;document.body.dataset.mode=newMode;parkUI.reset();rested.clear();lodgeNear=null;lodgeDwell=0;visit=null;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;news.length=0;$('toast').classList.remove('visible');$('region-sign').classList.remove('visible');
  trail=new TrailLog();goalsMet=new Set(goalList().filter(g=>g.done).map(g=>g.id));
  // Signs that lead back to the snow wear the marking of the trail they lead to.
  for(const id of ['resume','retry','lodge-leave','result-title']){$(id).dataset.trail=mode;$(id).querySelector('.trail use').setAttribute('href','#t-'+mode)}
@@ -381,10 +381,16 @@ function updateHUD(){
  if(recovering){put('recovery-banner',park||run.lastTrickDetail?.quality==='bail'&&run.time-bailedAt<2?(run.lastTrickDetail?.reason==='impact'?'Look for clear snow to land on':'Finish the flip before you land'):zen?'Shake it off':missing?run.lives+(run.lives===1?' chance left':' chances left'):'Back on your feet');$('toast').classList.remove('visible')}
  parkUI.update(run,state);
  // A goal is called out the moment it is met; it is settled when the run ends.
- if(state==='playing')for(const g of goalList())if(g.done&&!goalsMet.has(g.id)){goalsMet.add(g.id);toast('Goal done: '+g.text,2600);audio.ui('best');peek()}
+ if(state==='playing')for(const g of goalList())if(g.done&&!goalsMet.has(g.id)){goalsMet.add(g.id);news.push('Goal done: '+g.text);audio.ui('best');peek()}
  Object.assign(el.canvas.dataset,{lives:String(run.lives),recovery:run.recovery.toFixed(3),crashes:String(run.crashes),cleanDistance:run.cleanDistance.toFixed(1)});
 }
 let bailedAt=-9,regionUntil=0;
+// One plate at a time over the rider. Finished goals wait their turn, and a region's name gives way to them.
+const news=[];
+function tellNews(){
+ if(!news.length||toastUntil||state!=='playing'||run.recovery>0)return;
+ $('region-sign').classList.remove('visible');regionUntil=0;toast(news.shift(),2600);
+}
 // Each new region is announced the way a piste is: its name on a board overhead, and the weather under it.
 function announceRegion(name){$('region-sign').firstElementChild.textContent=name;$('region-sign').classList.add('visible');regionUntil=performance.now()+3400}
 // On a touchscreen the slope is left clear while riding. The figures come back for a moment when
@@ -530,7 +536,7 @@ function frame(now){if(shownError)return;try{
   lastIdleRender=now;
  }
  else if(active||photoDirty||(state!=='photo'&&now-lastIdleRender>150)){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now;photoDirty=false}
- if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='playing'){const b=biome(run.z);updateHUD();if(b!==lastRegion&&!run.park){announceRegion(REGIONS[b]);if(lastRegion>=0){audio.ui('region');peek()}}lastRegion=b;el.hud.classList.toggle('settled',run.time>12)}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
+ if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='playing'){const b=biome(run.z);updateHUD();tellNews();if(b!==lastRegion&&!run.park&&!toastUntil){announceRegion(REGIONS[b]);if(lastRegion>=0){audio.ui('region');peek()}lastRegion=b}el.hud.classList.toggle('settled',run.time>12)}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
  if(state==='playing'){
   // A cabin within reach offers its door; gliding gently onto the porch walks in.
   const found=nearestCabin(run.world,run.x,run.z),open=found&&!rested.has(found.cabin.id)&&!run.crashed&&mode!=='park'?found:null;

@@ -20,7 +20,7 @@ export class ParkUI{
    this.until=run.time+2.8;
    this.text('trick-announcer',[this.result.name,this.result.phase,number(run.lastTrick)+' points'].join('. '));
   }else if(event==='railslip'){
-   this.result={name:'Lost the balance',points:'',detail:'Small turns keep you centred.',quality:'bail',phase:'Off the rail'};
+   this.result={name:'Lost the balance',points:'',detail:'Small turns keep you centred.',quality:'bail',phase:'Off the log'};
    this.until=run.time+2.2;this.text('trick-announcer',this.result.name+'. '+this.result.detail);
   }
  }
@@ -41,16 +41,17 @@ export class ParkUI{
   this.$('chain-fill').style.width=flow*100+'%';panel.classList.toggle('full',park?run.chain>=3:flow>=.98);
   this.text('chain-caption',park?run.chain>1?'Land another':'Chain':flow>=.98?'Full flow':run.line>1?run.line+' flags in a row':'Flow');
   const preview=run.trickPreview,air=!!preview&&(run.air>0||!!run.grind),landed=!!this.result&&run.time<this.until,card=this.$('trick-card');
-  // A plain hop is not a trick: the card waits until there is something to name.
-  const building=air&&(park||!!run.grind||preview.points>=60);
+  // A plain hop is not a trick: the card waits until there is something to name. A flip counts from
+  // the start, though it is worth nothing until it has come all the way round.
+  const building=air&&(park||!!run.grind||preview.points>=60||preview.landing==='bail');
   card.hidden=!playing||!(building||landed&&!air)||run.recovery>0;
   // The guide and the card share one place, so they never stack up over the rider.
   guide.hidden=!park||!card.hidden||run.recovery>0;
   if(card.hidden)return;
   card.dataset.quality=air?'building':this.result.quality;
-  this.text('trick-phase',air?run.grind?'On the rail':'In the air':this.result.phase);
+  this.text('trick-phase',air?run.grind?'On the log':'In the air':this.result.phase);
   this.text('trick-name',air?preview.name:this.result.name);
-  this.text('trick-points',air?number(preview.points)+' pending':this.result.points);
+  this.text('trick-points',air?preview.points?number(preview.points)+' pending':'':this.result.points);
   this.text('trick-detail',!air?this.result.detail:run.grind?Math.abs(run.railBalance)>.65?'Ease back to the middle':run.railStyle?'Hold it there':ski?'Tuck to turn the skis across':'Tuck to turn the board across':preview.landing==='bail'?'Finish the flip':run.grabActive?'Let go before you land':'Straighten up to land clean');
   const balance=this.$('rail-balance');balance.hidden=!air||!run.grind;
   if(!balance.hidden){const value=Math.max(-1,Math.min(1,run.railBalance||0));balance.setAttribute('aria-valuenow',String(Math.round(value*100)));this.$('rail-balance-mark').style.left=(value+1)*50+'%';balance.dataset.danger=String(Math.abs(value)>.65)}

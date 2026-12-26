@@ -486,10 +486,11 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .figures{top:calc(var(--et) - 4px);right:var(--er)}
  .figures>div{min-width:0}
  .figures small{display:none}
- .topbar{top:calc(var(--et) + 70px);padding-top:0}
- body:is([data-state=home],[data-state=lodge]) .topbar{top:0;padding-top:calc(var(--et) - 6px)}
+ .topbar{padding-top:calc(var(--et) - 6px)}
+ /* Riding, the pause button sits beside the speed, clear of the plates; sound is on the pause board. */
+ body[data-state=playing] .topbar{padding:calc(var(--et) - 13px) calc(var(--er) + 86px) 0 0}
+ body[data-state=playing] #sound{display:none}
  .hud-centre{top:calc(var(--et) + 78px)}
- body.peek-all .hud-centre{top:calc(var(--et) + 124px)}
  .board{top:auto;max-height:100%;box-shadow:0 0 50px rgb(3 12 15/.6);animation-name:rise}
  .settings-board{max-height:64%}
  .help-board{max-height:calc(100% - 40px)}
