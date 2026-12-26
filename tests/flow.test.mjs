@@ -149,6 +149,16 @@ test('one fall at a time: nobody bails again while still getting up',()=>{
  r.world.nearby=()=>[];go(r,1.2);assert.equal(r.recovery,0);const o=solid(r);r.world.nearby=()=>[o];r.tick(STEP,{});assert.ok(r.drain().includes('bail'));assert.equal(r.bails,2);
 });
 
+test('nobody stays caught, however the trunks stand',()=>{
+ // In the released game a rider who let go of the keys could hang between two trees for good.
+ for(const mode of ['zen','park'])for(const seed of [1,2,9,10,11].map(n=>n*7919).concat(42)){
+  const r=new Run(seed,'board',mode);let mark=0,at=0;
+  while(r.z<900){r.tick(STEP,{});r.drain();if(r.z>mark+3){mark=r.z;at=r.time}assert.ok(r.time-at<3.5,`${mode} seed ${seed}: no way on from ${mark.toFixed(0)} m`)}
+  assert.equal(r.lives,3);
+ }
+ const wedged=alone('zen');const pair=[solid(wedged,'tree',-.8,.6),solid(wedged,'tree',.85,.5)];wedged.world.nearby=()=>pair;const from=wedged.z;go(wedged,4);assert.ok(wedged.z>from+6);
+});
+
 test('a stumble takes all flow and ends the clean ride, but not the best of it',()=>{
  const r=alone();go(r,6);r.flow=1;const clean=r.feats.clean;assert.ok(clean>100);
  const tree=solid(r);r.world.nearby=()=>[tree];r.tick(STEP,{});assert.ok(r.drain().includes('stumble'));assert.equal(r.flow,0);assert.equal(r.combo,1);assert.equal(r.recovery,RECOVERY_SECONDS);
