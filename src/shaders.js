@@ -377,30 +377,50 @@ void main(){
    float grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0+at.z*14.0));
    albedo*=1.0+detail*.09*(grain-.5);
   }
- }else if(uKind>.5&&uKind<1.5){
+ }else if((uKind>.5&&uKind<1.5)||uKind>3.5){
   // Shape, snow and shade are modelled. What is painted here is only grain,
   // drawn along each surface and gone before it could shimmer.
+  vec3 dx=dFdx(vWorld),dy=dFdy(vWorld),face=cross(dx,dy);
+  float pixel=max(length(dx),length(dy)),close=1.0-smoothstep(.012,.050,pixel);
+  // The colours of a conifer say how deep the snow lies on it. Here that ramp
+  // is cut to an edge that wanders from twig to twig, at any level of detail.
+  float bark=clamp((tint.r-tint.g)*22.0,0.0,1.0);
+  float lobes=mix(noise(vLocal.xz*8.0+vLocal.y*vec2(5.3,3.9)),.5,smoothstep(.05,.16,pixel))-.5;
+  float depth=clamp((tint.r-.20)/.70,0.0,1.0)*(1.0-bark)+lobes*.55;
+  vec2 rise=vec2(dFdx(depth),dFdy(depth));
+  float furFade=1.0-smoothstep(.025,.10,max(length(dFdx(vLocal)),length(dFdy(vLocal))));
+  if(vTree>.9||uKind>3.5){
+   // A bough is one sheet: seen from beneath it shows its own shaded needles.
+   float under=step(dot(face,n)*dot(face,view),0.0),blur=clamp(length(rise)*.75,.02,.55);
+   float lies=smoothstep(.5-blur,.5+blur,depth)*(1.0-under);
+   n=mix(n,-n,under);
+   // The edge of the snow rolls over, blue where it thins, and throws its own
+   // shade on the needles below it.
+   vec3 r1=cross(dy,n),r2=cross(n,dx);float area=dot(dx,r1);
+   vec3 slope=(rise.x*r1+rise.y*r2)*sign(area)/max(abs(area),1e-9);
+   n=normalize(n-slope*lies*(1.0-smoothstep(.55,.95,depth))*.16*(1.0-smoothstep(.05,.14,pixel)));
+   // Each stand has its own cast, from blue spruce to a warmer fir.
+   float comb=noise(vec2(atan(vLocal.z,vLocal.x)*26.0,length(vLocal.xz)*5.0+vLocal.y*4.0))-.5;
+   vec3 needle=pow(mix(tint,vec3(.080,.128,.112),smoothstep(.05,.45,depth)),vec3(2.2))*(1.0-.45*smoothstep(.20,.5,depth))*(1.0-.40*under)*(1.0+comb*close*.8);
+   needle*=mix(vec3(.88,.99,1.10),vec3(1.12,1.03,.84),noise(p*.045+7.0));
+   vec3 trunk=albedo*(.72+.50*noise(vec2(atan(vLocal.z,vLocal.x)*7.0,vLocal.y*2.6)));
+   albedo=mix(mix(needle,trunk,bark),mix(vec3(.70,.80,.94),vec3(.893,.930,.964),smoothstep(.48,.80,depth)),lies);
+   // Snow heaped at the foot belongs to the slope, not to the shade of the crown.
+   albedo/=mix(1.0,vCanopy,.75*lies*(1.0-smoothstep(.20,.50,vLocal.y))*step(uKind,1.5));
+   snow=lies;
+  }else{
   vec3 at=vWorld*vec3(1.0,1.3,1.0);
-  float close=1.0-smoothstep(.012,.050,max(length(dFdx(vWorld)),length(dFdy(vWorld))));
   float fine=noise(at.xz*11.0+at.y*7.3),coarse=noise(at.xz*3.1+at.y*2.3+17.0),grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0));
   float green=clamp((tint.g-max(tint.r,tint.b))*24.0,0.0,1.0)*(1.0-snow),warm=clamp((tint.r-tint.b)*5.0,0.0,1.0)*(1.0-snow)*(1.0-green),grey=(1.0-snow)*(1.0-green)*(1.0-warm);
-  // Needles comb outward along the bough. Each stand has its own cast, from
-  // blue spruce to a warmer fir.
-  float comb=noise(vec2(atan(vLocal.z,vLocal.x)*24.0,length(vLocal.xz)*4.0+vLocal.y*3.0))-.5;
-  albedo*=mix(vec3(1.0),mix(vec3(.86,.99,1.10),vec3(1.12,1.03,.82),noise(p*.045+7.0))*(1.0+comb*close*.8),green);
-  // A bough is one sheet: seen from beneath it shows its own shaded side.
-  vec3 face=cross(dFdx(vWorld),dFdy(vWorld));
-  float under=step(.3,vTree)*step(dot(face,n)*dot(face,view),0.0);
-  n=mix(n,-n,under);albedo*=1.0-.4*under;
   albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm*(1.0-vFur));
   albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),grey*(1.0-vFur));
   // Fur has longitudinal guard hairs in model space; never timber bands or
   // the snow sparkle response, even on the palest parts of a winter hare.
   float furGrain=noise(vec2(vLocal.x*27.0+vLocal.z*9.0,vLocal.y*11.0+vLocal.z*19.0));
-  float furFade=1.0-smoothstep(.025,.10,max(length(dFdx(vLocal)),length(dFdy(vLocal))));
   albedo*=mix(1.0,.87+.26*furGrain,vFur*furFade);
   vec3 lump=vec3(noise(at.xz*9.0+at.y*5.0),noise(at.xz*9.0+at.y*5.0+31.0),noise(at.xz*9.0+at.y*5.0+67.0))-.5;
-  n=normalize(n+lump*((green*.35*close+snow*mix(.30,.10,step(.3,vTree))+grey*.45+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
+  n=normalize(n+lump*((green*.35+snow*.30+grey*.45+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
+  }
  }
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);
 

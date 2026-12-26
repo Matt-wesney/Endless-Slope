@@ -1,9 +1,9 @@
 {
  "shots":[
-  "sheet-(trees|trees-b|trees-mid|trees-lod|trees-vista|trees-close)",
-  "handover-(0|2|3)",
+  "sheet-(trees|trees-b|trees-mid|trees-close)",
+  "handover-(0|1|2|4)",
   "(classic|alpine)-pines-day",
   "classic-forest-a",
-  "stats"
+  "alpine-pines-close"
  ]
 }

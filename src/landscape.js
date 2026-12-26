@@ -96,17 +96,17 @@ export function distantTrees(index,seed){
 }
 
 // Five skirts of six long and short boughs in the proportions of one kind of
-// conifer. Snow lies at the tips and the shade gathers under each skirt, which
-// is how the sculpted trees read once they are a few dozen pixels tall.
+// conifer: snow on their outer halves, needles at the tips and shade beneath
+// the skirt above. The shader cuts the snow as it does on the sculpted trees.
 export function distantPine(kind=0){
- const out=[],{h,r,foot,taper,load}=CONIFERS[kind],tiers=5,sides=6,white=blend(NEEDLE,SNOW,Math.min(1,.30+.55*load)),green=blend(NEEDLE,SNOW,.10+.12*load);
+ const out=[],{h,r,foot,taper,load}=CONIFERS[kind],tiers=5,sides=6,deep=Math.min(1,.55+.42*load);
  for(let tier=0;tier<tiers;tier++){
-  const q=tier/tiers,low=foot+(h-foot)*(q+.02),top=foot+(h-foot)*Math.min(1,q+.40),radius=r*Math.pow(1-q*.90,taper);
-  const rim=i=>{const a=(i+tier*.5+.18*Math.sin(i*2.1+tier*3.7))/sides*Math.PI*2,long=i%2;return {x:Math.cos(a)*radius*(long?1.10:.74),y:low+(long?-.02:.10)*h*.5,z:Math.sin(a)*radius*(long?1.10:.74),a,c:long?white:green}};
+  const q=tier/tiers,low=foot+(h-foot)*(q+.02),top=foot+(h-foot)*Math.min(1,q+.38),radius=r*Math.pow(1-q*.92,taper);
+  const rim=i=>{const a=(i+tier*.5+.18*Math.sin(i*2.1+tier*3.7))/sides*Math.PI*2,long=i%2,reach=radius*(long?1.08:.70);return {x:Math.cos(a)*reach,y:low+(long?-.01:.055)*h,z:Math.sin(a)*reach,a,c:blend(NEEDLE,SNOW,long?deep*.62:deep)}};
   for(let i=0;i<sides;i++){
    const a=rim(i),b=rim((i+1)%sides),up=radius*1.5,rise=top-low,m=(a.a+b.a+(b.a<a.a?Math.PI*2:0))/2;
    const put=(x,y,z,angle,c)=>out.push(x,y,z,...norm([Math.cos(angle)*rise,up,Math.sin(angle)*rise]),...c);
-   put(a.x,a.y,a.z,a.a,a.c);put(0,top,0,m,tier===tiers-1?white:NEEDLE_DEEP);put(b.x,b.y,b.z,b.a,b.c);
+   put(a.x,a.y,a.z,a.a,a.c);put(0,top,0,m,tier===tiers-1?SNOW:NEEDLE_DEEP);put(b.x,b.y,b.z,b.a,b.c);
   }
  }
  return new Float32Array(out);

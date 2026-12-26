@@ -5,25 +5,25 @@ import {Sculpt,blend,ease} from './sculpt.js';
 
 const TAU=Math.PI*2,GOLDEN=TAU*.381966;
 export const SNOW=[.935,.955,.975],SNOW_SHADE=[.83,.895,.955];
-export const NEEDLE=[.150,.290,.215],NEEDLE_DEEP=[.050,.108,.092];
-const NEEDLE_TIP=[.270,.420,.285];
-const BARK=[.46,.34,.26],BARK_DARK=[.31,.23,.19],HEART=[.82,.68,.49],RING=[.66,.50,.34];
+export const NEEDLE=[.178,.262,.208],NEEDLE_DEEP=[.066,.108,.094];
+const NEEDLE_TIP=[.300,.388,.272],BARK=[.44,.35,.285],BARK_DARK=[.27,.215,.185],HEART=[.82,.68,.49],RING=[.66,.50,.34],WEATHERED=[.60,.52,.43];
 const ROCK=[.52,.53,.55],ROCK_DARK=[.36,.37,.41];
 
 // The conifers of the mountain by habit of growth: height and reach in metres,
 // where the crown starts and how fast it tapers, then how many boughs it bears
-// and how those lift, sag, turn up at the tip and spread, and the snow they hold.
+// and how those lift, sag, turn up at the tip and spread, how far their twigs
+// hang and how much snow they hold.
 export const CONIFERS=[
- {h:5.15,r:1.32,foot:.36,taper:.86,n:80,lift:.08,sag:.62,tip:.08,wide:.37,load:.76,bend:.09},          // Engelmann spruce, boughs hanging
- {h:5.95,r:1.00,foot:.18,taper:.72,n:88,lift:.02,sag:.52,tip:.02,wide:.42,load:.98,bend:.07},          // subalpine fir, a narrow spire
- {h:4.60,r:1.64,foot:.24,taper:.98,n:78,lift:.14,sag:.38,tip:.16,wide:.40,load:.72,bend:.05},          // silver fir, broad and layered
- {h:6.10,r:1.46,foot:.80,taper:.80,n:84,lift:.10,sag:.68,tip:.06,wide:.35,load:.62,bend:.14,gaps:.34}, // old spruce, its trunk showing
- {h:4.75,r:1.46,foot:.46,taper:.84,n:76,lift:.10,sag:.50,tip:.10,wide:.38,load:.66,bend:.55,wind:.62}, // shaped by the wind
- {h:4.55,r:1.62,foot:.50,taper:.60,n:70,lift:.08,sag:.60,tip:.06,wide:.38,load:.84,bend:.10,broken:1}, // a veteran with a broken top
- {h:4.30,r:1.40,foot:.02,taper:.78,n:34,lift:.08,sag:.66,tip:0,wide:.50,load:1.10,bend:.12,young:1},   // young, half buried
- {h:3.85,r:1.30,foot:.02,taper:.84,n:30,lift:.06,sag:.72,tip:0,wide:.52,load:1.20,bend:.10,young:1,bow:.62}, // young, bowed under its snow
- {h:5.60,r:1.20,foot:.16,taper:.74,n:66,lift:.02,sag:.78,tip:0,wide:.50,load:1.36,bend:.10},           // plastered white by storms, tall
- {h:4.75,r:1.52,foot:.18,taper:.86,n:64,lift:.06,sag:.70,tip:0,wide:.50,load:1.30,bend:.12}            // and broad
+ {h:5.15,r:1.34,foot:.36,taper:.86,n:76,lift:.10,sag:.60,tip:.08,wide:.50,hang:.50,load:.74,bend:.09},          // Engelmann spruce, boughs hanging
+ {h:5.95,r:1.00,foot:.18,taper:.72,n:84,lift:.04,sag:.50,tip:.02,wide:.54,hang:.26,load:.96,bend:.07},          // subalpine fir, a narrow spire
+ {h:4.60,r:1.66,foot:.24,taper:.98,n:74,lift:.16,sag:.36,tip:.16,wide:.54,hang:.10,load:.74,bend:.05},          // silver fir, broad and layered
+ {h:6.10,r:1.46,foot:.80,taper:.80,n:84,lift:.12,sag:.66,tip:.06,wide:.48,hang:.58,load:.60,bend:.14,gaps:.30}, // old spruce, its trunk showing
+ {h:4.75,r:1.46,foot:.46,taper:.84,n:74,lift:.12,sag:.48,tip:.10,wide:.50,hang:.30,load:.64,bend:.55,wind:.62}, // shaped by the wind
+ {h:4.55,r:1.62,foot:.50,taper:.58,n:62,lift:.10,sag:.56,tip:.06,wide:.52,hang:.40,load:.80,bend:.10,broken:1}, // a veteran with a broken top
+ {h:4.30,r:1.40,foot:.02,taper:.78,n:34,lift:.08,sag:.66,tip:0,wide:.62,hang:.36,load:1.08,bend:.12,young:1},   // young, half buried
+ {h:3.85,r:1.30,foot:.02,taper:.84,n:30,lift:.06,sag:.72,tip:0,wide:.64,hang:.42,load:1.18,bend:.10,young:1,bow:.62}, // young, bowed under its snow
+ {h:5.60,r:1.20,foot:.16,taper:.74,n:66,lift:.04,sag:.76,tip:0,wide:.64,hang:.44,load:1.34,bend:.10},           // plastered white by storms, tall
+ {h:4.75,r:1.52,foot:.18,taper:.86,n:64,lift:.08,sag:.68,tip:0,wide:.64,hang:.40,load:1.28,bend:.12}            // and broad
 ];
 // The generator plants six kinds. Where a tree stands decides the rest: small
 // ones are young, high snowfields load their crowns, and only big old trees
@@ -36,90 +36,100 @@ export function growth(o){
  if(v===4&&r>at([.45,.80,.70,1,.60]))return 0;
  return v;
 }
-// Conifers carry most of the triangles on the mountain, so they are written
-// straight into one flat buffer, a small curved patch at a time.
-class Boughs{
- constructor(triangles){this.data=new Float32Array(triangles*27);this.size=0;this.P=new Float64Array(9*32)}
- put(k,x,y,z,c,shade){const P=this.P,i=k*9;P[i]=x;P[i+1]=y;P[i+2]=z;P[i+6]=c[0]*shade;P[i+7]=c[1]*shade;P[i+8]=c[2]*shade}
- vertex(k){const P=this.P,D=this.data,i=k*9;for(let q=0;q<9;q++)D[this.size++]=P[i+q]}
- // A patch of nu by nv cells whose first row meets at a point. Its normals
- // follow its own shape but lean toward the crown's (a,b,c), so a tree is lit
- // as one rounded mass and not leaf by leaf.
- patch(nu,nv,a,b,c){
-  const P=this.P,w=nu+1;
-  for(let j=0;j<=nv;j++)for(let i=0;i<w;i++){
-   const l=(j*w+Math.max(i-1,0))*9,r=(j*w+Math.min(i+1,nu))*9,d=(Math.max(j-1,0)*w+i)*9,u=(Math.min(j+1,nv)*w+i)*9,k=(j*w+i)*9;
-   const ax=P[r]-P[l],ay=P[r+1]-P[l+1],az=P[r+2]-P[l+2],bx=P[u]-P[d],by=P[u+1]-P[d+1],bz=P[u+2]-P[d+2];
-   let x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;
-   const m=(x*a+y*b+z*c<0?-1:1)/(Math.hypot(x,y,z)||1);x=x*m+a;y=y*m+b;z=z*m+c;
-   const e=Math.hypot(x,y,z)||1;P[k+3]=x/e;P[k+4]=y/e;P[k+5]=z/e;
-  }
-  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
-   const k=j*w+i;this.vertex(k);this.vertex(k+w);this.vertex(k+w+1);
-   if(j){this.vertex(k);this.vertex(k+w+1);this.vertex(k+1)}
-  }
- }
-}
-// Rows out along a bough and points across it, at each level of detail. The rim
-// forks into fingers; the snow is a slab, thick in the middle, broken off short of them.
-const CUT=[
- {u:[-1,-.66,-.33,0,.33,.66,1],t:[0,.42,.76,1],fork:[.74,.98,.80,1.06,.82,1.0,.72],su:[-1,-.56,0,.56,1],high:[0,.84,1,.86,0],st:[.10,.46,.80,.93],deep:[0,1,.86,0],wave:[.86,1,.92,1.02,.84]},
- {u:[-1,-.46,.02,.46,1],t:[0,.58,1],fork:[.78,1.04,.86,1.01,.76],su:[-1,0,1],high:[0,1,0],st:[.10,.60,.92],deep:[0,1,.12],wave:[.88,1,.86]},
- {u:[-.86,0,.86],t:[0,1],fork:[.86,1.03,.84],su:[-1,0,1],high:[.25,1,.25],st:[.12,.90],deep:[.3,.55],wave:[.88,1,.86]}
-];
 // One conifer. Every level of detail draws the same boughs in the same places,
 // only with fewer points on each, so a tree keeps its outline and its balance
-// of snow and shade as it comes closer.
+// of snow and shade as it comes closer. Colours run from needle to snow by how
+// deep the snow lies; the shader cuts that ramp to a crisp edge.
 export function conifer(kind,level=0){
- const f=CONIFERS[kind],{h,r:rad,foot}=f,seed=371+kind*19,s=new Sculpt(),leaves=new Boughs([4600,1700,420][level]),rnd=(i,k)=>hash(i,k,seed);
- const crown=f.broken?h*.84:h-.16,lee=rnd(1,90)*TAU,side=rnd(2,90)*TAU;
+ const f=CONIFERS[kind],{h,r:rad,foot,load}=f,seed=371+kind*19,rnd=(i,k)=>hash(i,k,seed);
+ // Conifers carry most of the triangles on the mountain, so they are written
+ // straight into one flat buffer.
+ const out=new Float32Array([190000,60000,14000][level]);let size=0;
+ const crown=f.broken?h*.88:h-.12,lee=rnd(1,90)*TAU,side=rnd(2,90)*TAU;
  // The trunk leans, sways, gives to the wind or bows right over under its snow.
  const axis=y=>{const q=Math.max(0,y/h),lean=f.bend*Math.pow(q,1.5),bow=(f.bow||0)*q*q*q;return [Math.cos(lee)*lean+Math.cos(side)*bow+.05*Math.sin(y*1.5+seed),Math.sin(lee)*lean+Math.sin(side)*bow+.05*Math.sin(y*1.2+seed*2)]};
  const bent=p=>{const [x,z]=axis(p[1]);return [p[0]+x,p[1],p[2]+z]};
- const reach=q=>rad*Math.pow(1-q*.97,f.taper)*(1-.10*Math.pow(1-q,6))+.05;
- const n=f.n,leader=f.broken?11:0;
+ const reach=q=>rad*Math.pow(1-q*.97,f.taper)*(1-.12*Math.pow(1-q,6))+.05;
+ // The bough in hand. A point on it is given as [along, across, above, tilt,
+ // snow, tone]: along in lengths of the spine, tilt the sideways lean of the
+ // surface, tone from the shade at the trunk to the bright growth at the tips.
+ let ca,sa,bx,by,bz,L,lift,sag,roll,fresh;
+ const put=([v,w,up,tilt,snow,tone])=>{
+  const slope=lift-2*sag*v+4*f.tip*v*v*v,x=.26+.34*(1-snow)-slope,z=tilt-roll,e=Math.hypot(x,z,1);
+  out[size]=bx+ca*L*v-sa*w;out[size+1]=Math.max(f.young?-.17:-.05,by+L*(lift*v-sag*v*v+f.tip*v*v*v*v)+roll*w+up);out[size+2]=bz+sa*L*v+ca*w;
+  out[size+3]=(ca*x-sa*z)/e;out[size+4]=1/e;out[size+5]=(sa*x+ca*z)/e;
+  for(let q=0;q<3;q++){const green=NEEDLE_DEEP[q]+(fresh[q]-NEEDLE_DEEP[q])*tone;out[size+6+q]=green+(SNOW[q]-green)*snow}
+  size+=9;
+ };
+ const tri=(a,b,c)=>{put(a);put(b);put(c)};
+ // Fingers of twig spring from the spine and run forward, shorter to the tip.
+ const spread=v=>1.9*Math.sqrt(v)*(1.12-v);
+ const twig=(v,turn,len,wide,hang,snow,tone=1)=>{
+  const c=Math.cos(turn)*len/L,w=Math.sin(turn)*len,o=Math.sign(turn),half=wide*.5;
+  const root=[v,0,0,0,snow[0],.10*tone],tip=[v+c,w,-hang*len,o*.7,snow[2],tone],edge=k=>[v+c*.52-k*Math.sin(turn)*half/L,w*.52+k*Math.cos(turn)*half,-hang*len*.38,o*.35+k*.5,snow[1],.60*tone];
+  tri(root,edge(-1),tip);tri(root,tip,edge(1));
+ };
+ const n=f.n;
  for(let i=0;i<n;i++){
   // Boughs wind up the trunk by the golden angle, closer together as they shorten.
-  const top=i>=n-leader,q=top?(i-n+leader+.5)/leader:(1-Math.exp(-1.35*(i+.5)/(n-leader)))/(1-Math.exp(-1.35)),y=top?crown+(h*1.13-crown)*q:foot+(crown-foot)*q;
+  const q=(1-Math.exp(-1.1*(i+.5)/n))/(1-Math.exp(-1.1)),y=foot+(crown-foot)*q;
   if(f.gaps&&q<.86&&rnd(i,1)<f.gaps*(.55+.9*Math.sin(y*2.6+seed)**2))continue;
-  const a=i*GOLDEN+(rnd(i,2)-.5)*.55,ca=Math.cos(a),sa=Math.sin(a),blown=f.wind?1-f.wind*(.5-.5*Math.cos(a-lee))+.12:1;
-  const L=Math.max(.11,(top?.40*(1-q)+.08:reach(q))*blown*(.84+.30*rnd(i,3))),W=L*f.wide*(1.02+.34*rnd(i,4)+.35*q);
-  const [ox,oz]=axis(y),bx=ox+(top?Math.cos(side)*.26:0),bz=oz+(top?Math.sin(side)*.26:0),y0=y+(rnd(i,5)-.5)*.10+L*.10;
-  const lift=f.lift+(rnd(i,6)-.5)*.16+q*q*.30,sag=f.sag*(.82+.36*rnd(i,7))*(1-.35*q),roll=(rnd(i,8)-.5)*.36;
-  const cut=CUT[Math.min(2,level+(L<.40?1:0))],tone=blend(NEEDLE,NEEDLE_TIP,rnd(i,9)*.8),floor=f.young?-.16:-.04;
-  const over=(u,t,rise,k)=>{
-   // `along` and `across` in the bough's own frame: narrow at the trunk, a fan at the rim.
-   const along=L*t*(1-.20*u*u*t),across=t?W*u*Math.pow(t,.72):0,v=along/L;
-   const drop=y0+L*(lift*v-sag*v*v+f.tip*v*v*v*v)-Math.pow(Math.abs(u),1.5)*W*.34*t+roll*across+rise;
-   leaves.put(k,bx+ca*along-sa*across,Math.max(floor,drop),bz+sa*along+ca*across,over.c,over.s);
-  };
-  const {u,t}=cut,nu=u.length-1,nv=t.length-1;
-  for(let j=0;j<=nv;j++)for(let k=0;k<=nu;k++){
-   const rim=j===nv?1:j===nv-1&&j?.35:0,fork=1+(cut.fork[k]*(.92+.16*rnd(i*8+k,10))-1)*rim;
-   over.c=blend(NEEDLE_DEEP,tone,ease(.05,.80,t[j]));over.s=1+(j===nv?(fork-.86)*.9:0);
-   over(u[k],t[j]*fork,j===nv?-L*.10*(fork-.80):0,j*(nu+1)+k);
-  }
-  leaves.patch(nu,nv,ca*.55,.75,sa*.55);
+  const a=i*GOLDEN+(rnd(i,2)-.5)*.5,blown=f.wind?1-f.wind*(.5-.5*Math.cos(a-lee))+.12:1;
+  ca=Math.cos(a);sa=Math.sin(a);[bx,bz]=axis(y);
+  L=Math.max(.13,reach(q)*blown*(.82+.32*rnd(i,3)));by=y+(rnd(i,5)-.5)*.10+L*.10;
+  lift=f.lift+(rnd(i,6)-.5)*.16+q*q*.34;sag=f.sag*(.82+.36*rnd(i,7))*(1-.35*q);roll=(rnd(i,8)-.5)*.34;
+  const light=(.76+.30*q)*(.90+.20*rnd(i,9));fresh=blend(NEEDLE,NEEDLE_TIP,.35+.65*rnd(i,10)).map(c=>c*light);
   // Now and then a bough has shed its load.
-  const bare=rnd(i,11)<.13&&f.load<1.2,cover=(bare?.40:.70+.16*f.load+.14*rnd(i,12)),span=(.54+.20*f.load+.12*rnd(i,13))*(bare?.6:1);
-  const thick=(.030+.060*L)*f.load*(.80+.45*rnd(i,14))*(bare?.6:1),{su,st}=cut,mu=su.length-1,mv=st.length-1;
-  for(let j=0;j<=mv;j++)for(let k=0;k<=mu;k++){
-   const edge=j===mv||!k||k===mu;over.c=edge&&level<2?SNOW_SHADE:SNOW;over.s=1;
-   over(j?su[k]*span:0,Math.min(1.02,st[j]*cover*(j?cut.wave[k]*(.94+.12*rnd(i*8+k,15)):1)),.012+thick*cut.high[k]*cut.deep[j],j*(mu+1)+k);
+  const bare=rnd(i,11)<.12&&load<1.2,held=bare?.34:Math.min(1,load),W=L*f.wide*(.92+.24*rnd(i,4)+.25*q),hang=f.hang*(.8+.4*rnd(i,12));
+  const thick=(.030+.062*L)*load*(.75+.5*rnd(i,14))*(bare?.3:1),along=[bare?.3:1,Math.min(.96,.12+.50*held+(load>1.2?.36:0)),load>1.2?.36:0];
+  const detail=level+(L<[.34,.42,0][level]?1:0);
+  if(detail===0){
+   const pairs=Math.max(4,Math.min(7,Math.round(L*6.6))),gap=.80/pairs;
+   for(let k=0;k<pairs*2;k++){
+    const v=.13+gap*(k*.5+.30*(rnd(i*16+k,20)-.5)),o=k%2?1:-1;
+    twig(v,o*(1.10-.56*v+(rnd(i*16+k,21)-.5)*.26),W*spread(v+.06)*(.84+.32*rnd(i*16+k,22)),gap*L*.92,hang,along);
+   }
+   twig(.84,.05*(rnd(i,23)-.5)+.001,L*.26,gap*L*.95,.10,[along[1],along[1]*.5,0]);
+   // The snow lies along the spine as one pillow and thins out over the fingers.
+   const cover=bare?.45:.66+.18*held+.12*rnd(i,13),span=(.50+.20*load)*(.9+.2*rnd(i,15));
+   const row=j=>[-1,-.6,0,.6,1].map((u,k)=>{
+    const v=.05+[0,.24,.50,.76,1][j]*cover,b=W*spread(v)*span*[0,1,1,.94,.62][j]*(.9+.2*rnd(i*8+k*3+j,16));
+    return [v,u*b,.012+thick*[.2,.86,1,.74,.12][j]*[0,.84,1,.84,0][k]-hang*Math.abs(u)*b*.9,u*1.15,j===4?0:[0,.96,1,.96,0][k]*(j?1:.7)*(bare?.8:1),.18];
+   });
+   for(let j=1,last=row(0);j<5;j++){
+    const next=row(j);
+    for(let k=0;k<4;k++)if(j<2)tri(last[2],next[k],next[k+1]);else{tri(last[k],next[k],next[k+1]);tri(last[k],next[k+1],last[k+1])}
+    last=next;
+   }
+  }else if(detail===1){
+   // The same bough as one notched skin.
+   const spine=[[.04,0,thick*.3,0,along[0]*.8,.08],[.42,0,thick,0,along[0],.30],[.78,0,thick*.7,0,along[0]*.94,.40]],end=[1.06,0,-.02*L,0,0,1];
+   for(const o of [-1,1]){
+    const rim=[];
+    for(let k=0;k<3;k++){
+     const v=.17+.27*k+(o>0?.05:0),turn=1.06-.50*v,len=W*spread(v+.06)*(.92+.2*rnd(i*16+k*4,22)),c=Math.cos(turn)*len/L,w=o*Math.sin(turn)*len;
+     rim.push([v+c,w,-hang*len,o*.7,along[2],1]);if(k<2)rim.push([v+.20+c*.45,w*.58,-hang*len*.5,o*.45,along[1]*.8,.45]);
+    }
+    tri(spine[0],rim[0],rim[1]);tri(spine[0],rim[1],spine[1]);tri(spine[1],rim[1],rim[2]);tri(spine[1],rim[2],rim[3]);tri(spine[1],rim[3],spine[2]);tri(spine[2],rim[3],rim[4]);tri(spine[2],rim[4],end);
+   }
+  }else{
+   // And as a folded leaf.
+   const back=[.46,0,thick,0,along[0],.35],root=[.03,0,0,0,along[0]*.7,.08],end=[1.04,0,-.03*L,0,along[2],1],rim=o=>[.60,o*W*.74,-hang*W*.62,o*.8,along[2]*.8,.85];
+   for(const o of [-1,1]){tri(root,rim(o),back);tri(rim(o),end,back)}
   }
-  leaves.patch(mu,mv,ca*.14,.30,sa*.14);
+  // Bare twigs in the shade beneath close the view through to the trunk.
+  if(level<2&&L>.3)twig(.02,(i%2?1:-1)*(.8+.5*rnd(i,17)),L*.62,L*.36,.5,[0,0,0],.34);
  }
  // The trunk, and round it the dark tangle of dead twigs no daylight gets through.
- const girth=.115+.024*h,stem=f.broken?h*.97:h*.93,around=[8,6,4][level];
- s.lathe([[girth*1.25,-.12],[girth,.22],[girth*.62,h*.5],[f.broken?girth*.52:.02,stem],...(f.broken?[[0,stem+.02]]:[])],null,{around,
-  warp:p=>{const o=bent(p);return f.broken&&p[1]>stem-.01?[o[0],o[1]+.22*Math.max(0,Math.sin(Math.atan2(p[2],p[0])*2+1)),o[2]]:o},paint:(p,v,a,j)=>f.broken&&j>2?HEART:blend(BARK_DARK,BARK,.35+.5*Math.sin(a*3+p[1]*2)**2)});
- const thin=f.gaps?.10:.24;
- s.lathe([.04,.3,.62,.93].map(q=>[reach(q)*thin+.02,foot+.16+(crown-foot-.16)*q]),null,{around:[7,6,4][level],warp:bent,paint:()=>NEEDLE_DEEP.map(v=>v*.8)});
- if(!f.broken&&level<2)s.lathe([[.085,0],[.05,.26],[0,.52]],null,{base:[0,h-.50,0],around:level?5:7,warp:bent,paint:(p,v)=>blend(NEEDLE,SNOW,ease(.15,.55,v))});
- // Snow drifts up around the foot. The young stand in it to their waists.
- const heap=f.young?1.12:.72,rise=f.young?.40:.15;
- if(level<2)s.lathe([[heap,-.19],[heap*.72,rise*.30],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:12,shape:a=>1+.10*Math.sin(a*3+seed),paint:(p,v)=>blend(SNOW_SHADE,SNOW,v)});
- const mesh=new Float32Array(leaves.size+s.data.length);mesh.set(leaves.data.subarray(0,leaves.size));mesh.set(s.data,leaves.size);return mesh;
+ const s=new Sculpt(),girth=.115+.024*h,stem=f.broken?h*.99:h*.93,around=[8,6,4][level];
+ s.lathe([[girth*1.25,-.12],[girth,.22],[girth*.62,h*.5],[f.broken?girth*.46:.02,stem],...(f.broken?[[0,stem+.03]]:[])],null,{around,
+  warp:p=>{const o=bent(p);return f.broken&&p[1]>stem-.01?[o[0],o[1]+.26*Math.max(0,Math.sin(Math.atan2(p[2],p[0])*2+1)),o[2]]:o},paint:(p,v,a,j)=>f.broken&&j>2?WEATHERED:blend(BARK_DARK,BARK,.30+.6*Math.sin(a*3+p[1]*2)**2)});
+ s.lathe([.02,.3,.62,.93].map((q,j)=>[reach(q)*(f.gaps?.09:.17)*(j%2?1:.8)+.02,foot+.10+(crown-foot-.16)*q]),null,{around:[7,6,4][level],warp:bent,paint:()=>NEEDLE_DEEP.map(v=>v*.7)});
+ if(!f.broken&&level<2)s.lathe([[.075,0],[.045,.28],[0,.56]],null,{base:[0,h-.50,0],around:level?4:6,warp:bent,paint:(p,v)=>blend(NEEDLE,SNOW,v<.4?.9:.1)});
+ // Snow drifts up round the foot and runs out level. The young stand in it to their waists.
+ const heap=f.young?1.10:.62,rise=f.young?.38:.13;
+ if(level<2)s.lathe([[heap*1.7,-.19],[heap*1.25,-.16],[heap*.8,rise*.25],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>SNOW});
+ const mesh=new Float32Array(size+s.data.length);mesh.set(out.subarray(0,size));mesh.set(s.data,size);return mesh;
 }
 // The six kinds the generator plants, near or, with `lod`, in outline.
 export const spruce=(variant,lod=false)=>conifer(variant,lod?2:0);
