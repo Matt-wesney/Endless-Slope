@@ -387,7 +387,7 @@ void main(){
   float bark=clamp((tint.r-tint.g)*22.0,0.0,1.0);
   float lobes=mix(noise(vLocal.xz*8.0+vLocal.y*vec2(5.3,3.9)),.5,smoothstep(.05,.16,pixel))-.5;
   float depth=clamp((tint.r-.20)/.70,0.0,1.0)*(1.0-bark)+lobes*.55;
-  vec2 rise=vec2(dFdx(depth),dFdy(depth));
+  vec2 rise=vec2(dFdx(depth),dFdy(depth)),melt=vec2(dFdx(snow),dFdy(snow));
   float furFade=1.0-smoothstep(.025,.10,max(length(dFdx(vLocal)),length(dFdy(vLocal))));
   if(vTree>.9||uKind>3.5){
    // A bough is one sheet: seen from beneath it shows its own shaded needles.
@@ -411,15 +411,31 @@ void main(){
   }else{
   vec3 at=vWorld*vec3(1.0,1.3,1.0);
   float fine=noise(at.xz*11.0+at.y*7.3),coarse=noise(at.xz*3.1+at.y*2.3+17.0),grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0));
+  // Snow on wood and stone ends in a broken edge too, not in a mist.
+  float settled=(1.0-vFur)*(1.0-vResort)*step(.001,snow)*step(snow,.999),soften=clamp(length(melt)*.75,.02,.5);
+  float lies=smoothstep(.5-soften,.5+soften,snow+(coarse*.6+fine*.4-.5)*3.6*snow*(1.0-snow));
+  vec3 bare=pow(max(tint,vec3(0.0))*min(1.0,.56/max(brightest,.01)),vec3(2.2))*(1.0-.35*smoothstep(0.0,.4,snow)),cover=pow(mix(vec3(.80,.87,.95),tint,smoothstep(.6,1.0,snow)),vec3(1.45));
+  albedo=mix(albedo,mix(bare,cover,lies),settled);snow=mix(snow,lies,settled);
   float green=clamp((tint.g-max(tint.r,tint.b))*24.0,0.0,1.0)*(1.0-snow),warm=clamp((tint.r-tint.b)*5.0,0.0,1.0)*(1.0-snow)*(1.0-green),grey=(1.0-snow)*(1.0-green)*(1.0-warm);
+  float granite=grey*(1.0-vFur)*(1.0-vResort)*smoothstep(.26,.34,brightest);
   albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm*(1.0-vFur));
-  albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),grey*(1.0-vFur));
+  albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),(grey-granite)*(1.0-vFur));
+  if(granite>.01){
+   // Two sets of joints run through the stone. Lichen keeps to the faces between them.
+   vec3 facing=abs(vNormal);vec2 q=facing.y>.70*length(vNormal)?vWorld.xz:facing.x>facing.z?vWorld.zy:vWorld.xy;
+   float bed=abs(fract(q.y*1.15+q.x*.30+noise(q*1.4)*.50)-.5)*.87+.10*smoothstep(.50,.34,noise(q*.9+3.0));
+   float split=abs(fract(q.x*.80-q.y*.24+noise(q*1.9+9.0)*.55)-.5)*1.25+.10*smoothstep(.56,.40,noise(q*.8+21.0));
+   float crack=(1.0-smoothstep(.005,.005+max(.016,pixel*1.4),min(bed,split)))*(1.0-smoothstep(.035,.10,pixel));
+   float lichen=smoothstep(.58,.67,noise(q*2.1+40.0)*.62+noise(q*8.3)*.38)*(1.0-crack);
+   albedo*=mix(1.0,(.80+.40*noise(q*4.7+5.0))*(1.0-.62*crack),granite);
+   albedo=mix(albedo,mix(vec3(.225,.235,.150),vec3(.36,.225,.070),smoothstep(.42,.62,noise(q*1.2+70.0))),lichen*granite*.50);
+  }
   // Fur has longitudinal guard hairs in model space; never timber bands or
   // the snow sparkle response, even on the palest parts of a winter hare.
   float furGrain=noise(vec2(vLocal.x*27.0+vLocal.z*9.0,vLocal.y*11.0+vLocal.z*19.0));
   albedo*=mix(1.0,.87+.26*furGrain,vFur*furFade);
   vec3 lump=vec3(noise(at.xz*9.0+at.y*5.0),noise(at.xz*9.0+at.y*5.0+31.0),noise(at.xz*9.0+at.y*5.0+67.0))-.5;
-  n=normalize(n+lump*((green*.35+snow*.30+grey*.45+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
+  n=normalize(n+lump*((green*.35+snow*.05+grey*.30+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
   }
  }
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);

@@ -20,7 +20,7 @@ const ember={
 };
 const spruce={
  shell:'12908c',yoke:'62d2ba',band:'fff0d2',seam:'11434e',folds:['146d6e','127b7d','17706f','187572','176c72','176a6e'],
- pants:'8a4f88',pad:'673a6b',reinforcement:'3a2943',piping:'ee93a3',knit:'c4385b',stripe:ivory,hat:'dd4768',boot:'c07a4e',glove:'a94a52',
+ pants:'90557c',pad:'6c3d62',reinforcement:'3a2943',piping:'ee93a3',knit:'c4385b',stripe:ivory,hat:'dd4768',boot:'c07a4e',glove:'a94a52',
  webbing:'633529',edge:'edaa56',canvas:'df8534',flap:'f3a743',pocket:'cb672d',gusset:'b5522b'
 };
 

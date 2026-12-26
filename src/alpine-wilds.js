@@ -2,9 +2,10 @@
 // is geometry and vertex material, built once; far meshes preserve anatomy.
 import {Sculpt,blend,ease} from './sculpt.js';
 import {norm,cross,sub} from './math.js';
+import {conifer} from './scenery.js';
 const TURN=Math.PI*2;
 const SN=[.935,.955,.975],SH=[.76,.84,.91],BK=[.44,.31,.23],CR=[.19,.135,.105],GY=[.55,.46,.37],HE=[.86,.70,.47],RI=[.49,.33,.20],RT=[.28,.21,.17];
-const PN=[.13,.30,.21],TP=[.30,.46,.27],FX=[.72,.31,.115],RU=[.43,.18,.085],GL=[.87,.49,.22],CM=[.91,.82,.64],ST=[.16,.125,.11],NS=[.07,.055,.052],HR=[.83,.76,.65],HG=[.47,.42,.35],ER=[.54,.32,.28];
+const FX=[.72,.31,.115],RU=[.43,.18,.085],GL=[.87,.49,.22],CM=[.91,.82,.64],ST=[.16,.125,.11],NS=[.07,.055,.052],HR=[.83,.76,.65],HG=[.47,.42,.35],ER=[.54,.32,.28];
 const wave=x=>.5+.5*Math.sin(x),va=(a,b)=>a.map((v,i)=>v+b[i]),vm=(a,k)=>a.map(v=>v*k),vl=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 export const WILD_TYPES=Object.freeze({
  branch:Object.freeze({extent:2.15,radius:2.15,contact:.31,height:.85}),
@@ -101,38 +102,11 @@ export function deadSnag(v,lod=false){
  snowPad(s,[.09,.02,.05],[.48,.12,.37],lod,seed);
  return s.finish();
 }
-// 3. Young pine: exposed stem, roots, irregular open whorls and needle sprays.
+// 3. Young pine: the same species as the forest, still small enough to brush past.
 export function youngPine(v,lod=false){
- const s=new Sculpt(),seed=46+v*13,m=v?-1:1;
- const stem=[[0,-.14,0],[0,.12,0],[.04*m,.46,.015],[.08*m,.89,.04],[.11*m,1.28,.025],[.09*m,1.68,0],[.13*m,2.11,-.05]];
- wood(s,stem,[.12,.125,.09,.069,.050,.032,0],seed,lod,{sides:14});
- roots(s,[0,.12,0],.48,seed,lod,4);
- for(let tier=0;tier<5;tier++){
-  const y=.50+tier*.32,reach=.73-tier*.105,count=tier===4?3:4;
-  for(let i=0;i<count;i++){
-   if((tier===0&&i===1)||(tier===2&&i===v))continue;
-   const a=i/count*TURN+tier*1.77+v*.7,dir=[Math.cos(a),0,Math.sin(a)],side=[-dir[2],0,dir[0]],start=[.06*m,y,.02];
-   const len=reach*(.80+.19*wave(i*7+tier*5+seed)),mid=va(va(start,vm(dir,len*.56)),[0,.05,0]),end=va(va(start,vm(dir,len)),[0,-.09,0]);
-   wood(s,[start,mid,end],[.035,.022,0],seed+i+tier,lod,{sides:8});
-   const sprays=lod?2:3;
-   for(let j=0;j<sprays;j++){
-    const t=(j+1)/(sprays+1),at=vl(start,end,t),length=len*(.36-.13*t);
-    for(const sign of [-1,1]){
-     const tip=va(va(at,vm(dir,length*.54)),vm(side,sign*length*.80));tip[1]-=.045;
-     s.surface(lod?2:3,lod?2:4,(u,w)=>{
-      const center=vl(at,tip,w),width=length*.27*Math.sin(Math.PI*w)*(.82+.18*Math.cos(w*12+seed)),edge=u*2-1,p=va(center,vm(dir,edge*width));p[1]+=.075*Math.sin(Math.PI*w)*(1-Math.abs(edge));
-      return {p,out:[0,1,0],c:blend(PN,TP,.2+.65*w+.10*wave(j+i+seed))};
-     },{wrap:false});
-    }
-   }
-   const center=vl(start,end,.61);
-   s.ball(center,[.12,.095,.12],null,{around:lod?6:10,up:lod?4:6,warp:(p,d)=>va(va(center,vm(dir,d[0]*len*.40)),va(vm(side,d[2]*.105),[0,d[1]*.095,0])),paint:(p,d)=>blend(blend(PN,TP,wave(d[0]*8+d[2]*7+seed)),SN,ease(.45,.85,d[1]))});
-  }
- }
- for(let i=0;i<3;i++){const a=i*TURN/3+v;twig(s,[.09*m,1.83,0],[.09*m+.09*Math.cos(a),1.97,.08*Math.sin(a)],[.13*m,2.22,-.05],.025,seed+i,lod)}
- s.ball([.13*m,2.06,-.05],[.075,.16,.075],null,{around:lod?8:12,up:lod?5:8,paint:(p,d)=>blend(PN,SN,ease(.35,.85,d[1]))});
- snowPad(s,[0,.01,-.06],[.37,.10,.29],lod,seed);
- return s.finish();
+ const mesh=conifer(6+v,lod?1:0);
+ for(let i=0;i<mesh.length;i+=9)for(let q=0;q<3;q++)mesh[i+q]*=.5;
+ return mesh;
 }
 // 4. Root plate: earth face, asymmetric exposed root fan, trapped stones,
 // torn trunk and snow only on horizontal shelves.

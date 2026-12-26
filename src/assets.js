@@ -14,14 +14,16 @@ const STONE=[.56,.56,.57],STONE_DARK=[.40,.41,.44],PINE=[.20,.42,.30],CHERRY=[.8
 const WINDOW=[2.2,1.25,.5],EMBER=[1.8,.95,.30],ICE=[.80,.90,.97];
 const pebble=p=>blend(STONE_DARK,STONE,.5+.5*Math.sin(p[0]*4.1+p[1]*5.3+p[2]*3.7));
 
-// Dry grass standing through the snow, with one small drift at its foot.
-function tuft(v){
- const s=new Sculpt();
- for(let j=0;j<6;j++){
-  const x=(hash(j,v,12)-.5)*.7,z=(hash(j,v,13)-.5)*.7,h=.20+hash(j,v,14)*.34,lean=(hash(j,v,15)-.5)*.22;
-  s.lathe([[0,0],[.028,0],[.020,h*.6],[0,h]],null,{base:[x,0,z],axis:[lean,1,(hash(j,v,16)-.5)*.2],around:5,paint:(p,t)=>blend([.50,.46,.32],[.74,.68,.46],t)});
+// Dry grass that stands through the snow: a loose fan of blades, bowed by the wind.
+function tuft(v,lod=false){
+ const s=new Sculpt(),put=(p,n,c)=>s.data.push(...p,...n,...c);
+ for(let j=0;j<(lod?5:13);j++){
+  const r=k=>hash(j,v,k),a=r(12)*Math.PI*2,h=(.26+.34*r(14))*(lod?1.1:1),reach=h*(.25+.75*r(15)),x=(r(13)-.5)*.34,z=(r(16)-.5)*.34,w=(lod?.045:.028)*(1+r(17)),ca=Math.cos(a),sa=Math.sin(a);
+  const at=(t,side)=>[x+ca*reach*t*t-sa*side*w*(1-t*.6),h*(t-.22*t*t)-.04*(1-t),z+sa*reach*t*t+ca*side*w*(1-t*.6)],n=[ca*-.30,.954,sa*-.30],dark=[.50,.40,.24],pale=blend([.80,.67,.42],[.90,.79,.55],r(18));
+  const a0=at(0,-1),b0=at(0,1),a1=at(.55,-1),b1=at(.55,1),tip=at(1,0),mid=blend(dark,pale,.7);
+  if(lod){put(a0,n,mid);put(b0,n,mid);put(tip,n,pale);continue}
+  put(a0,n,dark);put(b0,n,dark);put(b1,n,mid);put(a0,n,dark);put(b1,n,mid);put(a1,n,mid);put(a1,n,mid);put(b1,n,mid);put(tip,n,pale);
  }
- s.ball([0,.02,0],[.30,.07,.26],SNOW,{around:8,up:4});
  return s.finish();
 }
 
@@ -165,7 +167,7 @@ function marker(v){
  },{wrap:false});
  // Thin cloth lets the light through, so it is shaded as if it faced the sky.
  for(let i=from;i<s.data.length;i+=9){const n=[s.data[i+3]*.55-.16,s.data[i+4]*.55+.58,s.data[i+5]*.55+.06],e=Math.hypot(...n);for(let q=0;q<3;q++)s.data[i+3+q]=n[q]/e}
- s.lathe([[.40,-.12],[.28,.0],[.13,.075],[0,.09]],SNOW,{around:9});
+ s.lathe([[.30,-.14],[.18,-.01],[.08,.035],[0,.04]],SNOW,{around:9});
  return s.finish();
 }
 // A plain banded pole with a lamp on it, for the ends of a rail.
@@ -245,7 +247,7 @@ function snowman(){
 
 // The tricks course. Its snow is shaped by the same functions the ride uses, on
 // the grade the trail falls at, so a rider sits exactly on what is drawn.
-const PEEL=[.86,.72,.52],PEEL_DARK=[.70,.55,.38],DYE=[.20,.43,.74],SPRIG=[.16,.38,.27];
+const PEEL=[.86,.72,.52],PEEL_DARK=[.70,.55,.38],DYE=[.14,.41,.84],SPRIG=[.16,.38,.27];
 // A fir sprig pushed into the snow, the way a park is marked out in the Alps.
 function sprig(s,x,y,z,size=1,lean=0){
  s.lathe([[0,-.06],[.20*size,.02],[.15*size,.20*size],[.085*size,.44*size],[0,.74*size]],null,{base:[x,y,z],axis:[lean,1,.06],around:7,shape:a=>1+.22*Math.sin(a*7),paint:(p,v)=>blend(SPRIG,[.26,.48,.34],v)});
@@ -313,38 +315,53 @@ function rail(pole,GRADE){
  }
  return s.finish();
 }
-// A wind lip: snow packed by the wind into a smooth ramp in the shape of a kicker. It breaks off
-// in a crest that curls over its own blue shade and sweeps back uphill at both ends into the slope.
+// Snow the groomer has been over is denser and darker than what falls from the sky.
+// Its ribs, a third of a metre apart, run down the trail and on up anything built on it.
+const PISTE=[.842,.875,.905],RIB=.165;
+function ribs(s,from){for(let i=from;i<s.data.length;i+=9){const x=s.data[i],n=[s.data[i+3]+(Math.round(x/RIB)%2?.17:-.17),s.data[i+4],s.data[i+5]],e=Math.hypot(...n);for(let q=0;q<3;q++)s.data[i+3+q]=n[q]/e}}
+// A band of blue dye sprayed on the snow along a line, `at(t,side)` giving its edges.
+function dye(s,steps,at){s.surface(1,steps,(u,t)=>({p:at(t,u*2-1),out:[0,1,0],c:DYE}),{wrap:false})}
+// A slim pole at the corner of a take-off, with a blue pennant laid back like the race flags.
+function corner(s,x,y,z,side){
+ s.lathe([[0,-.5],[.036,-.5],[.034,.50],[.034,.56],[.032,1.02],[.032,1.08],[.028,1.62],[0,1.64]],null,{base:[x,y,z],around:6,paint:(p,t,a,j)=>j>2&&j<5?SNOW:DYE});
+ s.surface(3,2,(u,t)=>{const d=(t-.5)*.46*(1-u);return {p:[x+side*(.03+u*.62),y+1.40-d*.72-.06*u,z+d*.70+.05*Math.sin(u*4)],out:[0,.75,.65],c:DYE}},{wrap:false});
+}
+// A lip: snow shaped into a ramp to the lines of a kicker, groomed with the trail and marked the
+// way parks mark them. Uphill it runs out of the piste unseen; it ends in a crest that curls over
+// its own blue shade and sweeps back at both ends into the slope.
 function lip(v,GRADE){
- const k=KICKERS[v],s=new Sculpt(),half=k.width/2,L=k.length,reach=half+2.4,z0=-L-2.2,rows=16;
+ const k=KICKERS[v],s=new Sculpt(),half=k.width/2,L=k.length,cols=Math.round((half+2.4)/RIB),reach=cols*RIB,z0=-L-3,rows=15;
  const shoulder=x=>1-ease(half-.05,reach-.3,Math.abs(x)),crest=x=>.16-2.7*Math.pow(Math.max(0,Math.abs(x)-half)/(reach-half),1.5)+.05*Math.sin(x*2.3+v);
- // Below the crest: how far forward and how far down each row lies, the last of them as a share of the height.
- const curl=[[.12,.02],[.22,.09],[.25,.19],[.19,.29],[.05,.36],[-.10,.42]],wall=[[-.16,.55],[-.13,.36],[.02,.19],[.36,.06],[.95,0],[1.6,0]];
- const shade=[SNOW,SNOW,[.80,.89,.98],[.55,.72,.93],[.38,.57,.86],[.34,.52,.82],[.36,.55,.84],[.44,.62,.88],[.62,.77,.94],[.82,.90,.97],SNOW,SNOW];
- s.surface(34,rows+12,(u,t,i,j)=>{
-  const x=(u*2-1)*reach,edge=crest(x),high=kickerRise(v,Math.min(0,edge))*shoulder(x),size=Math.min(1,high/.75),rim=ease(reach-.6,reach,Math.abs(x));
-  let y,z,c;
-  if(j<=rows){
-   z=z0+(edge-z0)*Math.pow(j/rows,.82);
-   const drawn=.016*Math.sin(x*5.1+Math.sin(z*.7+x)*1.3)*ease(z0,z0+2,z);
-   y=kickerRise(v,Math.min(0,Math.max(z,-L)))*shoulder(x)-.30*Math.max(rim,1-ease(z0,z0+1.4,z));
-   c=blend(SNOW_SHADE,SNOW,.80+12*drawn+.3*ease(-1.2,-.1,z));y+=drawn*.5*shoulder(x);
-  }else{
-   const n=j-rows-1,[dz,dy]=n<6?curl[n]:wall[n-6];
-   z=edge+dz*size;y=n<6?high-dy*size:high*dy;y-=.30*Math.max(rim,n===11?1:0);
-   c=blend(SNOW,shade[n],size);
-  }
-  return {p:[x,-GRADE*z+y,z],out:j<=rows+1?[0,1,0]:j>rows+9?[0,1,.4]:j>rows+3&&j<rows+7?[0,-.3,1]:[0,.1,1],c};
+ const deck=(x,z)=>-GRADE*z+kickerRise(v,Math.min(0,Math.max(z,-L)))*shoulder(x)-.30*Math.max(ease(reach-1.1,reach,Math.abs(x)),1-ease(z0,z0+2.3,z));
+ s.surface(cols*2,rows,(u,t)=>{
+  const x=(u*2-1)*reach,edge=crest(x),z=z0+(edge-z0)*Math.pow(t,.82);
+  return {p:[x,deck(x,z),z],out:[0,1,0],c:blend(PISTE,[.90,.925,.95],ease(-2.2,0,z)*shoulder(x))};
  },{wrap:false});
+ ribs(s,0);
+ // Below the crest: how far forward and how far down each row lies, the last of them as a share of the height.
+ const curl=[[-.10,-.012],[.12,.02],[.22,.09],[.25,.19],[.19,.29],[.05,.36],[-.10,.42]],wall=[[-.16,.55],[-.13,.36],[.02,.19],[.36,.06],[.95,0],[1.6,0]];
+ const shade=[[.90,.925,.95],SNOW,SNOW,[.80,.89,.98],[.52,.69,.92],[.36,.55,.85],[.32,.50,.81],[.34,.53,.83],[.42,.60,.87],[.58,.74,.92],[.76,.85,.94],PISTE,PISTE];
+ s.surface(30,12,(u,t,i,n)=>{
+  const x=(u*2-1)*reach,edge=crest(x),top=deck(x,edge)+GRADE*edge,high=kickerRise(v,Math.min(0,edge))*shoulder(x),size=Math.min(1,high/.75),rim=ease(reach-.6,reach,Math.abs(x)),[dz,dy]=n<7?curl[n]:wall[n-7],z=edge+dz*size;
+  return {p:[x,-GRADE*z+(n<7?top-dy*size:Math.min(top,high*dy)-.30*Math.max(rim,n===12?1:0)),z],out:n<2?[0,1,0]:n>9?[0,1,.4]:n>3&&n<8?[0,-.3,1]:[0,.1,1],c:blend(PISTE,shade[n],Math.max(size,n<3?.5:0))};
+ },{wrap:false});
+ // One line across the take-off, one up either side of the run-in, and an arrowhead between them.
+ const lift=.022,wide=.15+.02*v;
+ dye(s,18,(t,e)=>{const x=(t*2-1)*(half-.12),z=crest(x)-.52+e*wide;return [x,deck(x,z)+lift,z]});
+ for(const side of [-1,1]){
+  dye(s,14,(t,e)=>{const z=-L+.5+(L-1.25)*t,x=side*(half-.27)+e*(wide-.03);return [x,deck(x,z)+lift,z]});
+  dye(s,8,(t,e)=>{const x=side*t*half*.42,z=-L*.42-t*half*.40+e*wide*1.25;return [x,deck(x,z)+lift,z]});
+  corner(s,side*(half+.30),deck(side*(half+.30),-.25),-.25,side);
+ }
  return s.finish();
 }
 // A big fallen trunk to slide: bark along its flanks, worn to bare wood on top, its limbs snapped
-// off short. Snow has drifted in against both sides and up on to the butt end.
+// off short. Snow has drifted in along both sides, and a marked ramp leads up on to the butt end.
 function logslide(GRADE){
- const s=new Sculpt(),a=-RAIL.length/2,b=RAIL.length/2,girth=z=>.40-.13*(z-a)/RAIL.length,bend=z=>.05*Math.sin(z*.42+1);
- const centre=z=>-GRADE*z+RAIL.top-girth(z);
+ const s=new Sculpt(),a=-RAIL.length/2,b=RAIL.length/2,girth=z=>.46-.13*(z-a)/RAIL.length,bend=z=>.05*Math.sin(z*.42+1);
+ const centre=z=>-GRADE*z+RAIL.top-girth(z)-.55*Math.max(0,a+.35-z);
  s.surface(20,34,(u,t,i,j)=>{
-  const angle=(u*2-1)*Math.PI,z=j<33?a-.5+(b-a+.5)*j/32:b+.05,over=Math.abs(angle)+.16*Math.sin(z*1.7+angle)+.09*Math.sin(z*4.3+angle*2),worn=1-ease(.52,.80,over);
+  const angle=(u*2-1)*Math.PI,z=j<33?a-.7+(b-a+.7)*j/32:b+.05,over=Math.abs(angle)+.16*Math.sin(z*1.7+angle)+.09*Math.sin(z*4.3+angle*2),worn=1-ease(.52,.80,over);
   // The far end is torn: long splinters of pale heartwood.
   const torn=j>31?ease(31,34,j):0,r=girth(z)*(1-torn*.55)+(1-worn)*(.022*Math.sin(angle*9+1.4*Math.sin(z*1.1))+.018*Math.sin(z*3.1+angle*2));
   const tip=j>32?.16+.44*Math.max(0,Math.sin(angle*3+1))*Math.max(0,Math.sin(angle*7)+.3):0;
@@ -356,19 +373,20 @@ function logslide(GRADE){
  for(let i=0;i<9;i++){
   const z=a+2.1+i*1.72+.5*hash(i,3,71),side=i%2?1:-1,r=girth(z),long=.34+.62*hash(i,5,71),y=centre(z)+r*.15,x=bend(z)+side*r*.8;
   const tip=[x+side*long*.86,y+long*(.10-.34*hash(i,7,71)),z+long*.55];
-  s.limb([x,y,z],tip,.085-.02*hash(i,9,71),.045,null,{around:7,paint:(p,v)=>v>.86?PEEL_DARK:blend(BARK_DARK,BARK,.4+.4*Math.sin(p[2]*9))});
-  if(long>.62)s.limb([x+side*long*.5,y+(tip[1]-y)*.55,z+long*.32],[x+side*long*.72,y+(tip[1]-y)*.6+.16,z+long*.62],.032,.016,BARK_DARK,{around:5});
+  s.limb([x,y,z],tip,.095-.02*hash(i,9,71),.055,null,{around:7,paint:(p,v)=>v>.86?PEEL_DARK:blend(BARK_DARK,BARK,.4+.4*Math.sin(p[2]*9))});
+  if(long>.62)s.limb([x+side*long*.5,y+(tip[1]-y)*.55,z+long*.32],[x+side*long*.72,y+(tip[1]-y)*.6+.16,z+long*.62],.036,.018,BARK_DARK,{around:5});
  }
- for(const side of [-1,1])s.surface(5,30,(u,t)=>{
-  const z=a-.6+(b-a+1.1)*t,bank=.27+.09*Math.sin(z*.83+side)+.06*Math.sin(z*2.1+side*2),x=bend(z)+side*(girth(z)*.72+u*(.86+.16*Math.sin(z*.6+side))),ends=1-ease(b-1.2,b+.4,z);
-  return {p:[x,-GRADE*z+bank*ends*(1-u)*(1-u*.35)-.24*ease(.72,1,u),z],out:[side*.3,1,0],c:blend(SNOW,SNOW_SHADE,.5*(1-ease(0,.25,u)))};
+ for(const side of [-1,1])s.surface(6,30,(u,t)=>{
+  const z=a-.4+(b-a+1.1)*t,bank=.27+.09*Math.sin(z*.83+side)+.06*Math.sin(z*2.1+side*2),x=bend(z)+side*(girth(z)*.72+u*(1.05+.20*Math.sin(z*.6+side))),ends=1-ease(b-1.4,b+.5,z);
+  return {p:[x,-GRADE*z+bank*ends*(1-ease(0,1,u))-.30*ease(.45,1,u)-.30*(1-ends),z],out:[side*.3,1,0],c:blend(SNOW,PISTE,ease(0,.5,u))};
  },{wrap:false});
- // The drift that carries a rider up on to it.
- const z0=a-RAIL.ramp-1.3,z1=a+.9;
- s.surface(16,18,(u,t)=>{
-  const w=1.55+.16*Math.sin(t*5+u*2),x=(u*2-1)*w,z=z0+(z1-z0)*t,top=1-ease(.38,w-.1,Math.abs(x)),edge=(1-ease(z0,z0+.9,z))+ease(w-.4,w,Math.abs(x));
-  return {p:[x,-GRADE*z+railRise(Math.min(z,a))*top*(1-ease(a+.1,z1,z)*.6)-.26*Math.min(1,edge),z],out:[0,1,0],c:blend(SNOW_SHADE,SNOW,.55+.45*top)};
- },{wrap:false});
+ // The ramp: a short tongue of groomed snow with one dyed line across the place to be on by.
+ const z0=a-RAIL.ramp-2.4,z1=a+1.0,cols=12,w=cols*RIB,from=s.data.length;
+ const ramp=(x,z)=>{const top=1-ease(.62,w-.2,Math.abs(x));return -GRADE*z+railRise(Math.min(z,a))*top*(1-ease(a+.25,z1,z)*.9)-.30*Math.max(ease(w-.7,w,Math.abs(x)),1-ease(z0,z0+2.2,z))};
+ s.surface(cols*2,18,(u,t)=>{const x=(u*2-1)*w,z=z0+(z1-z0)*t;return {p:[x,ramp(x,z),z],out:[0,1,0],c:blend(PISTE,[.90,.925,.95],ease(a-2,a,z)*(1-ease(.6,1.5,Math.abs(x))))}},{wrap:false});
+ ribs(s,from);
+ dye(s,10,(t,e)=>{const x=(t*2-1)*1.05,z=a-.62+e*.15;return [x,ramp(x,z)+.022,z]});
+ for(const side of [-1,1])dye(s,8,(t,e)=>{const z=a-RAIL.ramp-.4+t*(RAIL.ramp-.75),x=side*.92+e*.11;return [x,ramp(x,z)+.022,z]});
  return s.finish();
 }
 // The gate at each end of the course: two log posts, a beam under a ridge of
@@ -410,9 +428,8 @@ export function createModels(){
  addWildModels(map);
  addMountainLifeModels(map);
  CONIFERS.forEach((_,i)=>{['tree','treeMid','treeLOD'].forEach((key,level)=>map.set(key+i,conifer(i,level)));map.set('treeVista'+i,distantPine(i))});
- for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));
- for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}
- for(let i=0;i<3;i++){map.set('tuft'+i,tuft(i));map.set('marker'+i,marker(i))}
+ for(const [type,count,build] of [['rock',4,boulder],['log',2,fallenLog],['stump',2,stump],['tuft',3,tuft]])for(let i=0;i<count;i++){map.set(type+i,build(i));map.set(type+'LOD'+i,build(i,true))}
+ for(let i=0;i<3;i++)map.set('marker'+i,marker(i));
  map.set('cabin0',cabin());map.set('lantern0',lantern());map.set('sign0',sign());map.set('cairn0',cairn());map.set('snowman0',snowman());
  for(let i=0;i<3;i++)map.set('paver'+i,paver(i));
  // Things to ride are sculpted only when a rider first comes to them, one for each size and grade met.

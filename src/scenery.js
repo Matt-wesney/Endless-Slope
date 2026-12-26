@@ -33,7 +33,7 @@ export function growth(o){
  const {a,b,t}=biomeBlend(o.z),at=list=>mix(list[a],list[b],t),r=hash(Math.floor(o.x*10),Math.floor(o.z*10),77),v=o.variant;
  if(o.scale<.64)return 6+v%2;
  if(r<at([.10,.42,.62,.42,.22]))return 8+v%2;
- if(v===5&&o.scale<.95)return 1;
+ if(v===5&&o.scale<1.15)return r*7%1<.5?1:3;
  if(v===4&&r>at([.45,.80,.70,1,.60]))return 0;
  return v;
 }
@@ -106,15 +106,21 @@ export function conifer(kind,level=0){
     last=next;
    }
   }else if(detail===1){
-   // The same bough as one notched skin.
-   const spine=[[.04,0,thick*.3,0,along[0]*.8,.08],[.42,0,thick,0,along[0],.30],[.78,0,thick*.7,0,along[0]*.94,.40]],end=[1.06,0,-.02*L,0,0,1];
+   // The same bough as one skin, notched to its fingers.
+   const spine=[[.04,0,thick*.3,0,along[0]*.8,.08],[.42,0,thick,0,along[0],.30],[.78,0,thick*.7,0,along[0]*.94,.40]],end=[1.07,0,-.02*L,0,0,1],n=L>.72?4:3;
    for(const o of [-1,1]){
     const rim=[];
-    for(let k=0;k<3;k++){
-     const v=.17+.27*k+(o>0?.05:0),turn=1.06-.50*v,len=W*spread(v+.06)*(.92+.2*rnd(i*20+k*4,22)),c=Math.cos(turn)*len/L,w=o*Math.sin(turn)*len;
-     rim.push([v+c,w,-hang*len,o*.7,along[2],1]);if(k<2)rim.push([v+.20+c*.45,w*.58,-hang*len*.5,o*.45,along[1]*.8,.45]);
+    for(let k=0;k<n;k++){
+     const v=.15+.80/n*k+(o>0?.05:0),turn=1.04-.52*v,len=W*spread(v+.06)*(.94+.24*rnd(i*20+k*4,22)),c=Math.cos(turn)*len/L,w=o*Math.sin(turn)*len;
+     rim.push([v+c,w,-hang*len,o*.7,along[2],1]);if(k<n-1)rim.push([v+.62/n+c*.36,w*.46,-hang*len*.38,o*.40,along[1]*.85,.40]);
     }
-    tri(spine[0],rim[0],rim[1]);tri(spine[0],rim[1],spine[1]);tri(spine[1],rim[1],rim[2]);tri(spine[1],rim[2],rim[3]);tri(spine[1],rim[3],spine[2]);tri(spine[2],rim[3],rim[4]);tri(spine[2],rim[4],end);
+    // Each stretch of the spine feeds its share of the rim.
+    let at=0;tri(spine[0],rim[0],rim[1]);
+    for(let k=1;k<rim.length;k++){
+     const to=k<rim.length*.42?0:k<rim.length*.80?1:2;
+     while(at<to){tri(spine[at],rim[k],spine[at+1]);at++}
+     tri(spine[at],rim[k],rim[k+1]||end);
+    }
    }
   }else{
    // And as a folded leaf.
@@ -126,49 +132,109 @@ export function conifer(kind,level=0){
   }
  }
  // The trunk, and round it the dark tangle of dead twigs no daylight gets through.
- const s=new Sculpt(),girth=.085+.023*h,stem=f.broken?h*.985:h*.93,around=[8,6,4][level];
- s.lathe([[girth*1.3,-.12],[girth,.24],[girth*.62,h*.5],...(f.broken?[[girth*.40,h*.90],[girth*.30,stem],[0,stem-.10]]:[[.02,stem]])],null,{around,
-  warp:p=>{const o=bent(p);return f.broken&&p[1]>stem-.01?[o[0],o[1]+.20*Math.sin(Math.atan2(p[2],p[0])*2+1),o[2]]:o},paint:(p,v,a,j)=>f.broken&&j>3?blend(RING,HEART,.4):blend(BARK_DARK,BARK,.30+.6*Math.sin(a*3+p[1]*2)**2)});
+ const s=new Sculpt(),girth=.085+.023*h,stem=f.broken?h*.94:h*.93,around=[8,6,4][level];
+ s.lathe([[girth*1.3,-.12],[girth,.24],[girth*.62,h*.5],...(f.broken?[[girth*.42,h*.86],[girth*.34,stem],[0,stem-.12]]:[[.02,stem]])],null,{around,
+  warp:p=>{const o=bent(p);return f.broken&&p[1]>stem-.01?[o[0],o[1]+.20*Math.sin(Math.atan2(p[2],p[0])*2+1),o[2]]:o},paint:(p,v,a,j)=>f.broken&&j>3?[.47,.38,.30]:blend(BARK_DARK,BARK,.30+.6*Math.sin(a*3+p[1]*2)**2)});
  s.lathe([.02,.3,.62,.93].map((q,j)=>[reach(q)*(f.gaps?.07:.12)*(j%2?1:.8)+.02,foot+.10+(crown-foot-.16)*q]),null,{around:[7,6,4][level],warp:bent,paint:()=>NEEDLE_DEEP.map(v=>v*.8)});
  if(!f.broken&&level<2)s.lathe([[.065,0],[.04,.28],[0,.58]],null,{base:[0,h-.50,0],around:level?4:6,warp:bent,paint:(p,v)=>blend(NEEDLE,SNOW,v<.3?.9:.1)});
  // Snow drifts up round the foot and runs out level. The young stand in it to their waists.
- const heap=f.young?1.10:.62,rise=f.young?.38:.13;
- if(level<2)s.lathe([[heap*1.5,f.young?-.36:-.19],[heap*1.12,f.young?-.18:-.13],[heap*.74,rise*.30],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>SNOW});
+ const heap=f.young?.92:.60,rise=f.young?.36:.13;
+ if(level<2)s.lathe([[heap*1.42,f.young?-.74:-.42],[heap*1.12,f.young?-.26:-.17],[heap*.76,rise*.30],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>SNOW});
  const mesh=new Float32Array(size+s.data.length);mesh.set(out.subarray(0,size));mesh.set(s.data,size);return mesh;
 }
 // The six kinds the generator plants, near or, with `lod`, in outline.
 export const spruce=(variant,lod=false)=>conifer(variant,lod?2:0);
 
-// A weathered boulder, rounded like a river stone, with snow lying on top.
+// Granite breaks along its joints. A boulder is the ellipsoid it weathers
+// toward, cut by planes: `near` decides how crisp their edges are. Returns the
+// distance, the outward normal and the tone of the face met in a direction.
+function granite(seed,count){
+ const rnd=(i,k)=>hash(i,k,seed),planes=[];
+ for(let i=0;i<count;i++){
+  const a=(i+.55*rnd(i,1))/count*TAU,up=-.12+.62*rnd(i,2),c=Math.sqrt(1-up*up);
+  planes.push([Math.cos(a)*c,up,Math.sin(a)*c,.80+.17*rnd(i,3),rnd(i,4)]);
+ }
+ // One broad face slopes away on top, with a lower shoulder beside it.
+ const a=rnd(1,8)*TAU;
+ planes.push([Math.cos(a)*.24,.97,Math.sin(a)*.24,.80,.75],[-Math.cos(a+.5)*.62,.78,-Math.sin(a+.5)*.62,.84,.35]);
+ return (d,crisp)=>{
+  let sum=Math.pow(1/1.13,crisp),tone=0,weight=0;const n=d.map(v=>v*sum);
+  for(const [x,y,z,h,t] of planes){
+   const k=(d[0]*x+d[1]*y+d[2]*z)/h;if(k<=0)continue;
+   const w=Math.pow(k,crisp);sum+=w;weight+=w;tone+=w*t;const g=w/k/h;n[0]+=x*g;n[1]+=y*g;n[2]+=z*g;
+  }
+  return {r:Math.pow(sum,-1/crisp),n,tone:weight?tone/weight:.5};
+ };
+}
+// Snow lies on whatever faces the sky, thick enough to round the edges and to
+// break off cleanly where the stone steepens. The rock stays bare beneath it.
+function stone(s,[ox,oz],[rx,ry,rz],seed,lod){
+ const face=granite(seed,7),mid=ry*.50,squash=n=>{const v=[n[0]/rx,n[1]/ry,n[2]/rz],e=Math.hypot(...v);return v.map(x=>x/e)};
+ const at=d=>{const f=face(d,lod?14:26),y=mid+d[1]*f.r*ry;return {p:[ox+d[0]*f.r*rx,Math.max(-.16,y),oz+d[2]*f.r*rz],n:squash(f.n),tone:f.tone}};
+ const depth=d=>{const n=squash(face(d,7).n);return .17*ease(.44,.86,n[1]+.13*Math.sin(d[0]*5.3+seed)*Math.sin(d[2]*4.7+seed*2))-.045};
+ const grid=(nu,nv,from,to,point)=>{
+  const dir=(i,j)=>{const t=from+(to-from)*j/nv,a=(i%nu)/nu*TAU;return [Math.sin(t)*Math.cos(a),-Math.cos(t),Math.sin(t)*Math.sin(a)]},rows=[];
+  for(let j=0;j<=nv;j++){const row=[];for(let i=0;i<nu;i++)row.push(point(dir(i,j)));row.push(row[0]);rows.push(row)}
+  const put=v=>s.data.push(...v.p,...v.n,...v.c);
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=rows[j],w=rows[j+1];put(q[i]);put(w[i+1]);put(q[i+1]);put(q[i]);put(w[i]);put(w[i+1])}
+ };
+ grid(lod?12:26,lod?7:14,Math.PI*.26,Math.PI,d=>{
+  const v=at(d),snow=depth(d),wet=ease(.42,.02,v.p[1]);
+  let c=blend(ROCK_DARK,ROCK,.15+.85*v.tone);c=blend(c,ROCK_DARK.map(x=>x*.72),Math.max(wet*.75,lod?0:.6*ease(-.045,.0,snow)));
+  return {...v,c:lod?blend(c,SNOW,.5+snow*9):c};
+ });
+ if(lod)return;
+ // The blanket: where it runs thinner than nothing it is under the stone.
+ grid(24,7,Math.PI*.42,Math.PI,d=>{
+  const v=at(d),deep=depth(d),e=.02,bump=[d,[d[0]+e,d[1],d[2]],[d[0],d[1],d[2]+e]].map(q=>{const l=Math.hypot(...q),u=q.map(x=>x/l),w=at(u);return [w.p[0]+u[0]*deep*.35,w.p[1]+depth(u),w.p[2]+u[2]*deep*.35]});
+  const a=bump[1].map((x,q)=>x-bump[0][q]),b=bump[2].map((x,q)=>x-bump[0][q]),n=[b[1]*a[2]-b[2]*a[1],b[2]*a[0]-b[0]*a[2],b[0]*a[1]-b[1]*a[0]],m=Math.hypot(...n)||1,soft=n.map((x,q)=>(n[1]<0?-x:x)/m*.7+[0,.42,0][q]),l=Math.hypot(...soft);
+  return {p:bump[0],n:soft.map(x=>x/l),c:blend(SNOW_SHADE,SNOW,ease(.0,.10,deep))};
+ });
+}
+// Four boulders. Seen from the trail they are as wide as they are to hit.
 export function boulder(variant,lod=false){
- const s=new Sculpt(),r=variant%3,rx=.87+r*.10,rz=.70+(variant%2)*.15,hy=.73+r*.09,mid=hy*.52;
- const swell=d=>1+.13*Math.sin(d[0]*3.1+variant*1.7)*Math.cos(d[2]*2.7+variant)+.09*Math.sin(d[1]*4.3+d[0]*2.2+variant*.6)+.05*Math.sin(d[2]*6.1+variant*2.3);
- s.ball([0,mid,0],[rx,hy*.62,rz],null,{around:lod?9:14,up:lod?6:9,
-  warp:(p,d)=>{const k=swell(d);return [p[0]*k,Math.max(-.08,(p[1]-mid)*k+mid),p[2]*k]},
-  paint:(p,d)=>blend(blend(ROCK_DARK,ROCK,.5+.5*Math.sin(d[0]*3+d[2]*4+variant)),blend(SNOW_SHADE,SNOW,d[1]),ease(.22,.60,d[1]+.16*Math.sin(d[0]*5+variant)+.09*Math.sin(d[2]*7)))});
+ const s=new Sculpt(),v=variant%4;
+ stone(s,[[0,0],[.02,.03],[0,0],[-.14,.05]][v],[[.98,1.06,.86],[1.02,.94,.92],[.90,1.26,.88],[.80,1.10,.86]][v],611+v*37,lod);
+ if(v===3)stone(s,[.62,-.10],[.44,.58,.56],733,lod);
  return s.finish();
 }
 
-// A fallen trunk with cleanly sawn ends, and snow along its back.
-export function fallenLog(variant){
- const s=new Sculpt(),r=.30+variant*.02,half=2.02;
- s.lathe([[0,0],[r*.86,0],[r,.07],[r*(1.03-variant*.05),half],[r,half*2-.07],[r*.86,half*2],[0,half*2]],null,{base:[0,r+.02,-half],axis:[0,0,1],around:12,
-  paint:(p,v,angle,row)=>{
-   if(row<2||row>4)return blend(RING,HEART,.5+.5*Math.sin(Math.hypot(p[0],p[1]-r)*46));
-   const snow=ease(r*1.45,r*1.85,p[1]+.05*Math.sin(p[2]*3.1+variant*2));
-   return blend(blend(BARK_DARK,BARK,.5+.5*Math.sin(p[2]*5.0+angle*2)),SNOW,snow);
-  }});
- // A broken branch stub.
- s.limb([0,r+.1,.5-variant*.9],[.26,r+.42,.62-variant*.9],.075,.055,BARK,{around:6});
+// Bark in long plates, for trunks lying along +Z.
+const plates=(angle,z,seed)=>.45+.55*Math.sin(angle*7+1.6*Math.sin(z*1.3+seed))*Math.sin(z*2.3+angle*2+seed);
+// A trunk the wind brought down, or a saw: ridged bark, limbs snapped short,
+// a long drift of snow on its back that has slid off here and there.
+export function fallenLog(variant,lod=false){
+ const s=new Sculpt(),half=2.02,girth=z=>.335-.045*(z+half)/(2*half)*(variant?1.6:1),bend=z=>.05*Math.sin(z*.9+variant*2),y0=z=>girth(z)*.90,rows=lod?6:13,around=lod?8:16;
+ const seed=variant*3.7+1,ragged=k=>k*(variant?.26:.0)*(.4+.6*Math.sin(k*9)**2);
+ s.surface(around,rows+2,(u,t,i,j)=>{
+  const angle=u*TAU,end=j===0?-1:j===rows+2?1:0,z=end?end*half:-half+(j-1)/rows*2*half,r=girth(z)*(1+(lod?0:.045*Math.sin(angle*7+1.6*Math.sin(z*1.3+seed))+.03*Math.sin(z*3.1+angle*2))),splinter=j===rows+1&&variant?.20*Math.sin(angle*5+1)*Math.sin(angle*2):0;
+  const q=end?0:1,wood=blend(RING,HEART,.5+.5*Math.sin(angle*3));
+  return {p:[bend(z)+r*q*Math.cos(angle),y0(z)+r*q*Math.sin(angle),z+splinter-(end?end*.02:0)],out:end?[0,0,end]:[Math.cos(angle),Math.sin(angle),0],c:end?wood:blend(BARK_DARK,BARK,plates(angle,z,seed))};
+ });
+ // The sawn or torn faces, a little proud of the bark so that their edge is crisp.
+ for(const end of [-1,1])s.surface(around,lod?1:3,(u,t)=>{const angle=u*TAU,r=girth(end*half)*.93*t;return {p:[bend(end*half)+r*Math.cos(angle),y0(end*half)+r*Math.sin(angle),end*(half+.012)],out:[0,0,end],c:blend(RING,HEART,.45+.55*Math.sin(t*15))}});
+ const deep=(u,z)=>(.15*(1-Math.abs(u)**2.6)*ease(-.35,.25,Math.sin(z*1.45+seed*1.7)+.55*Math.sin(z*3.3+seed)+.35)-.035)*ease(half+.02,half-.16,Math.abs(z));
+ s.surface(lod?4:7,lod?8:20,(u,t)=>{
+  const w=u*2-1,z=(t*2-1)*half,over=w*1.12+.12*Math.sin(z*1.7+seed),r=girth(z)+deep(w,z);
+  return {p:[bend(z)+r*Math.sin(over),y0(z)+r*Math.cos(over),z],out:[Math.sin(over)*.6,1,0],c:blend(SNOW_SHADE,SNOW,ease(-.01,.07,deep(w,z)))};
+ },{wrap:false});
+ for(const [z,side,up,long] of variant?[[-1.1,1,.55,.40],[.35,-1,.35,.52],[1.25,1,.75,.30]]:[[-.75,-1,.60,.44],[.95,1,.45,.36]]){
+  const r=girth(z),x=bend(z)+side*r*.72,y=y0(z)+r*.5;
+  s.limb([x,y,z],[x+side*long*(1-up*.5),y+long*up,z+long*.35],.068,.040,null,{around:lod?5:8,paint:(p,v)=>v>.84?HEART:blend(BARK_DARK,BARK,.3)});
+ }
  return s.finish();
 }
 
-// A stump with flared roots, a pale sawn top and a cap of snow off to one side.
-export function stump(variant){
- const s=new Sculpt(),r=.43+variant*.055,top=.60+variant*.06;
- s.lathe([[0,0],[r*1.18,0],[r*1.02,.12],[r*.92,top-.10],[r*.84,top],[0,top+.01]],null,{around:14,
-  shape:(angle,row)=>row>0&&row<3?1+.13*(.5+.5*Math.cos(5*angle+variant)):1,
-  paint:(p,v,angle,row)=>row>3?blend(RING,HEART,.5+.5*Math.sin(Math.hypot(p[0],p[2])*52)):blend(BARK_DARK,BARK,.5+.5*Math.sin(angle*6+p[1]*4))});
- s.ball([r*.18,top+.04,-r*.10],[r*.70,.11,r*.62],SNOW,{around:10,up:5});
+// A stump on flared roots, under a thick round cap of snow that has slipped to
+// one side and shows a crescent of the sawn rings.
+export function stump(variant,lod=false){
+ const s=new Sculpt(),r=.40+variant*.05,top=.50+variant*.05,around=lod?10:22,flare=a=>.5+.5*Math.cos(5*a+variant*1.3),tilt=(x,z)=>top+.07*x/r-.04*z/r;
+ s.lathe([[r*1.75,-.20],[r*1.42,.02],[r*1.10,.16],[r*.98,.32],[r*.95,top],[r*.90,top+.02]],null,{around,
+  shape:(a,row)=>row<3?1-.30*(1-flare(a))*[1,1,.45][row]:1+.03*Math.sin(a*9),warp:p=>p[1]>.4?[p[0],p[1]-top+tilt(p[0],p[2]),p[2]]:p,
+  paint:(p,v,a,row)=>row>4?RING:blend(BARK_DARK,BARK,.35+.5*Math.sin(a*9+p[1]*3)*Math.sin(a*4+p[1]*7)+.25*flare(a))});
+ s.surface(around,lod?2:5,(u,t)=>{const a=u*TAU,q=r*.90*t,x=q*Math.cos(a),z=q*Math.sin(a);return {p:[x,tilt(x,z)+.022,z],out:[0,1,0],c:blend(RING,HEART,.5+.5*Math.sin(t*22+.4*Math.sin(a*3)))}});
+ // The cap overhangs on the side it slipped to.
+ const [dx,dz]=variant?[-.10,.06]:[.09,.07];
+ s.lathe([[r*.78,.0],[r*.90,.05],[r*.86,.13],[r*.62,.205],[r*.30,.235],[0,.24]],null,{base:[dx,top+.0,dz],around:lod?9:18,shape:a=>1+.07*Math.sin(a*2+variant*2)+.04*Math.sin(a*5),warp:p=>[p[0],p[1]+tilt(p[0],p[2])-top+.02,p[2]],paint:(p,t,a,j)=>j<1?SNOW_SHADE:SNOW});
  return s.finish();
 }
