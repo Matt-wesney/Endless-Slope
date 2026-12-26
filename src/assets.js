@@ -1,7 +1,7 @@
 // Everything that stands on the slope besides trees and rock: the refuge
 // cabin, lanterns, trail markers, signs, cairns, grass and the odd snowman.
 // Build the models once at start-up.
-import {hash} from './world.js';
+import {hash,height} from './world.js';
 import {Sculpt,blend,ease} from './sculpt.js';
 import {CONIFERS,conifer,growth,boulder,fallenLog,stump,SNOW,SNOW_SHADE,BARK,BARK_DARK} from './scenery.js';
 import {distantPine} from './landscape.js';
@@ -158,7 +158,7 @@ const FLAG=[1.04,.30,.12],FLAG_FOLD=[.96,.21,.08];
 // so it shows its whole breadth to a camera overhead as well as to one below.
 function marker(v){
  const s=new Sculpt(),phase=v*2.1;
- s.lathe([[0,-.10],[.056,-.10],[.050,.70],[.050,.84],[.042,1.60],[0,1.62]],null,{around:7,paint:(p,t,a,j)=>j===3?CREAM:FLAG});
+ s.lathe([[0,-.10],[.056,-.10],[.050,.66],[.050,.66],[.049,.86],[.049,.86],[.042,1.60],[0,1.62]],null,{around:7,paint:(p,t,a,j)=>j===3||j===4?CREAM:FLAG});
  s.ball([0,1.66,0],.062,EMBER,{around:8,up:5});
  const from=s.data.length;
  s.surface(14,6,(u,t)=>{
@@ -428,7 +428,13 @@ export function createModels(){
  addWildModels(map);
  addMountainLifeModels(map);
  CONIFERS.forEach((_,i)=>{['tree','treeMid','treeLOD'].forEach((key,level)=>map.set(key+i,conifer(i,level)));map.set('treeVista'+i,distantPine(i))});
- for(const [type,count,build] of [['rock',4,boulder],['log',2,fallenLog],['stump',2,stump],['tuft',3,tuft]])for(let i=0;i<count;i++){map.set(type+i,build(i));map.set(type+'LOD'+i,build(i,true))}
+ for(const [type,count,build] of [['log',2,fallenLog],['stump',2,stump],['tuft',3,tuft]])for(let i=0;i<count;i++){map.set(type+i,build(i));map.set(type+'LOD'+i,build(i,true))}
+ // Boulders come in mirrored pairs, for gentle ground and for steep.
+ for(let v=0;v<4;v++)for(const steep of ['','s'])for(const far of ['','LOD']){
+  const mesh=boulder(v,!!far,{steep:!!steep}),twin=mesh.slice();
+  for(let i=0;i<twin.length;i+=3)if(i%9<6)twin[i]*=-1;
+  map.set('rock'+far+v+steep,mesh).set('rock'+far+v+'m'+steep,twin);
+ }
  for(let i=0;i<3;i++)map.set('marker'+i,marker(i));
  map.set('cabin0',cabin());map.set('lantern0',lantern());map.set('sign0',sign());map.set('cairn0',cairn());map.set('snowman0',snowman());
  for(let i=0;i<3;i++)map.set('paver'+i,paver(i));
@@ -441,11 +447,23 @@ export function createModels(){
   }
   return built(key);
  };
+ // A boulder turns its broken face down the slope it stands on, give or take, and has its long back
+ // drifted in on the uphill side. Its footprint is round, so the ride never knows. Worked out once.
+ const seats=new WeakMap(),seat=(o,seed)=>{
+  let s=seats.get(o);
+  if(!s){
+   const x=height(o.x+.7,o.z,seed)-height(o.x-.7,o.z,seed),z=height(o.x,o.z+.7,seed)-height(o.x,o.z-.7,seed),r=hash(Math.floor(o.x*10),Math.floor(o.z*10),91);
+   seats.set(o,s={turn:Math.atan2(-x,-z)+(r*17%1-.5)*1.5,twin:(r<.5?'m':'')+(Math.hypot(x,z)>.46?'s':'')});
+  }
+  return s;
+ };
+ map.turn=(o,seed)=>o.type==='rock'?seat(o,seed).turn:o.rot;
  // The mesh for an item seen from `distance`: trees step down through four
  // levels, everything else has at most a near and a far one.
- map.at=(o,distance,{lod,vista})=>{
+ map.at=(o,distance,{lod,vista},seed)=>{
   if(o.model)return o.model;
-  if(o.type==='tree')return 'tree'+(distance<lod*1.3?'':distance<vista?'Mid':distance<vista*1.9?'LOD':'Vista')+growth(o);
+  if(o.type==='tree')return 'tree'+(distance<lod*1.3?'':distance<Math.max(44,lod*2.6)?'Mid':distance<vista*1.9?'LOD':'Vista')+growth(o);
+  if(o.type==='rock')return 'rock'+(distance<lod*2?'':'LOD')+o.variant+seat(o,seed).twin;
   const far=o.type+'LOD'+o.variant;return distance>=lod*2&&map.has(far)?far:o.type+o.variant;
  };
  return map;

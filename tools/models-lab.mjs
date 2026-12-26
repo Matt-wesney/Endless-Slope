@@ -35,7 +35,9 @@ const sheet=(name,keys,o={})=>{
 sheet('trees',six('tree'));sheet('trees-mid',six('treeMid'));sheet('trees-lod',six('treeLOD'));sheet('trees-vista',six('treeVista'));
 sheet('trees-b',[6,7,8,9,10,11].map(v=>'tree'+v));
 sheet('trees-close',['tree0','tree1','tree2'],{metres:9.5,spacing:3.3});sheet('trees-close-b',['tree3','tree4','tree5'],{metres:9.5,spacing:3.3});
-sheet('rocks',['rock0','rock1','rock2','rock3'],{metres:9.5,spacing:2.4,tall:2.2});
+sheet('rocks',['rock0','rock1','rock2','rock3'],{metres:9.5,spacing:2.4,tall:1.5,yaw:0});
+sheet('rocks-b',['rock0m','rock1m','rock2m','rock3m'],{metres:9.5,spacing:2.4,tall:1.5,yaw:.7});
+sheet('rocks-far',['rockLOD0','rockLOD1','rockLOD2','rockLOD3'],{metres:9.5,spacing:2.4,tall:1.5,yaw:0});
 sheet('deadfall',['log0','log1','stump0','stump1'],{metres:13,spacing:3.2,tall:2.4,yaw:1.1});
 sheet('wild',['branch0','snag0','sapling0','rootplate0'],{metres:15,spacing:3.8,tall:3.6,yaw:1});
 sheet('props',['marker0','lantern0','sign0','cairn0','tuft0','snowman0'],{metres:11,spacing:1.8,tall:2.6});
@@ -45,7 +47,7 @@ sheet('slide',['logslide0g3','rail0g3'],{metres:26,spacing:8,tall:3});
 sheet('kicker',['kicker0g3','kicker1g3'],{metres:26,spacing:10,tall:4.4});
 sheet('cabins',['cabin0','rest0','rest1','wayboard0'],{metres:30,spacing:7.4,tall:6});
 sheet('resort',['liftTower0','chalet0','chalet1','bellTower0'],{metres:46,spacing:11.5,tall:15});
-sheet('peaks',['serac0','buttress0','liftStation0'],{metres:60,spacing:19,tall:19});
+sheet('peaks',['serac0','buttress0'],{metres:33,spacing:13,tall:10,yaw:.3});
 // The same tree at every level of detail, at the size it is seen.
 for(const v of [0,1,2,3,4,5])add('handover-'+v,{kind:'sheet',keys:['tree'+v,'treeMid'+v,'treeLOD'+v,'treeVista'+v]});
 for(const camera of ['classic','alpine']){
@@ -60,8 +62,13 @@ for(const camera of ['classic','alpine']){
 for(const rider of ['male','female'])for(const gear of ['board','ski'])for(const timeOfDay of ['day','night'])add('rider-'+rider+'-'+gear+'-'+timeOfDay,{kind:'rider',rider,gear,timeOfDay});
 add('stats',{kind:'stats'});
 // Places on the merged trail, for seed 1234: short approaches to lips, logs and flag rows.
-for(const camera of ['classic','alpine'])for(const [place,z] of Object.entries({lip0:115,lip2:1365,lip2b:2537,log:311,logb:1187,'flags-a':428,'flags-b':1585,'flags-c':3215}))for(const timeOfDay of ['day','golden','blue','night'])add(camera+'-'+place+'-'+timeOfDay,{kind:'game',camera,z,timeOfDay,back:20});
-for(const [place,z] of Object.entries({lip0:115,log:311,'flags-a':428}))for(const timeOfDay of ['day','night'])add('classic-mobile-'+place+'-'+timeOfDay,{kind:'game',camera:'classic',z,timeOfDay,back:20,viewport:{width:390,height:844},quality:'medium'});
+for(const camera of ['classic','alpine'])for(const [place,z] of Object.entries({lip0:115,lip2:1365,lip2b:2537,log:225,logb:1091,'flags-a':428,'flags-b':1585,'flags-c':3215}))for(const timeOfDay of ['day','golden','blue','night'])add(camera+'-'+place+'-'+timeOfDay,{kind:'game',camera,z,timeOfDay,back:20});
+// With what stands in the lane outside Zen: boulders in the forest, the basin and the pass.
+for(const [place,z] of Object.entries({rocks:334,rocksb:1476,rocksc:2126,trees:512,logs:2224}))for(const timeOfDay of ['day','golden','night']){
+ for(const camera of ['classic','alpine'])add(camera+'-'+place+'-'+timeOfDay,{kind:'game',camera,z,timeOfDay,back:16,mode:'endless'});
+ add('classic-mobile-'+place+'-'+timeOfDay,{kind:'game',camera:'classic',z,timeOfDay,back:16,mode:'endless',viewport:{width:390,height:844},quality:'medium'});
+}
+for(const [place,z] of Object.entries({lip0:115,log:225,'flags-a':428}))for(const timeOfDay of ['day','night'])add('classic-mobile-'+place+'-'+timeOfDay,{kind:'game',camera:'classic',z,timeOfDay,back:20,viewport:{width:390,height:844},quality:'medium'});
 const all=[...S,...S.map(s=>({...s,name:'before-'+s.name,from:'before'})),...S.map(s=>({...s,name:'merged-'+s.name,from:'merged'}))];
 const picks=(plan.shots||[]).map(p=>new RegExp('^(?:'+p+')$'));
 const chosen=all.filter(s=>picks.some(p=>p.test(s.name)));
@@ -108,8 +115,8 @@ for(const spec of mine){
    for(const name of ['drawArrays','drawArraysInstanced']){const fn=g[name].bind(g);g[name]=(...a)=>{if(tally&&a[0]===g.TRIANGLES&&a[2]>3){const n=a[2]/3*(a[3]??1);if(program===renderer.depth.p)tally.shadow+=n;else if(program===renderer.scene.p)tally.scene+=n}fn(...a)}}
    const count=fn=>{tally={shadow:0,scene:0};fn();const t=tally;tally=null;return t};
    // Drive to the place like a player, so the rider is caught mid-turn.
-   const ride=(to,{gear='board',back=58,style='carve'}={})=>{
-    const run=new Run(seed,gear,'zen');run.z=to-back;run.x=route(run.z,seed);run.distance=run.z;run.time=37;run.speed=17;run.world.ensure(run.z);
+   const ride=(to,{gear='board',back=58,style='carve',mode='zen'}={})=>{
+    const run=new Run(seed,gear,mode);run.z=to-back;run.x=route(run.z,seed);run.distance=run.z;run.time=37;run.speed=17;run.world.ensure(run.z);
     const dt=STEP*2;let camera=null,step=0;
     for(let k=0;k<2400&&run.z<to&&!run.crashed;k++){
      const left=to-run.z,swing=style==='tuck'?.6:4.3,goal=route(run.z+run.speed*.62,seed)+swing*Math.sin(step*dt*2.05+.4);
@@ -121,13 +128,13 @@ for(const spec of mine){
      renderer.cameraState=camera;if(run.z>to-40)renderer.particlesStep(run,dt,true,events,weatherAt(run.z,seed,null,options));
     }
     // Obstacles stand in the lane of the merged trail: if one got in the way, just stand there.
-    if(run.crashed||run.z<to-1){const still=new Run(seed,gear,'zen');still.z=to;still.x=route(to,seed);still.distance=to;still.time=37;still.speed=17;still.world.ensure(to);renderer.cameraState=null;return {run:still,camera:null}}
+    if(run.crashed||run.z<to-1){const still=new Run(seed,gear,mode);still.z=to;still.x=route(to,seed);still.distance=to;still.time=37;still.speed=17;still.world.ensure(to);renderer.cameraState=null;return {run:still,camera:null}}
     return {run,camera};
    };
    const png=()=>canvas.toDataURL('image/png').split(',')[1];
    const report={images:{},triangles:{}};
    if(spec.kind==='game'){
-    const {run,camera}=ride(spec.z,{back:spec.back});
+    const {run,camera}=ride(spec.z,{back:spec.back,mode:spec.mode});
     if(spec.photo)renderer.photo={zoom:1,panX:run.x-(camera?.x??run.x),panZ:spec.camera==='alpine'?-10:-6,...spec.photo};
     report.triangles[spec.name]=count(()=>renderer.render(run,0,false));
     report.images['']=png();

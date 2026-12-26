@@ -1,7 +1,7 @@
 // Soft, rounded forms. Every surface is a smooth grid whose normals are taken
 // from its own shape, so nothing built here reads as a block or a facet.
 // Output matches the renderer's vertex layout: position, normal, colour.
-import {norm,cross,sub} from './math.js';
+import {norm,cross,sub,dot} from './math.js';
 
 const TAU=Math.PI*2;
 export const hex=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];
@@ -86,6 +86,24 @@ export class Sculpt{
    return {p:points[j].map((c,q)=>c+out[q]*r),out,c:paint?paint(j/last,a):tone(colour)};
   });
  }
+ // Dressed or broken stone: the flat faces hew() returns, each with a narrow worn edge on which
+ // the light turns from one plane to the next. With `edge` 0 the faces meet in bare lines.
+ stone(faces,{edge=.03,paint}={}){
+  const put=(p,n,c)=>this.data.push(...p,...n,...c);
+  // At a corner the light sees the mean of the faces that meet there.
+  const turn=p=>norm(faces.reduce((n,f)=>Math.abs(dot(f.n,p)-f.d)<.004?n.map((v,k)=>v+f.n[k]):n,[0,0,0]));
+  for(const f of faces){
+   const {loop,n}=f,last=loop.length,mid=loop.reduce((m,p)=>m.map((v,k)=>v+p[k]/last),[0,0,0]);
+   const next=loop.map((p,i)=>norm(sub(loop[(i+1)%last],p))),reach=Math.min(...loop.map((p,i)=>Math.hypot(...cross(sub(mid,p),next[i])))),wide=Math.min(edge,reach*.4);
+   const inner=edge?loop.map((p,i)=>{const a=next[i],b=next[(i+last-1)%last],k=wide/Math.max(.2,Math.hypot(...cross(a,b)));return p.map((v,q)=>v+(a[q]-b[q])*k)}):loop;
+   for(let i=2;i<last;i++)for(const p of [inner[0],inner[i-1],inner[i]])put(p,n,paint(p,f,0));
+   if(edge)for(let i=0;i<last;i++){
+    const j=(i+1)%last,a=[loop[i],turn(loop[i]),paint(loop[i],f,1)],b=[loop[j],turn(loop[j]),paint(loop[j],f,1)],c=[inner[i],n,paint(inner[i],f,0)],d=[inner[j],n,paint(inner[j],f,0)];
+    for(const v of [a,b,d,a,d,c])put(...v);
+   }
+  }
+  return this;
+ }
  // Place another finished mesh, turned about the vertical and scaled.
  place(mesh,[x,y,z],yaw=0,scale=1){
   const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -93,4 +111,22 @@ export class Sculpt{
   return this;
  }
  finish(){return new Float32Array(this.data)}
+}
+// The faces, in outline, of what a set of planes leaves standing of a solid block. A plane is
+// {n, d}, a unit normal and its distance from the origin; whatever else it carries is passed on.
+export function hew(planes){
+ return planes.map(f=>{
+  const u=norm(cross(Math.abs(f.n[1])>.9?[1,0,0]:[0,1,0],f.n)),v=cross(f.n,u);
+  let loop=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>f.n.map((c,k)=>c*f.d+(u[k]*a+v[k]*b)*60));
+  for(const g of planes)if(g!==f){
+   const kept=[];
+   loop.forEach((p,i)=>{
+    const q=loop[(i+1)%loop.length],a=dot(p,g.n)-g.d,b=dot(q,g.n)-g.d;
+    if(a<=0)kept.push(p);
+    if((a<0&&b>0)||(a>0&&b<0))kept.push(p.map((c,k)=>c+(q[k]-c)*a/(a-b)));
+   });
+   loop=kept;
+  }
+  return {...f,loop:loop.filter((p,i)=>Math.hypot(...sub(p,loop[(i+1)%loop.length]))>.006)};
+ }).filter(f=>f.loop.length>2);
 }

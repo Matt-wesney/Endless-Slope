@@ -1,57 +1,31 @@
 // Alpine shoulders. All strata continue below the snow so the same outcrop
 // can sit across several terrain triangles. Local +Z faces the trail.
-import {Sculpt,blend,hex} from './sculpt.js';
-import {cross,norm,sub} from './math.js';
+import {Sculpt,blend,ease,hew,hex} from './sculpt.js';
+import {joints,chipped,snowcap} from './scenery.js';
 
 const snow=hex('f5f9ff'),blueSnow=hex('b9d4ec'),glaze=hex('d7f7ff');
 const ice=['15547d','237ea1','43adbd','67cddd','ace9f0'].map(hex);
-const granite=['383f52','4f5663','827a76','656771','938e86'].map(hex);
-const tint=(c,k)=>c.map(n=>Math.min(1,n*k));
+const granite=['555b6a','6a6e79','83807e','8d8a88','a29c94'].map(hex);
 
-// Independent face normals keep the split planes crisp at a distance.
-function face(s,a,b,c){
- const normal=norm(cross(sub(b.p,a.p),sub(c.p,a.p)));
- for(const v of [a,b,c])s.data.push(...v.p,...normal,...v.c);
-}
-
+// A standing block between the joints of the rock or the crevasses of the ice: upright sides that lean
+// together, a top tilted to one side with a shoulder broken off it, and what snow those can hold.
 function crag(s,stone,x,z,rx,rz,top,lean,slope,phase){
- const palette=stone?granite:ice;
- // Each ring carries height, width and the material of the exposed seam.
- // The snow overhangs the steep face and turns up into a rounded cornice.
- const rings=stone?
-  [[-3.3,1.1,0],[top*.27,1,2],[top*.54,.86,1],[top*.57,.92,3],
-   [top*.82,.77,2],[top,.60,4],[top+.06,.68,5],[top+.31,.55,6],[top+.49,.28,6]]:
-  [[-3.3,1.09,0],[top*.27,1,1],[top*.64,.92,2],[top*.69,.93,3],
-   [top,.80,4],[top+.04,.90,5],[top+.32,.78,6],[top+.5,.40,6]];
- const n=9,points=[];
+ const palette=stone?granite:ice,n=6,planes=[],rnd=k=>.5+.5*Math.sin(phase*7.3+k*2.9);
+ const side=(azimuth,upright,reach,tone)=>planes.push(...joints([x,z,[azimuth,upright,reach,tone]]));
  for(let i=0;i<n;i++){
-  const a=(i+.23*Math.sin(i*7+phase))*Math.PI*2/n;
-  const r=.95+.09*Math.sin(phase+i*2.8);
-  const dx=Math.sin(a)*rx*r,dz=Math.cos(a)*rz*r;
-  const lip=dx*slope+Math.sin(phase+a*3)*.14+.12*Math.cos(a*2);
-  const fissure=Math.cos(i*2.3+phase);
-  points.push(rings.map(([y,width,band],j)=>{
-   const t=Math.max(0,Math.min(1,y/top)),cap=band>=5;
-   const split=cap?1:1+.055*Math.sin(j*3.2+phase+i);
-   const cx=x+lean*t+dx*width*split;
-   const cy=y+lip*t*width+(cap?0:.07*Math.sin(a+j));
-   const cz=z+dz*width*split+(cap?.09:0);
-   const material=cap?(band===5?blueSnow:snow):palette[band];
-   // The vertical blue joints stay legible through the glacier's strata.
-   const c=cap?material:blend(tint(material,.97+.09*fissure),palette[0],
-    fissure<-.72?(stone?.34:.57):0);
-   return {p:[cx,cy,cz],c};
-  }));
+  const azimuth=(i+.42*Math.sin(i*7+phase))*360/n,a=azimuth*Math.PI/180,sway=Math.atan(lean*Math.sin(a)/top)*180/Math.PI;
+  side(azimuth,2+6*rnd(i)-sway,(.92+.10*Math.sin(phase+i*2.8))/Math.hypot(Math.sin(a)/rx,Math.cos(a)/rz),rnd(i+9));
  }
- const summit={p:[x+lean,top+.56,z+.09],c:snow};
- for(let i=0;i<n;i++){
-  const column=points[i],next=points[(i+1)%n];
-  for(let j=1;j<rings.length;j++){
-   face(s,column[j-1],next[j-1],column[j]);
-   face(s,column[j],next[j-1],next[j]);
-  }
-  face(s,column.at(-1),next.at(-1),summit);
- }
+ const tilt=Math.atan(Math.abs(slope)*.9)*180/Math.PI,fall=slope>0?-90:90,shift=lean*(slope>0?-1:1)*Math.sin(tilt*Math.PI/180);
+ side(fall+34*(rnd(20)-.5),90-tilt,top+shift,.9);
+ // The shoulder: a facet that takes the uppermost corner off, level enough to hold snow of its own.
+ const a=(fall+180+50*(rnd(21)-.5))*Math.PI/180,e=(44+12*rnd(22))*Math.PI/180,c=Math.cos(e),reach=.52/Math.hypot(Math.sin(a)/rx,Math.cos(a)/rz);
+ planes.push({n:[Math.sin(a)*c,Math.sin(e),Math.cos(a)*c],d:(x+lean+Math.sin(a)*reach)*Math.sin(a)*c+(top+Math.abs(slope)*rx*.35)*Math.sin(e)+(z+Math.cos(a)*reach)*Math.cos(a)*c,tone:.7});
+ s.stone(hew([...chipped(planes,400+phase,3,.34),{n:[0,-1,0],d:3.3}]).filter(f=>f.n[1]>-.9),{edge:.09,paint:(p,f,worn)=>{
+  const q=ease(-3.3,top*1.05,p[1])*palette.length*.98-.4+f.tone*.9-.45+worn*.35,k=Math.max(0,Math.min(palette.length-1.001,q)),i=Math.floor(k);
+  return blend(palette[i],palette[i+1],k-i);
+ }});
+ snowcap(s,planes,{seed:phase,thick:.27,bare:.05,around:18,tones:[blueSnow,snow]});
 }
 
 function drift(s,x,y,z,w,d,h){

@@ -1,14 +1,16 @@
 // Trees, boulders and deadfall under a winter's snow. Shapes are built once at
 // start-up and instanced across the mountain.
 import {hash,mix,biomeBlend} from './world.js';
-import {Sculpt,blend,ease} from './sculpt.js';
+import {Sculpt,blend,ease,hew} from './sculpt.js';
+import {norm,dot} from './math.js';
 
 const TAU=Math.PI*2,GOLDEN=TAU*.381966;
 export const SNOW=[.935,.955,.975],SNOW_SHADE=[.83,.895,.955];
+// What lies on the ground has the tone of the slope around it.
+const DRIFT=[.940,.948,.955];
 export const NEEDLE=[.215,.332,.258],NEEDLE_DEEP=[.100,.165,.142];
 export const BARK=[.44,.35,.285],BARK_DARK=[.27,.215,.185];
 const NEEDLE_TIP=[.350,.470,.318],HEART=[.82,.68,.49],RING=[.66,.50,.34];
-const ROCK=[.52,.53,.55],ROCK_DARK=[.36,.37,.41];
 
 // The conifers of the mountain by habit of growth: height and reach in metres,
 // where the crown starts and how fast it tapers; how many whorls of how many
@@ -138,64 +140,86 @@ export function conifer(kind,level=0){
  s.lathe([.02,.3,.62,.93].map((q,j)=>[reach(q)*(f.gaps?.07:.12)*(j%2?1:.8)+.02,foot+.10+(crown-foot-.16)*q]),null,{around:[7,6,4][level],warp:bent,paint:()=>NEEDLE_DEEP.map(v=>v*.8)});
  if(!f.broken&&level<2)s.lathe([[.065,0],[.04,.28],[0,.58]],null,{base:[0,h-.50,0],around:level?4:6,warp:bent,paint:(p,v)=>blend(NEEDLE,SNOW,v<.3?.9:.1)});
  // Snow drifts up round the foot and runs out level. The young stand in it to their waists.
- const heap=f.young?.92:.60,rise=f.young?.36:.13;
- if(level<2)s.lathe([[heap*1.42,f.young?-.74:-.42],[heap*1.12,f.young?-.26:-.17],[heap*.76,rise*.30],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>SNOW});
+ const heap=f.young?.76:.60,rise=f.young?.30:.12;
+ if(level<2)s.lathe([[heap,-.19],[heap*.80,-.05],[heap*.52,rise*.55],[heap*.24,rise*.92],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>DRIFT});
  const mesh=new Float32Array(size+s.data.length);mesh.set(out.subarray(0,size));mesh.set(s.data,size);return mesh;
 }
 // The six kinds the generator plants, near or, with `lod`, in outline.
 export const spruce=(variant,lod=false)=>conifer(variant,lod?2:0);
 
-// Granite breaks along its joints. A boulder is the ellipsoid it weathers
-// toward, cut by planes: `near` decides how crisp their edges are. Returns the
-// distance, the outward normal and the tone of the face met in a direction.
-function granite(seed,count){
- const rnd=(i,k)=>hash(i,k,seed),planes=[];
- for(let i=0;i<count;i++){
-  const a=(i+.55*rnd(i,1))/count*TAU,up=-.12+.62*rnd(i,2),c=Math.sqrt(1-up*up);
-  planes.push([Math.cos(a)*c,up,Math.sin(a)*c,.80+.17*rnd(i,3),rnd(i,4)]);
- }
- // One broad face slopes away on top, with a lower shoulder beside it.
- const a=rnd(1,8)*TAU;
- planes.push([Math.cos(a)*.24,.97,Math.sin(a)*.24,.80,.75],[-Math.cos(a+.5)*.62,.78,-Math.sin(a+.5)*.62,.84,.35]);
- return (d,crisp)=>{
-  let sum=Math.pow(1/1.13,crisp),tone=0,weight=0;const n=d.map(v=>v*sum);
-  for(const [x,y,z,h,t] of planes){
-   const k=(d[0]*x+d[1]*y+d[2]*z)/h;if(k<=0)continue;
-   const w=Math.pow(k,crisp);sum+=w;weight+=w;tone+=w*t;const g=w/k/h;n[0]+=x*g;n[1]+=y*g;n[2]+=z*g;
-  }
-  return {r:Math.pow(sum,-1/crisp),n,tone:weight?tone/weight:.5};
- };
-}
-// Snow lies on whatever faces the sky, thick enough to round the edges and to
-// break off cleanly where the stone steepens. The rock stays bare beneath it.
-function stone(s,[ox,oz],[rx,ry,rz],seed,lod){
- const face=granite(seed,7),mid=ry*.50,squash=n=>{const v=[n[0]/rx,n[1]/ry,n[2]/rz],e=Math.hypot(...v);return v.map(x=>x/e)};
- const at=d=>{const f=face(d,lod?14:26),y=mid+d[1]*f.r*ry;return {p:[ox+d[0]*f.r*rx,Math.max(-.16,y),oz+d[2]*f.r*rz],n:squash(f.n),tone:f.tone}};
- const depth=d=>{const n=squash(face(d,7).n);return .17*ease(.44,.86,n[1]+.13*Math.sin(d[0]*5.3+seed)*Math.sin(d[2]*4.7+seed*2))-.045};
- const grid=(nu,nv,from,to,point)=>{
-  const dir=(i,j)=>{const t=from+(to-from)*j/nv,a=(i%nu)/nu*TAU;return [Math.sin(t)*Math.cos(a),-Math.cos(t),Math.sin(t)*Math.sin(a)]},rows=[];
-  for(let j=0;j<=nv;j++){const row=[];for(let i=0;i<nu;i++)row.push(point(dir(i,j)));row.push(row[0]);rows.push(row)}
-  const put=v=>s.data.push(...v.p,...v.n,...v.c);
-  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=rows[j],w=rows[j+1];put(q[i]);put(w[i+1]);put(q[i+1]);put(q[i]);put(w[i]);put(w[i+1])}
- };
- grid(lod?12:26,lod?7:14,Math.PI*.26,Math.PI,d=>{
-  const v=at(d),snow=depth(d),wet=ease(.42,.02,v.p[1]);
-  let c=blend(ROCK_DARK,ROCK,.15+.85*v.tone);c=blend(c,ROCK_DARK.map(x=>x*.72),Math.max(wet*.75,lod?0:.6*ease(-.045,.0,snow)));
-  return {...v,c:lod?blend(c,SNOW,.5+snow*9):c};
- });
- if(lod)return;
- // The blanket: where it runs thinner than nothing it is under the stone.
- grid(24,7,Math.PI*.42,Math.PI,d=>{
-  const v=at(d),deep=depth(d),e=.02,bump=[d,[d[0]+e,d[1],d[2]],[d[0],d[1],d[2]+e]].map(q=>{const l=Math.hypot(...q),u=q.map(x=>x/l),w=at(u);return [w.p[0]+u[0]*deep*.35,w.p[1]+depth(u),w.p[2]+u[2]*deep*.35]});
-  const a=bump[1].map((x,q)=>x-bump[0][q]),b=bump[2].map((x,q)=>x-bump[0][q]),n=[b[1]*a[2]-b[2]*a[1],b[2]*a[0]-b[0]*a[2],b[0]*a[1]-b[1]*a[0]],m=Math.hypot(...n)||1,soft=n.map((x,q)=>(n[1]<0?-x:x)/m*.7+[0,.42,0][q]),l=Math.hypot(...soft);
-  return {p:bump[0],n:soft.map(x=>x/l),c:blend(SNOW_SHADE,SNOW,ease(.0,.10,deep))};
+// Granite parts along flat joints, so a rock here is what a few planes leave standing. Each plane is
+// [azimuth, lean, reach, tone]: azimuth in degrees from straight down the trail, lean from upright (0)
+// to level (90), and reach how far it stands out at the level of the ground or, for a top, its height
+// over the middle. Planes over 40 degrees hold snow.
+const DEG=Math.PI/180,HOLDS=Math.sin(40*DEG);
+export function joints([ox,oz,...planes],flip=1){
+ return planes.map(([azimuth,lean,reach,tone=.5])=>{
+  const c=Math.cos(lean*DEG),n=[Math.sin(azimuth*DEG)*c*flip,Math.sin(lean*DEG),Math.cos(azimuth*DEG)*c];
+  return {n,tone,d:reach*(lean<60?c:n[1])+n[0]*ox*flip+n[2]*oz};
  });
 }
-// Four boulders. Seen from the trail they are as wide as they are to hit.
-export function boulder(variant,lod=false){
- const s=new Sculpt(),v=variant%4;
- stone(s,[[0,0],[.02,.03],[0,0],[-.14,.05]][v],[[.98,1.06,.86],[1.02,.94,.92],[.90,1.26,.88],[.80,1.10,.86]][v],611+v*37,lod);
- if(v===3)stone(s,[.62,-.10],[.44,.58,.56],733,lod);
+// Frost has knocked a few corners off.
+export function chipped(planes,seed,count,size){
+ const corners=[],rnd=(i,k)=>hash(i,k,seed);
+ for(const f of hew(planes))for(const p of f.loop)if(p[1]>.2&&corners.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])>.02))corners.push(p);
+ const picked=corners.map((p,i)=>[rnd(i,1),p]).sort((a,b)=>a[0]-b[0]).slice(0,count);
+ return [...planes,...picked.map(([,p],i)=>{
+  const n=norm(planes.reduce((m,f)=>Math.abs(dot(f.n,p)-f.d)<.004?m.map((v,k)=>v+f.n[k]*(.5+rnd(i*3+k,2))):m,[0,.1,0]));
+  return {n,d:dot(n,p)-size*(.45+.9*rnd(i,3)),tone:.2+.8*rnd(i,4),chip:1};
+ })];
+}
+// Snow lies over the faces of a block that look to the sky as one soft sheet. It breaks off thick where
+// the stone falls away, here drawn back from the edge, there hanging over it, and where a face runs
+// down to the drift on the ground it runs on into that.
+export function snowcap(s,planes,{seed=1,thick=.10,bare=.03,ground=()=>-99,lod=false,around=lod?9:24,tones=[SNOW_SHADE,SNOW]}={}){
+ const solid=planes.filter(f=>!f.chip),beds=solid.filter(f=>f.n[1]>HOLDS),walls=solid.filter(f=>f.n[1]<=HOLDS),over=(f,x,z)=>(f.d-f.n[0]*x-f.n[2]*z)/f.n[1];
+ const top=(x,z)=>Math.min(...beds.map(f=>over(f,x,z))),soft=(a,b,k)=>Math.max(a,b)+Math.log(1+Math.exp(-k*Math.abs(a-b)))/k;
+ const round=(x,z)=>beds.map(f=>over(f,x,z)).reduce((a,b)=>-soft(-a,-b,16)),lies=(x,z)=>{const y=top(x,z);return walls.every(f=>f.n[0]*x+f.n[1]*y+f.n[2]*z<f.d)},open=(x,z)=>top(x,z)+thick>ground(x,z)-.10;
+ // The middle of the sheet, then how far it reaches from there in every direction.
+ const at=hew([...planes,{n:[0,-1,0],d:.25}]).filter(f=>f.n[1]>HOLDS&&!f.chip).flatMap(f=>f.loop),span=k=>{const all=at.map(p=>p[k]),a=Math.min(...all);return i=>a+(Math.max(...all)-a)*(i+.5)/16};
+ let cx=0,cz=0,count=0;const X=Array.from({length:16},(_,i)=>span(0)(i)),Z=Array.from({length:16},(_,i)=>span(2)(i));
+ for(const x of X)for(const z of Z)if(lies(x,z)&&top(x,z)>ground(x,z)){cx+=x;cz+=z;count++}
+ if(!count)return;cx/=count;cz/=count;
+ const rays=Array.from({length:around},(_,i)=>{
+  const a=i/around*TAU,x=Math.cos(a),z=Math.sin(a),inside=r=>lies(cx+x*r,cz+z*r)&&open(cx+x*r,cz+z*r);let near=0,far=.12;
+  while(far<4&&inside(far)){near=far;far+=.12}
+  for(let k=0;k<6;k++){const m=(near+far)/2;if(inside(m))near=m;else far=m}
+  return {x,z,a,r:near,foot:lies(cx+x*(near+.01),cz+z*(near+.01))?1:0};
+ });
+ const rows=lod?[[0,1],[.70,1],[1,-.3]]:[[0,1],[.42,1],[.74,1],[.90,.95],[.97,.72],[1,.24],[.985,-.45]],last=rows.length-1;
+ s.surface(around,last,(u,v,i,j)=>{
+  const q=rays[i%around],[t,h]=rows[j],r=Math.max(.06,q.r-(1-q.foot)*(bare+.045*(Math.sin(q.a*3+seed)+.6*Math.sin(q.a*5+seed*2.1)))),x=cx+q.x*r*t,z=cz+q.z*r*t,low=ground(x,z);
+  const y=q.foot?soft(round(x,z)+thick*1.15,low,14)-(j===last?.07:0):soft(round(x,z)+thick*h,low,14)-(low>round(x,z)-.12&&j===last?.09:0);
+  return {p:[x,y,z],out:[0,1,0],c:blend(tones[0],tones[1],q.foot||j<last-1?1:.35)};
+ });
+}
+// Wind has packed a drift against the uphill side of a rock and scoured a hollow round the rest of it,
+// with a low rim beyond. All of it runs out level with a slope that falls by `fall` in a metre.
+const drifted=fall=>(x,z)=>{
+ const r=Math.hypot(x,z),a=Math.abs(Math.atan2(x,-z)),rim=1.12+.10*Math.max(0,a-1.2);
+ return -fall*z+.40*(1-ease(.75,2.0,a))*Math.exp(-Math.max(0,r-.62)/.42)+(fall<.3?.12-.05*ease(2.0,3.0,a):.10*(1-ease(1.7,2.3,a)))*ease(.8,1.5,a)*Math.exp(-(((r-rim)/.20)**2))-.03-.36*ease(1.35,1.86,r);
+};
+// Four boulders, each one block or a few that split from it: a whaleback with a broken face, a stone
+// frost has parted in two, a ridge with a shoulder, and a low cluster. At the ground they fill the
+// circle that stops a rider, and they stand about as high as each other.
+const BOULDERS=[
+ [[0,0,[6,7,.77,.40],[-28,10,.80,.65],[58,12,.79,.85],[112,22,.79,.20],[150,34,.86,.55],[-62,16,.78,.95],[-122,28,.81,.45],[184,51,.92,.75],[172,78,.80,.60]],[-.27,.30,[-14,9,.36,.70],[-50,11,.35,.50],[-82,15,.32,.30],[72,8,.30,.5],[180,10,.4,.5],[-32,76,.36,.60]]],
+ [[-.18,-.02,[-8,5,.76,.35],[84,3,.28,.10],[-48,9,.68,.65],[-84,14,.62,.90],[-138,28,.70,.40],[176,46,.93,.70],[-150,75,.81,.60]],[.40,.04,[-98,2,.20,.10],[92,15,.42,.30],[50,11,.50,.80],[8,8,.68,.55],[126,26,.52,.65],[160,38,.78,.45],[62,73,.58,.70]]],
+ [[.02,-.04,[-28,4,.79,.30],[18,10,.76,.70],[-88,18,.79,.90],[-150,42,.86,.55],[132,50,.92,.80],[172,46,.84,.40],[92,30,.82,.35],[62,18,.74,.45],[128,74,.79,.60]],[.24,.24,[18,8,.48,.75],[-22,8,.46,.35],[80,15,.52,.25],[46,10,.50,.50],[-66,5,.40,.55],[170,10,.5,.5],[24,79,.47,.65]]],
+ [[-.24,-.12,[-12,8,.64,.40],[-52,12,.60,.75],[74,14,.44,.85],[134,28,.66,.30],[-172,46,.78,.70],[-132,28,.62,.50],[-90,14,.56,.95],[-168,74,.83,.60]],[.40,.02,[24,10,.50,.75],[88,17,.42,.25],[126,26,.52,.80],[160,40,.76,.55],[-85,8,.36,.40],[122,75,.58,.65]],[.03,.48,[8,12,.31,.90],[-36,16,.36,.55],[-76,18,.38,.35],[62,14,.38,.60],[180,20,.3,.5],[35,77,.37,.7]]]
+];
+const GRANITE=[.550,.538,.516],GRANITE_DARK=[.405,.412,.430];
+export function boulder(variant,lod=false,{flip=1,steep=false}={}){
+ const s=new Sculpt(),v=variant%4,ground=drifted(steep?.5:.17);
+ BOULDERS[v].forEach((block,i)=>{
+  const planes=joints(block,flip),floor={n:[0,-1,0],d:steep?1.05:.55},cut=lod?planes:chipped(planes,811+v*17+i,i?2:4,i?.05:.08);
+  s.stone(hew([...cut,floor]).filter(f=>f.n[1]>-.9),{edge:lod?0:.028,paint:(p,f,worn)=>blend(GRANITE_DARK,GRANITE,f.tone).map(c=>c*(1-.45*ease(.45,-.35,p[1]))*(1+.08*worn))});
+  snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,bare:i?.01:.025,ground,lod,around:lod?i?7:9:i?16:26});
+ });
+ s.surface(lod?11:30,lod?3:6,(u,t,i,j)=>{
+  const a=u*TAU,r=(lod?[.50,.86,1.24,1.86]:[.46,.66,.84,1.03,1.24,1.50,1.86])[j],x=r*Math.sin(a),z=r*Math.cos(a);
+  return {p:[x,ground(x,z),z],out:[0,1,0],c:DRIFT};
+ });
  return s.finish();
 }
 
@@ -213,7 +237,7 @@ export function fallenLog(variant,lod=false){
  });
  // The sawn or torn faces, a little proud of the bark so that their edge is crisp.
  for(const end of [-1,1])s.surface(around,lod?1:3,(u,t)=>{const angle=u*TAU,r=girth(end*half)*.93*t;return {p:[bend(end*half)+r*Math.cos(angle),y0(end*half)+r*Math.sin(angle),end*(half+.012)],out:[0,0,end],c:blend(RING,HEART,.45+.55*Math.sin(t*15))}});
- const deep=(u,z)=>(.15*(1-Math.abs(u)**2.6)*ease(-.35,.25,Math.sin(z*1.45+seed*1.7)+.55*Math.sin(z*3.3+seed)+.35)-.035)*ease(half+.02,half-.16,Math.abs(z));
+ const deep=(u,z)=>(.15*(1-Math.abs(u)**2.6)*ease(-.35,.25,Math.sin(z*1.45+seed*1.7)+.55*Math.sin(z*3.3+seed)+.35)-.035)*ease(half+.02,half-.16,Math.abs(z))-.03*ease(half-.16,half,Math.abs(z));
  s.surface(lod?4:7,lod?8:20,(u,t)=>{
   const w=u*2-1,z=(t*2-1)*half,over=w*1.12+.12*Math.sin(z*1.7+seed),r=girth(z)+deep(w,z);
   return {p:[bend(z)+r*Math.sin(over),y0(z)+r*Math.cos(over),z],out:[Math.sin(over)*.6,1,0],c:blend(SNOW_SHADE,SNOW,ease(-.01,.07,deep(w,z)))};
