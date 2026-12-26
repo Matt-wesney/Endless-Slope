@@ -1,6 +1,0 @@
-{
- "scenes": [
-  "(classic|alpine)-(?!bench|translated).*"
- ],
- "options": {}
-}
