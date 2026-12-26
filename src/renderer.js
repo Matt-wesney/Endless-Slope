@@ -362,7 +362,7 @@ export class Renderer{
     };
     const metres=travel*(.35+.65*speed)*(1+.9*torn);
     if(work>.05){
-     emit(metres*work*(ice?4:pow?60:52),()=>fling('mist',ice?6:12.5,pow?1.15:1.0,.68,pow?.68:.54,pow?.145:.115));
+     emit(metres*work*(ice?4:pow?60:52),()=>fling('mist',ice?6:15,pow?1.25:1.15,.70,pow?.76:.62,pow?.17:.14));
      emit(metres*work*(ice?18:pow?24:34),()=>fling(ice?'ice':'grain',ice?7:14.5,ice?.6:.85,.76,ice?.42:.50,ice?.026:.022));
      emit(metres*work*(ice?.2:pow?6:3),()=>fling('dust',6.5,pow?1.0:.85,.46,pow?1.6:1.2,pow?.32:.22));
      emit(metres*work*(ice?.9:.35)*(.3+flow),()=>fling('glint',9,.7,.70,.5,.022));
@@ -485,7 +485,7 @@ export class Renderer{
    if(p.kind==='grain'||p.kind==='ice'||p.kind==='powder'){
     // Grit is a shade darker than the snow it flies over, or it would vanish.
     const [size,turn,thin]=smear(p.vx,p.vy,p.vz,p.size,.0045),glass=p.kind==='ice';
-    soft.set([p.x,p.y,p.z,size,...(glass?[.80,.93,1]:tint),Math.min(1,age*3)*.92,POWDER+(glass?.36:.13),turn,thin,0],s);s+=SPRITE;continue;
+    soft.set([p.x,p.y,p.z,size,...(glass?[.80,.93,1]:tint),Math.min(1,age*3)*.85,POWDER+(glass?.36:.20),turn,thin,0],s);s+=SPRITE;continue;
    }
    const smoke=p.kind==='smoke';
    soft.set([p.x,p.y,p.z,p.size*1.45,...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),fade*(smoke?.24:.17),POWDER+.40,p.turn,smoke?1:.38,smoke?.9:1],s);s+=SPRITE;
@@ -502,7 +502,7 @@ export class Renderer{
   }
   for(const m of this.activeMarkers){
    const pulse=.72+.28*Math.sin(time*2.6+m[3]*2.1+m[2]*.3),power=1.05*pulse/exposure;
-   soft.set([m[0],m[1],m[2],.62,1.0*power,.64*power,.24*power,.16+.50*lamps,HALO,0,1,.6],s);s+=SPRITE;
+   soft.set([m[0],m[1],m[2],.62,1.0*power,.64*power,.24*power,.62*Math.pow(lamps,.7),HALO,0,1,.6],s);s+=SPRITE;
   }
   if(headlamp?.glow>0){const power=1.3/exposure;soft.set([...headlamp.at,.42,1.0*power,.79*power,.53*power,.75*headlamp.glow,HALO,0,1,.3],s);s+=SPRITE}
   return {soft:soft.subarray(0,s),glow:glow.subarray(0,k)};

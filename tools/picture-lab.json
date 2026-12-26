@@ -1,20 +1,16 @@
 {
  "scenes": [
   "(classic|alpine)-granite-(day|golden)",
-  "classic-auto-(rose|dusk)",
-  "classic-ride-(carve|skid|land|carve-night)",
-  "alpine-ride-(carve|skid)",
-  "alpine-meadow-day",
-  "classic-close-(carve|land)"
+  "alpine-granite-day-2x",
+  "classic-auto-(rose|flurry)"
  ],
  "options": {},
  "variants": [
   {"name": "a", "edits": []},
   {"name": "b", "edits": [
-   ["src/shaders.js", "const vec2 BED=vec2(.019,.047);", "const vec2 BED=vec2(.027,.062);"],
-   ["src/shaders.js", "*512.0+1e-3),2.4)", "*512.0+1e-3),1.5)"],
-   ["src/shaders.js", "(flank.rg*2.0-1.0)*vec2(.42,.20)", "(flank.rg*2.0-1.0)*vec2(.18,.09)"],
-   ["src/renderer.js", "fling('mist',ice?6:12.5,pow?1.15:1.0,.68,pow?.68:.54,pow?.145:.115)", "fling('mist',ice?6:15.5,pow?1.3:1.2,.70,pow?.76:.64,pow?.175:.15)"]
+   ["src/shaders.js", "const float STAIR=4.8;", "const float STAIR=6.6;"],
+   ["src/shaders.js", "*2.4-.70+filled", "*3.2-.9+filled"],
+   ["src/shaders.js", "drifted=(chip.a-.5)*3.0+(wind.a-.5)*1.6", "drifted=(chip.a-.5)*4.6+(wind.a-.5)*2.4"]
   ]}
  ]
 }

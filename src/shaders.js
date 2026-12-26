@@ -344,13 +344,18 @@ vec2 sunShadow(float ground){
 #endif
  return vec2(mix(beyond,tent3(uShadow0,size,at,tilt),near),30.0);
 }
-// One slab of a granite wall: its relief (slope along and up the wall, height)
-// and how much snow it holds (w). Snow lies wherever the relief turns toward the
-// sky, fills slabs that have broken out, and closes over the rock as it eases.
-const vec2 BED=vec2(.019,.047);
-vec4 slabAt(int slab,vec2 wall,float lod,float stone){
- float own=hash12(ivec2(slab,17));vec4 t=cragSoft(wall*BED+own*vec2(3.1,1.7),lod);t.rg=t.rg*2.0-1.0;
- return vec4(t.rgb,-t.g*1.25+(.42-t.b)*.45+(1.0-stone)*1.2+smoothstep(.76,.82,own)*.75);
+// One slab of a granite wall at this height: a stair of ledges, no two alike,
+// each with its own load of snow. Returns how bare the rock is, how many metres
+// the snow lies below, how far above the next lip is, and a number for the step.
+const float STAIR=4.8;
+vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec2 blur){
+ float own=hash12(ivec2(slab,17)),up=wall.y/STAIR+own*9.0,k=floor(up),u=up-k,cut=.30+.42*hash12(ivec2(slab*7+3,int(k)));
+ float upper=step(cut,u),low=upper*cut,over=(u-low)*STAIR,under=(low+mix(cut,1.0-cut,upper)-u)*STAIR;int id=int(k)*2+int(upper);
+ // Some slabs have broken out and left a gully, and snow closes over the rock
+ // wherever the wall eases.
+ float filled=(1.0-stone)*3.6+smoothstep(.77,.82,own)*2.8,lies=hash12(ivec2(slab*13+5,id))*2.4-.70+filled+drift-over;
+ float snow=smoothstep(-blur.x,blur.x,lies)*mix(smoothstep(0.0,blur.x,over),1.0,smoothstep(.7,2.0,filled));
+ return vec4(1.0-mix(snow,clamp(.26+filled*.4,0.0,1.0),blur.y),-lies,under,hash12(ivec2(slab*13+11,id)));
 }
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
@@ -479,26 +484,28 @@ void main(){
    if(uMountain>.5&&!room){
     // Granite stands in slabs some ten metres across, each with its own tone and
     // its own lean, parted by joints that run down the wall.
-    vec2 wall=plate+vec2((swell.a-.5)*9.0+(wind.a-.5)*1.7,(swell.a-.5)*4.0);
+    vec2 wall=plate+vec2((swell.a-.5)*8.0+(wind.a-.5)*.7,(swell.a-.5)*3.6+(wind.a-.5)*.5);
     float cell=floor(wall.x/9.5);int slab=int(cell);
     float joint=wall.x-(cell+.22+.56*hash12(ivec2(slab,71)))*9.5;if(joint>0.0)slab++;
-    float own=hash12(ivec2(slab,17)),lod=max(log2(max(plateFoot.x*BED.x,plateFoot.y*BED.y)*512.0+1e-3),2.4),blur=.03+.45*plateFoot.y,close=abs(joint)/max(plateFoot.x,1e-3);
-    vec4 block=slabAt(slab,wall,lod,stone);float bare=1.0-smoothstep(.15-blur,.15+blur,block.w);
+    const vec2 GRAIN=vec2(.061,.083);float own=hash12(ivec2(slab,17)),near_=abs(joint)/max(plateFoot.x,1e-3);
+    vec4 chip=cragGrad(wall*GRAIN+own*vec2(1.3,2.9),plateX*GRAIN,plateY*GRAIN);vec2 rough=chip.rg*2.0-1.0,blur=vec2(.03+.7*plateFoot.y,smoothstep(.35,1.0,plateFoot.y));
+    float drifted=(chip.a-.5)*3.0+(wind.a-.5)*1.6;
+    vec4 rise=slabAt(slab,wall,drifted,stone,blur);float bare=rise.x;
     // Where two slabs meet inside one pixel, both of them show.
-    if(close<1.0)bare=mix(.5*(bare+1.0-smoothstep(.15-blur,.15+blur,slabAt(joint>0.0?slab-1:slab+1,wall,lod,stone).w)),bare,close);
-    const vec2 GRAIN=vec2(.083,.11);vec4 chip=cragGrad(wall*GRAIN+own*vec2(1.3,2.9),plateX*GRAIN,plateY*GRAIN);
-    float row=wall.y/8.0+own*7.0,tone=mix(hash12(ivec2(slab,31+int(floor(row)))),hash12(ivec2(slab,32+int(floor(row)))),smoothstep(.3,.7,fract(row)));
-    vec3 rock=mix(vec3(.080,.092,.112),vec3(.275,.278,.280),tone)*mix(vec3(1.0),vec3(1.18,1.0,.80),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.6);
-    // Dark in cracks and hollows, along the joints, and right under the snow.
-    rock*=(.50+1.10*block.z)*(.66+.75*chip.b);
+    if(near_<1.0)bare=mix(.5*(bare+slabAt(joint>0.0?slab-1:slab+1,wall,drifted,stone,blur).x),bare,near_);
+    float tone=.55*own+.45*rise.w;
+    vec3 rock=mix(vec3(.105,.118,.138),vec3(.335,.338,.340),tone)*mix(vec3(1.0),vec3(1.14,1.0,.84),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.6);
+    // Dark in cracks, along the joints, under each lip and close above the snow.
+    rock*=.42+1.35*chip.b;
     rock*=1.0-.62*(1.0-smoothstep(.06,.06+max(.13,plateFoot.x),abs(joint)))*(1.0-smoothstep(.5,2.0,plateFoot.x));
-    rock*=1.0-.42*smoothstep(-.12,.15,block.w);
+    rock*=1.0-(.50*(1.0-smoothstep(.05,.55,rise.z))+.22*(1.0-smoothstep(0.0,.5,rise.y)))*(1.0-blur.y);
     float held=smoothstep(0.0,.12,stone)*(1.0-ice),outcrop=bare*held;
     albedo=mix(mix(albedo,vec3(.86,.885,.90),held),rock,outcrop);
     snow=max(snow,held)*(1.0-outcrop);
-    vec3 outward=normalize(vec3(face.x,1e-4,face.z)),strike=vec3(.215,0.0,.977);vec2 rough=chip.rg*2.0-1.0;
-    vec3 riser=normalize(outward+strike*((hash12(ivec2(slab,41))-.5)*1.1-block.x*1.3-rough.x*.5)+vec3(0.0,.42-block.y*.9-rough.y*.35,0.0));
-    cliff=mix(normalize(vec3(face.x*.6,1.0,face.z*.6)-strike*block.x*.35),riser,outcrop);cliffs=held*max(outcrop,.75*smoothstep(.15,.5,stone));
+    // Every step is steep and faces a little its own way.
+    vec3 outward=normalize(vec3(face.x,1e-4,face.z)),strike=vec3(.215,0.0,.977);
+    vec3 riser=normalize(outward+strike*((own-.5)*.7+(rise.w-.5)*.6-rough.x*.75)+vec3(0.0,.42-rough.y*.55,0.0));
+    cliff=mix(normalize(vec3(face.x*.6,1.0,face.z*.6)),riser,outcrop);cliffs=held*max(outcrop,.75*smoothstep(.15,.5,stone));
    }else{
     // The lodge's authored stone and paving keep their original treatment.
     float local=float(uKind<.5),grain=mix(.045,.33,local);
@@ -870,7 +877,7 @@ void main(){
  // the rest of its own cloud.
  vLit=min(aShape.x*2.0408,1.0);
  // At night the spray also catches the lamp of the rider who throws it.
- vec3 off=aPosition.xyz-uHeadlamp.xyz;vLamp=uHeadlamp.w>0.0?uHeadlamp.w*max(beam(off),.55*exp(-dot(off,off)*.12)):0.0;
+ vec3 off=aPosition.xyz-uHeadlamp.xyz;vLamp=uHeadlamp.w>0.0?uHeadlamp.w*max(beam(off),.80*exp(-dot(off,off)*.12)):0.0;
  // Spray hangs in the light: it glows in the sun and goes blue in the shade.
  vec3 l=(uLightVP0*vec4(aPosition.xyz,1.0)).xyz*.5+.5;vSun=1.0;
  if(l.x>.004&&l.x<.996&&l.y>.004&&l.y<.996&&l.z>0.0&&l.z<1.0){
