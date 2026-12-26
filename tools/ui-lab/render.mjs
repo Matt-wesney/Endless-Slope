@@ -14,7 +14,7 @@ const browser=await chromium.launch({channel:'chrome'}),only=(process.env.ONLY||
 const font='node_modules/@fontsource-variable/signika/';
 await copyFile(font+'files/signika-latin-wght-normal.woff2','assets/ui/signika.woff2');await copyFile(font+'LICENSE','assets/ui/signika-license.txt');
 {const page=await browser.newPage();await page.goto(url+'docs/readme/rider.png');
- for(const [name,file,x,y,size] of [['finn','rider',565,206,176],['mira','female-rider',565,206,176]]){
+ for(const [name,file,x,y,size] of [['finn','rider',556,222,180],['mira','female-rider',556,222,180]]){
   const data=await page.evaluate(async([src,x,y,size])=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(i,x,y,size,size,0,0,128,128);return c.toDataURL('image/webp',.88)},['/docs/readme/'+file+'.png',x,y,size]);
   await writeFile('assets/ui/'+name+'.webp',Buffer.from(data.split(',')[1],'base64'));
  }
@@ -54,10 +54,10 @@ async function open([view,width,height,touch],store={},settings={}){
 }
 const best={'endless-slope.best':4310,'endless-slope.park':9240,'endless-slope.goals':{set:5,done:[0]},'endless-slope.daily':{'2026-12-26':{distance:1204,score:5210,gear:'board'}}};
 const flows={
- async home(v){const p=await open(v);await p.ready();await p.shot('home-first',2300);await p.click('#settings');await p.shot('settings');await p.locator('#settings-panel .scroll').evaluate(e=>e.scrollTop=9999);await p.shot('settings-end');await p.click('#done-settings');await p.click('#help');await p.shot('help');await p.locator('#help-panel .scroll').evaluate(e=>e.scrollTop=430);await p.shot('help-more');await p.click('#done-help');await p.click('#camp-view');await p.shot('walk');await p.done()},
+ async home(v){const p=await open(v);await p.ready();await p.shot('home-first',2300);await p.keyboard.press('Tab');await p.keyboard.press('Tab');await p.shot('focus',300);await p.hover('#daily');await p.shot('hover',300);await p.click('#settings');await p.shot('settings');await p.locator('#settings-panel .scroll').evaluate(e=>e.scrollTop=9999);await p.shot('settings-end');await p.click('#done-settings');await p.click('#help');await p.shot('help');await p.locator('#help-panel .scroll').evaluate(e=>e.scrollTop=430);await p.shot('help-more');await p.click('#done-help');await p.click('#camp-view');await p.shot('walk');await p.done()},
  async loading(v){const p=await open(v);await p.addInitScript(()=>{window.__hold=true;window.__fail=true});await p.goto(url);await p.shot('loading',900);await p.evaluate(()=>{window.__hold=false});await p.pass(400);await p.waitForFunction(()=>document.body.dataset.ready==='error');await p.shot('error');await p.done()},
  async endless(v){const p=await open(v,best);await p.ready();await p.shot('home',2300);await p.click('#start');await p.pass(1500);await p.shot('start',900);
-  await p.pose({time:20,z:700,distance:742,speed:21,score:3120,combo:2.2,flow:.4,line:4,lastFlag:175},['collect']);await p.pass(3600);await p.pose({lives:2,cleanDistance:120,flow:.62,combo:2.9,line:6,lastFlag:225},['collect']);await p.shot('ride',900);
+  await p.pose({time:20,z:700,distance:742,speed:21,score:3120,combo:2.2,flow:.4,line:4,lastFlag:175},['collect']);await p.pass(3600);await p.pose({lives:2,cleanDistance:120,flow:.62,combo:2.9,line:6,lastFlag:225},['collect']);await p.shot('ride',120);
   await p.pose({air:2,time:21,flow:1,combo:4,trickPreview:{name:'Frontside 540 · Indy',points:1480,landing:'clean'}});await p.shot('trick');
   await p.pose({air:0,trickPreview:null,time:22,lastTrick:1480,lastTrickName:'Frontside 540 · Indy',lastTrickDetail:{name:'Frontside 540 · Indy',points:1480,quality:'stomped',variety:1.1,takeoff:'perfect'}},['trick']);await p.shot('landed');
   await p.pose({time:40,recovery:2,lives:1,cleanDistance:0,flow:0,combo:1},['stumble']);await p.shot('stumble');
@@ -67,13 +67,18 @@ const flows={
  async park(v){const p=await open(v,best,{timeOfDay:'day'});await p.ready();await p.click('#park');await p.pass(1500);await p.shot('park',700);
   await p.pose({time:22,z:640,score:5200,chain:2.5,chainTime:7,speed:19,grind:{type:'rail',x:0,z:640,rot:0,grade:.16},railBalance:.4,railStyle:'Boardslide',trickPreview:{name:'Switch 180 on · Boardslide',points:930,landing:'clean'}});await p.shot('park-rail');
   await p.pose({grind:null,trickPreview:null});await p.ride(1500);await p.pose({score:9400,bestTrick:2310,bestTrickName:'Switch frontside 720 · Backflip · Melon',tricks:11,bails:1,bestChain:3,topSpeed:24});await p.keyboard.press('Escape');await p.pass(200);await p.click('#end-run');await p.pass(300);await p.shot('park-results',2400);await p.locator('#results').evaluate(e=>e.scrollTop=9999);await p.shot('park-results-end');await p.done()},
- async daily(v){const p=await open(v,{},{timeOfDay:'day'});await p.ready();await p.click('#daily');await p.pass(1200);await p.pose({time:30,z:900,distance:930,speed:24,score:4100,combo:3.1,flow:.7,lives:1,cleanDistance:200});await p.pass(4000);await p.shot('ride-day',900);
+ async daily(v){const p=await open(v,{},{timeOfDay:'day'});await p.ready();await p.click('#daily');await p.pass(1200);await p.pose({time:30,z:900,distance:930,speed:24,score:4100,combo:3.1,flow:.7,lives:1,cleanDistance:200});await p.pass(4000);await p.pose({lastFlag:350,line:9},['collect']);await p.shot('ride-day',120);
   await p.evaluate(async()=>{const {doorOf}=await import('/src/lodge.js'),r=window.__run;r.world.ensure(20);const c=[...r.world.chunks.values()].flatMap(c=>c.items).find(o=>o.type==='cabin'),d=doorOf(c);r.x=d.x;r.z=d.z+1.2;r.speed=12});await p.pass(150);await p.shot('door');
   await p.click('#lodge-prompt');await p.pass(3000);await p.shot('refuge-walk');await p.click('#walk-menu');await p.shot('refuge');await p.click('#lodge-leave');await p.pass(200);
   await p.keyboard.press('p');await p.pass(100);await p.shot('photo');await p.done()},
  async touch(v){if(!v[3])return;const p=await open(v,best,{buttons:true,display:true});await p.ready();await p.click('#start');await p.pass(1200);await p.shot('buttons',900);await p.done()}
 };
-const jobs=[];for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);
+async function icons(){
+ const page=await browser.newPage({viewport:{width:1180,height:900},deviceScaleFactor:1});await page.goto(url);
+ await page.evaluate(async()=>{await document.fonts.load('600 16px Signika');const ids=[...document.querySelectorAll('.sprite symbol')].map(s=>s.id);document.body.innerHTML=document.querySelector('.sprite').outerHTML+'<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;padding:16px;background:#0f292c;height:900px;align-content:start">'+ids.map(id=>'<div style="display:flex;align-items:end;gap:8px;font-size:12px"><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'" style="width:72px;height:72px"><use href="#'+id+'"/></svg><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'"><use href="#'+id+'"/></svg></div>').join('')+'</div>'});
+ await page.screenshot({path:out+'/icons.png'});await page.close();
+}
+const jobs=[];if(!only.length||only.includes('desktop'))jobs.push(['icons',icons]);for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);
 const workers=Array.from({length:6},async()=>{while(jobs.length){const [name,run]=jobs.shift();try{await run()}catch(e){report.push('FLOW '+name+': '+String(e.message).split('\n').slice(0,6).join(' | '))}}});await Promise.all(workers);
 // Phones side by side, so one picture shows a whole flow.
 const sheet=await browser.newPage();

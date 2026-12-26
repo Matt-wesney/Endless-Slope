@@ -40,8 +40,8 @@
   <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12.2 2.8c.6 3.7 6 5.6 6 11a6.2 6.2 0 0 1-12.4 0c0-2.5 1.3-4 2.5-5.3.4 1.5 1 2.2 1.9 2.5-.3-3 .2-5.9 2-8.2z"/><path d="M12 20c-1.7 0-2.6-1.1-2.6-2.5 0-1.5 1.2-2.3 2.6-3.9 1.4 1.6 2.6 2.4 2.6 3.9 0 1.4-.9 2.5-2.6 2.5z"/></symbol>
   <symbol id="i-mug" viewBox="0 0 24 24"><path d="M4 9.5h12.5v5.3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16.5 11h1.3a2.7 2.7 0 0 1 0 5.4h-1.6M8 3.2c-1 1.2 1 2 0 3.3m4.3-3.3c-1 1.2 1 2 0 3.3"/></symbol>
   <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 12c2.6 0 5.5 3.2 5.5 5.6 0 1.5-1.1 2.2-2.4 2.2-1.2 0-2-.6-3.1-.6s-1.9.6-3.1.6c-1.3 0-2.4-.7-2.4-2.2C6.5 15.2 9.4 12 12 12z"/><path d="M4.6 9.8v1.4m4-6v1.7m6.8-1.7v1.7m4 2.9v1.4" stroke-width="3.2"/></symbol>
-  <symbol id="i-ski" viewBox="0 0 24 24"><path d="M9.3 21V7c0-2.4-.9-4-3-4.2M14.7 21V7c0-2.4.9-4 3-4.2M7.6 13.5H11m2 0h3.4"/></symbol>
-  <symbol id="i-board" viewBox="0 0 24 24"><g transform="rotate(38 12 12)"><rect x="8.3" y="1.6" width="7.4" height="20.8" rx="3.7"/><path d="M8.3 8.3h7.4M8.3 15.7h7.4"/></g></symbol>
+  <symbol id="i-ski" viewBox="0 0 24 24"><path d="M4.5 21 16.6 6.3c1.1-1.4 2.3-2.2 4.1-2M19.5 21 7.4 6.3C6.3 4.9 5.1 4.1 3.3 4.3"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><g transform="rotate(40 12 12)"><path d="M12 .9c2.7 0 4.3 1.7 4.3 4 0 2.1-1.2 4.2-1.2 7.1s1.2 5 1.2 7.1c0 2.3-1.6 4-4.3 4s-4.3-1.7-4.3-4c0-2.1 1.2-4.2 1.2-7.1S7.7 7 7.7 4.9c0-2.3 1.6-4 4.3-4z"/><path d="m10.2 7.9 3.6-.7m-3.6 9 3.6.7" stroke-width="2.6"/></g></symbol>
   <!-- What the rider does. -->
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.8 5 7.8 12l7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.2 5 7 7-7 7"/></symbol>
@@ -55,7 +55,7 @@
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21.5V3h12.5l-3.5 4.7 3.5 4.8H6"/></symbol>
   <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 3c0 5 12.5 4.5 12.5 9.5S4 16.5 4 21.5M8 3c0 4 12.5 3.5 12.5 9.5S8 17.5 8 21.5"/></symbol>
   <symbol id="i-done" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
-  <symbol id="m-medal" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23"/><circle cx="24" cy="24" r="18" fill="none" stroke="#0e2326" stroke-opacity=".35" stroke-width="2"/><rect x="12" y="17.5" width="24" height="13" rx="6.5" fill="#0e2326"/></symbol>
+  <symbol id="m-medal" viewBox="0 0 44 56"><path d="M4 0h12l9 19-9 6z" fill="#f0801a"/><path d="M40 0H28l-9 19 9 6z" fill="#c4600d"/><circle cx="22" cy="37" r="18.5"/><circle cx="22" cy="37" r="14.5" fill="none" stroke="#0e2326" stroke-opacity=".28" stroke-width="1.6"/><path d="M17.2 27c0 5 5.6 5 5.6 10s-5.6 5-5.6 10M21.2 27c0 5 5.6 5 5.6 10s-5.6 5-5.6 10" fill="none" stroke="#0e2326" stroke-width="1.9"/></symbol>
  </svg>
  <main id="game" aria-label="Endless Slope">
   <canvas id="world" tabindex="0" aria-label="Alpine ski slope" aria-describedby="game-instructions">Your browser needs WebGL 2 to render the mountain.</canvas>
@@ -105,7 +105,6 @@
    <div class="top-actions">
     <button class="icon-button" id="sound" aria-label="Mute sound" title="Sound"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
     <button class="icon-button" id="settings" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
-    <button class="icon-button" id="photo" aria-label="Open photo mode" title="Photo mode (P)" hidden><svg aria-hidden="true"><use href="#i-camera"/></svg></button>
     <button class="icon-button" id="pause" aria-label="Pause" title="Pause (Esc)" hidden><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
    </div>
   </header>
@@ -170,13 +169,14 @@
      <div id="rail-balance" class="rail-balance" role="meter" aria-label="Rail balance; keep the marker in the centre" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden><span></span><i id="rail-balance-mark"></i></div>
     </div>
     <span id="trick-announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>
-    <div id="region-sign" class="region-sign" aria-hidden="true"><strong></strong><small id="weather-label"></small></div>
     <div id="recovery-banner" class="plate recovery-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-    <div id="toast" class="plate toast" role="status" aria-live="polite"></div>
-    <div id="play-hint" class="plate play-hint" role="status" hidden></div>
+    <div id="region-sign" class="region-sign" aria-hidden="true"><strong></strong><small id="weather-label"></small></div>
+    <div class="news" role="status" aria-live="polite"><p id="toast" class="plate toast"></p></div>
+    <p id="play-hint" class="plate play-hint" role="status" hidden></p>
     <div class="keys descent-keys" aria-hidden="true"><span><kbd>A</kbd><kbd>D</kbd>Carve</span><span><kbd>W</kbd>Tuck</span><span><kbd>S</kbd>Brake</span><span><kbd>Space</kbd>Jump</span></div>
     <div class="keys park-keys" aria-hidden="true"><span><kbd>Space</kbd>Pop</span><span><kbd>A</kbd><kbd>D</kbd>Spin</span><span><kbd>W</kbd>Grab</span><span><kbd>S</kbd>Flip</span></div>
    </div>
+   <p id="bonus" class="bonus" aria-hidden="true"><strong></strong><span></span></p>
    <button id="lodge-prompt" class="sign lodge-prompt" data-trail="lodge" hidden><svg class="stroke" aria-hidden="true"><use href="#i-cabin"/></svg><span class="name">Step inside</span><kbd>E</kbd></button>
    <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><svg class="stick-tuck"><use href="#i-tuck"/></svg><i></i><svg class="stick-brake"><use href="#i-brake"/></svg></div>
    <div class="touch-controls" aria-label="Touch controls">
@@ -328,13 +328,13 @@
      <button class="sign big" id="lodge-leave" data-trail><svg class="trail" aria-hidden="true"><use href="#t-endless"/></svg><span class="name"><strong>Back to the slope</strong></span></button>
     </div>
     <div class="refuge-actions" role="group" aria-label="Things to do in the cabin">
-     <button id="lodge-warm"><svg aria-hidden="true"><use href="#i-fire"/></svg><span><strong>Warm up</strong><small>Gives one chance back</small></span></button>
+     <button id="lodge-warm"><svg aria-hidden="true"><use href="#i-fire"/></svg><span><strong>Warm up</strong><small>One chance back</small></span></button>
      <button id="lodge-cocoa"><svg aria-hidden="true"><use href="#i-mug"/></svg><span><strong>Sip cocoa</strong><small>+60 points</small></span></button>
      <button id="lodge-cat"><svg aria-hidden="true"><use href="#i-paw"/></svg><span><strong>Pet the cat</strong><small>Fast asleep</small></span></button>
      <button id="lodge-gear"><svg aria-hidden="true"><use href="#i-ski"/></svg><span><strong>Take skis</strong><small>By the door</small></span></button>
     </div>
-    <p id="lodge-status" role="status" aria-live="polite"></p>
     <div class="links"><button id="refuge-view"><svg aria-hidden="true"><use href="#i-cabin"/></svg><span>Walk around</span></button></div>
+    <p id="lodge-status" role="status" aria-live="polite"></p>
    </div>
   </section>
 

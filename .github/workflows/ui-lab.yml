@@ -11,6 +11,10 @@ jobs:
   render:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ['desktop,wide', 'compact,tablet,landscape', 'phone,mini']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,9 +24,11 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - run: node tools/ui-lab/render.mjs
+        env:
+          ONLY: ${{ matrix.only }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ui-lab
+          name: ui-lab-${{ strategy.job-index }}
           path: artifacts/ui-lab/
           if-no-files-found: ignore

@@ -26,7 +26,6 @@ export class ParkUI{
  }
  update(run,state){
   const park=!!run.park,playing=state==='playing',ski=run.gear==='ski',guide=this.$('park-guide');
-  guide.hidden=!park;
   if(park){
    const chapter=parkChapter(run.z),next=run.featureHint,medal=nextMedal(run.score);
    this.text('park-chapter',chapter.name);
@@ -40,11 +39,13 @@ export class ParkUI{
   // One multiplier at a time: the chain on the tricks course, flow everywhere else.
   const flow=Math.max(0,Math.min(1,park?(run.chainTime||0)/CHAIN_WINDOW:run.flow||0)),panel=this.$('score-panel');
   this.$('chain-fill').style.width=flow*100+'%';panel.classList.toggle('full',park?run.chain>=3:flow>=.98);
-  this.text('chain-caption',park?run.chain>1?'Land another to keep it':'Chain':flow>=.98?'Full flow':run.line>1?run.line+' flags in a row':'Flow');
+  this.text('chain-caption',park?run.chain>1?'Land another':'Chain':flow>=.98?'Full flow':run.line>1?run.line+' flags in a row':'Flow');
   const preview=run.trickPreview,air=!!preview&&(run.air>0||!!run.grind),landed=!!this.result&&run.time<this.until,card=this.$('trick-card');
   // A plain hop is not a trick: the card waits until there is something to name.
   const building=air&&(park||!!run.grind||preview.points>=60);
   card.hidden=!playing||!(building||landed&&!air)||run.recovery>0;
+  // The guide and the card share one place, so they never stack up over the rider.
+  guide.hidden=!park||!card.hidden||run.recovery>0;
   if(card.hidden)return;
   card.dataset.quality=air?'building':this.result.quality;
   this.text('trick-phase',air?run.grind?'On the rail':'In the air':this.result.phase);

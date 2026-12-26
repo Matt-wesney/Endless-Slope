@@ -5,13 +5,13 @@
    Tracks: two parallel lines, as skis leave them. The logotype, the post under the signs, every meter
            and the line of a finished run are drawn with them. */
 @font-face{font-family:Signika;src:url("./assets/ui/signika.woff2") format("woff2");font-weight:300 700;font-display:block}
-@property --band{syntax:"<length>";inherits:true;initial-value:8px}
+@property --band{syntax:"<length>";inherits:true;initial-value:12px}
 :root{color-scheme:dark;--zoom:1;
  --snow:#f5f8fa;--ink:#0e2326;--pine:#0f292c;--deep:#0b1a1d;
  --black:#14181b;--blue:#1f63d0;--green:#1b7f45;--orange:#f0801a;--red:#e0402b;
  --soft:rgb(245 248 250/.74);--hair:rgb(245 248 250/.16);
  --type:Signika,"Segoe UI",system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
-*{box-sizing:border-box}
+*,*:before,*:after{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--deep);color:var(--snow);font:400 16px/1.35 var(--type);-webkit-text-size-adjust:100%}
 html,body,#game{height:100dvh}
 body{overscroll-behavior:none}
@@ -41,6 +41,8 @@ body[data-ready=true] #world.swap{animation:arrive .6s ease both}
 /* Under the interface, and never over the middle of the picture: dusk behind the menus, haze behind the figures. */
 .shade{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .4s}
 body:is([data-state=home],[data-state=lodge]) .shade{opacity:1;background:linear-gradient(90deg,rgb(6 13 17/.9),rgb(6 13 17/.7) 20%,rgb(6 13 17/0) 43%),linear-gradient(rgb(6 13 17/.5),rgb(6 13 17/0) 18%)}
+/* Walking about: the menu steps aside. */
+body.walking :is(.home-menu,.colophon){display:none}
 body.walking .shade{background:linear-gradient(rgb(6 13 17/.55),rgb(6 13 17/0) 18%),linear-gradient(0deg,rgb(6 13 17/.7),rgb(6 13 17/0) 24%)!important}
 
 .ui{position:absolute;inset:0;z-index:2;zoom:var(--zoom);container-type:size;pointer-events:none}
@@ -65,9 +67,10 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .signs.post:before{content:"";position:absolute;z-index:-1;left:calc(27px - var(--gauge)/2);top:-18px;height:1600px;width:var(--gauge);border:solid var(--snow);border-width:0 calc(var(--gauge)*.327)}
 
 /* Signs. The trail's own colour is the band across the point, as on an alpine trail marker. */
-.sign{--h:var(--small);--c:var(--black);--face:var(--snow);--cut:calc(var(--h)*.35355 + 5px);position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;height:var(--h);padding:0 calc(var(--h)/2 + 22px) 0 16px;color:var(--ink);font:600 19px/1.1 var(--type);text-align:left;pointer-events:auto;filter:drop-shadow(0 3px 0 rgb(0 0 0/.4));transition:transform .18s var(--ease),--band .18s var(--ease)}
-.sign:before{content:"";position:absolute;z-index:-1;inset:0;border-radius:5px 0 0 5px;clip-path:polygon(0 0,calc(100% - var(--h)/2) 0,100% 50%,calc(100% - var(--h)/2) 100%,0 100%);
- background:linear-gradient(45deg,var(--face) calc(100% - var(--cut) - var(--band)),var(--c) 0 calc(100% - var(--cut)),var(--face) 0) top/100% calc(50% + .5px) no-repeat,linear-gradient(135deg,var(--face) calc(100% - var(--cut) - var(--band)),var(--c) 0 calc(100% - var(--cut)),var(--face) 0) bottom/100% calc(50% + .5px) no-repeat}
+.sign{--h:var(--small);--c:var(--black);--face:var(--snow);position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;height:var(--h);padding:0 calc(var(--h)/2 + 23px) 0 16px;color:var(--ink);font:600 19px/1.1 var(--type);text-align:left;pointer-events:auto;filter:drop-shadow(0 3px 0 rgb(0 0 0/.4));transition:transform .18s var(--ease),--band .18s var(--ease)}
+.sign:before,.sign:after{content:"";position:absolute;z-index:-1;inset:0}
+.sign:before{border-radius:5px 0 0 5px;background:var(--face);clip-path:polygon(0 0,calc(100% - var(--h)/2) 0,100% 50%,calc(100% - var(--h)/2) 100%,0 100%)}
+.sign:after{--tip:calc(100% - 7px);--edge-x:calc(var(--tip) - var(--h)/2);background:var(--c);clip-path:polygon(calc(var(--edge-x) - var(--band)) 0,var(--edge-x) 0,var(--tip) 50%,var(--edge-x) 100%,calc(var(--edge-x) - var(--band)) 100%,calc(var(--tip) - var(--band)) 50%)}
 .sign.big{--h:var(--big);font-size:27px}
 .sign svg.trail{width:22px;height:22px;color:var(--c)}
 .sign svg.stroke{margin:0 -1px;color:var(--c)}
@@ -83,12 +86,13 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 [data-trail=lodge]{--c:var(--red)}
 .sign[data-trail=plain]{--c:color-mix(in srgb,var(--ink) 34%,var(--snow));gap:0;padding-left:50px}
 .sign.back{padding:0 22px 0 50px}
-.sign.back:before{transform:scaleX(-1)}
+.sign.back:before,.sign.back:after{transform:scaleX(-1)}
 .sign:active{transform:translate(3px,2px)!important}
-@media(hover:hover){.sign:hover{transform:translateX(7px);--band:15px}.sign.back:hover{transform:translateX(-7px)}}
-.sign:focus-visible{--band:15px}
+@media(hover:hover){.sign:hover{transform:translateX(7px);--band:22px}.sign.back:hover{transform:translateX(-7px)}}
+/* The ring follows the point. The outline stays for browsers in forced colours, which drop filters. */
+.sign:focus-visible{--band:22px;outline:2px solid transparent;box-shadow:none;filter:drop-shadow(3px 0 var(--deep)) drop-shadow(-3px 0 var(--deep)) drop-shadow(0 3px var(--deep)) drop-shadow(0 -3px var(--deep)) drop-shadow(2.5px 0 var(--snow)) drop-shadow(-2.5px 0 var(--snow)) drop-shadow(0 2.5px var(--snow)) drop-shadow(0 -2.5px var(--snow))}
 .sign kbd{background:var(--ink);color:var(--snow);box-shadow:none}
-.signs{display:grid;gap:var(--gap)}
+.signs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
 /* Trail markings are printed on white, as on the mountain, wherever the board behind them is dark. */
 .badge{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:5px;background:var(--snow);color:var(--c,var(--black))}
 .badge svg{width:19px;height:19px}
@@ -127,7 +131,7 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .sign[data-best] .note-best{display:inline}
 .kit{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-top:18px}
 .kit-group{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:5px;background:var(--pine);box-shadow:0 3px 0 rgb(0 0 0/.4)}
-.kit button{display:flex;align-items:center;justify-content:center;gap:7px;height:44px;border-radius:3px;color:var(--soft);font-weight:600;transition:background .15s}
+.kit button{display:flex;align-items:center;justify-content:center;gap:7px;height:44px;border-radius:3px;color:var(--soft);font-size:15px;font-weight:600;transition:background .15s}
 .kit button[aria-pressed=true]{background:var(--snow);color:var(--ink)}
 .face{width:34px;height:34px;border-radius:50%;background:center/cover no-repeat;opacity:.72}
 .finn{background-image:url("./assets/ui/finn.webp")}
@@ -138,14 +142,15 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .colophon a{margin-left:12px;color:inherit;text-underline-offset:3px}
 
 .refuge .home-menu{top:50%;transform:translateY(-50%)}
-.refuge h2{margin:0 0 20px var(--hang);font:600 32px/1.08 var(--type);text-wrap:balance}
+.refuge h2{margin:0 0 20px var(--hang);font:600 32px/1.08 var(--type)}
+#lodge-place{display:block}
 .refuge-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-top:var(--gap)}
-.refuge-actions button{display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 12px;border-radius:5px;background:var(--pine);box-shadow:0 3px 0 rgb(0 0 0/.4);line-height:1.2;transition:background .15s}
+.refuge-actions button{display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 10px 8px 14px;border-radius:5px;background:var(--pine);box-shadow:0 3px 0 rgb(0 0 0/.4);line-height:1.2;transition:background .15s}
 .refuge-actions strong,.refuge-actions small{display:block}
 .refuge-actions small{color:var(--soft);font-size:14px}
 .refuge-actions button:disabled{color:var(--soft)}
 @media(hover:hover){.refuge-actions button:not(:disabled):hover{background:#1b3d41}}
-#lodge-status{min-height:22px;margin:14px 0 0 calc(27px + var(--gauge)/2 + 14px)}
+#lodge-status{min-height:22px;margin:4px 0 0 calc(27px + var(--gauge)/2 + 14px)}
 
 /* Top right. */
 .topbar{position:absolute;z-index:4;top:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(var(--et) - 10px) calc(var(--er) - 10px) 0 0;color:var(--snow)}
@@ -164,6 +169,7 @@ body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 .distance-value{display:flex;align-items:baseline;gap:5px;font:700 52px/.94 var(--type);letter-spacing:-.01em}
 .distance-value small{font-size:24px;font-weight:600}
 .distance-value.long{font-size:40px}
+.hud-line:has(#resolve-next:not(:empty)) #region{display:none}
 .hud-line{display:flex;align-items:center;gap:9px;margin-top:7px;font-weight:500;line-height:20px;white-space:nowrap}
 .resolve{display:flex;align-items:center;gap:9px}
 .resolve:has(#resolve-meter[hidden]):has(#resolve-next:empty){display:none}
@@ -173,7 +179,7 @@ body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 [data-mode=daily] .resolve-pip{width:14px;height:14px;margin-right:2px;clip-path:none}
 .course{width:210px;height:7px;margin-top:9px;background:linear-gradient(color-mix(in srgb,currentColor 26%,transparent) 0 2px,transparent 0 5px,color-mix(in srgb,currentColor 26%,transparent) 0)}
 .course i{display:block;height:100%;width:0;background:linear-gradient(currentColor 0 2px,transparent 0 5px,currentColor 0)}
-.figures{position:absolute;right:calc(var(--er) + 206px);top:calc(var(--et) - 6px);display:flex;gap:34px}
+.figures{position:absolute;right:calc(var(--er) + 104px);top:calc(var(--et) - 6px);display:flex;gap:34px}
 .figures>div{width:112px}
 .figure{display:flex;align-items:baseline;gap:5px;font-weight:600;line-height:1;white-space:nowrap}
 .figure strong{font-size:34px;font-weight:700}
@@ -182,16 +188,26 @@ body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 .score-panel{min-width:132px}
 .score-panel.full :is(#combo,.tracks,small){color:var(--full)}
 
-.hud-centre{position:absolute;left:50%;top:calc(var(--et) - 6px);display:grid;justify-items:center;gap:8px;width:min(350px,calc(100% - 24px));transform:translateX(-50%)}
+/* Over the rider, one plate at a time: what is coming, what you are doing, or where you have arrived. */
+.hud-centre{position:absolute;left:50%;top:calc(var(--et) - 6px);display:flex;flex-direction:column;align-items:center;width:min(350px,calc(100% - 24px));transform:translateX(-50%)}
+.hud-centre>:not(.news,.visually-hidden),.toast{flex-shrink:0;margin-bottom:8px}
 .plate{padding:8px 15px;border-radius:5px;background:var(--plate);color:var(--on-plate);font-weight:600;text-align:center;text-wrap:balance}
-.toast{grid-area:3/1;opacity:0;transform:translateY(-8px);transition:opacity .18s,transform .18s var(--ease)}
-.toast.visible{opacity:1;transform:none}
-.play-hint{grid-area:4/1;font-weight:500}
-.recovery-banner{grid-area:2/1;background:var(--red);color:#fff}
-.region-sign{grid-area:2/1;padding:9px 22px 10px;border-radius:5px;background:var(--plate);color:var(--on-plate);text-align:center;opacity:0;transform:translateY(-14px);transition:opacity .3s,transform .4s var(--ease)}
+.toast{display:none}
+.toast.visible{display:block;animation:drop .22s var(--ease)}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}}
+.play-hint{font-weight:500}
+.recovery-banner{background:var(--red);color:#fff;font-size:18px;animation:drop .2s var(--ease)}
+.region-sign{padding:9px 22px 10px;border-radius:5px;background:var(--plate);color:var(--on-plate);text-align:center;opacity:0;transform:translateY(-14px);transition:opacity .3s,transform .4s var(--ease);transition:opacity .3s,transform .4s var(--ease),display .4s allow-discrete}
 .region-sign strong{display:block;font-size:26px;line-height:1.1}
 .region-sign.visible{opacity:1;transform:none}
-.keys{grid-area:5/1;display:flex;gap:16px;width:max-content;padding:9px 14px;border-radius:5px;background:var(--plate);color:var(--on-plate);font-weight:500;transition:opacity 1s}
+@starting-style{.region-sign.visible{opacity:0;transform:translateY(-14px)}}
+/* It keeps its place while the keys are listed under it, so they do not jump. */
+:is(.settled,[data-mode=park]) .region-sign:not(.visible),.trick-card:not([hidden])~.region-sign,.recovery-banner:not([hidden])~.region-sign{display:none}
+/* Small rewards rise from the rider, where the eyes already are. */
+.bonus{position:absolute;left:50%;top:33%;display:grid;justify-items:center;gap:2px;width:max-content;margin-top:-122px;translate:-50% 0;opacity:0;font:700 31px/1 var(--type);text-shadow:0 0 2px rgb(var(--haze)),0 0 3px rgb(var(--haze)),0 0 5px rgb(var(--haze)),0 0 14px rgb(var(--haze))}
+[data-camera=alpine] .bonus{top:50%}
+.bonus span{font-size:18px;font-weight:600}
+.keys{display:flex;gap:16px;width:max-content;padding:9px 14px;border-radius:5px;background:var(--plate);color:var(--on-plate);font-weight:500;transition:opacity 1s}
 .keys span{display:flex;align-items:center;gap:4px}
 .keys kbd{margin-right:3px;background:var(--on-plate);color:var(--plate);box-shadow:none}
 .keys kbd+kbd{margin-left:-3px}
@@ -200,14 +216,14 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
 .lodge-prompt{--h:56px;position:absolute;left:0;right:0;bottom:calc(var(--eb) + 6px);width:max-content;margin:0 auto}
 
 /* The tricks course speaks in its own colour. */
-.park-guide{grid-area:1/1;width:100%;padding:10px 15px 12px;border-radius:5px;background:var(--plate);color:var(--on-plate)}
+.park-guide{width:100%;padding:10px 15px 12px;border-radius:5px;background:var(--plate);color:var(--on-plate)}
 .park-feature-row,.park-foot,.trick-top{display:flex;justify-content:space-between;gap:12px}
 .park-feature-row{font-size:20px;line-height:1.2;font-weight:600}
 .park-feature-row span{white-space:nowrap}
 .feature-near .park-feature-row span{color:var(--orange)}
 .park-foot{margin-top:8px;font-size:14px;font-weight:500;opacity:.8}
 .park-guide .tracks{margin-top:5px;color:var(--orange)}
-.trick-card{grid-area:2/1;width:100%;padding:11px 16px 13px;border-radius:5px;background:var(--orange);color:#10201f;line-height:1.2}
+.trick-card{width:100%;padding:11px 16px 13px;border-radius:5px;background:var(--orange);color:#10201f;line-height:1.2}
 .trick-top{font-weight:600}
 .trick-card>strong{display:block;margin:2px 0;font:700 25px/1.12 var(--type);overflow-wrap:anywhere}
 .trick-card>small{display:block;font-weight:500}
@@ -225,15 +241,12 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
 .stick-tuck{bottom:40px;transform:scaleY(-1)}
 .stick-brake{top:40px}
 .touch-stick[data-act=tuck] .stick-tuck,.touch-stick[data-act=brake] .stick-brake{opacity:1;stroke-width:3.6}
-.touch-controls,.for-touch,.touch-compass,.touch-only{display:none}
+.touch-controls{display:none}
 @media(any-pointer:coarse){
  .keys,.lodge-prompt kbd,#walk-action kbd,#walk-view kbd,.for-keys{display:none!important}
- .for-touch{display:flex}
- .touch-only{display:flex!important}
- .gesture-compass{display:grid}
  .buttons .touch-controls{position:absolute;left:var(--el);right:var(--er);bottom:var(--eb);display:flex;justify-content:space-between;align-items:flex-end;user-select:none;-webkit-user-select:none}
- .touch-controls>div{display:flex;gap:10px}
- .touch-controls button{display:grid;place-items:center;align-content:center;width:66px;height:66px;border-radius:50%;background:var(--plate);color:var(--on-plate);opacity:.86;touch-action:none;pointer-events:auto;transition:transform .1s}
+ .touch-controls>div{display:flex;gap:clamp(6px,2cqw,10px)}
+ .touch-controls button{display:grid;place-items:center;align-content:center;width:clamp(50px,15.4cqw,66px);height:clamp(50px,15.4cqw,66px);border-radius:50%;background:var(--plate);color:var(--on-plate);opacity:.86;touch-action:none;pointer-events:auto;transition:transform .1s}
  .touch-controls button svg{width:30px;height:30px;stroke-width:2.6}
  .touch-controls button span{font-size:12px;font-weight:600;line-height:12px}
  .touch-controls button:has(span) svg{width:26px;height:26px}
@@ -247,7 +260,6 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
  body[data-state=playing]:not(.steady-display).peek-all .top-actions{pointer-events:auto}
 }
 @media not all and (any-pointer:coarse){.play-hint{display:none}}
-@media(pointer:coarse){.key-compass{display:none}}
 
 /* Boards. */
 .board{position:absolute;z-index:6;left:0;top:0;bottom:0;display:flex;flex-direction:column;width:min(var(--board),100%);background:var(--pine);color:var(--snow);box-shadow:0 0 50px rgb(3 12 15/.5);overflow:hidden;pointer-events:auto;animation:board .3s var(--ease) both}
@@ -263,8 +275,7 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .board-foot .button:last-child{flex:1;text-align:center}
 
 .pause-board,.result-board{--gauge:14px;overflow-y:auto;scrollbar-width:none}
-.pause-board .board-body,.result-board .board-body{margin:auto 0;padding:max(28px,env(safe-area-inset-top)) 32px 28px max(var(--left),env(safe-area-inset-left))}
-.pause-board .board-body{overflow:visible}
+.pause-board .board-body,.result-board .board-body{display:flex;flex-direction:column;justify-content:center;flex:1 0 auto;overflow:hidden;padding:max(28px,env(safe-area-inset-top)) 32px 28px max(var(--left),env(safe-area-inset-left))}
 .pause-board h2{font-size:48px;font-weight:700}
 .pause-board .signs{margin:26px 0 0 calc(var(--hang)*-1)}
 .pause-board .links{gap:0 20px;margin:10px 0 0 calc(var(--gauge) + 14px)}
@@ -293,7 +304,7 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .result-head h2{display:flex;align-items:center;gap:10px;font-size:22px}
 .flag{padding:4px 10px 5px;border-radius:4px;background:var(--red);color:#fff;font-weight:600;line-height:1.2}
 .flag:empty{display:none}
-.result-medal{width:52px;height:52px;margin:-8px 0 -8px auto}
+.result-medal{width:50px;height:64px;margin:-22px 0 -20px auto}
 .result-medal[data-medal=bronze]{color:#c9804d}.result-medal[data-medal=silver]{color:#c8d3da}.result-medal[data-medal=gold]{color:#f4b73a}
 .result-stats{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:12px 14px;margin-top:4px}
 .result-stats small{display:block;color:var(--soft);font-size:14px;line-height:1.2}
@@ -317,8 +328,9 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .result-board .signs{margin:0 0 0 calc(var(--hang)*-1)}
 .result-board .signs.post:before{top:-1px}
 .result-board .links{margin:10px 0 0 calc(var(--gauge) + 14px)}
-.share-status{min-height:22px;margin-left:calc(var(--gauge) + 14px);color:var(--soft);overflow-wrap:anywhere;user-select:text}
-.park-report{margin-top:16px;padding-top:14px;box-shadow:inset 0 1px var(--hair)}
+.share-status:empty{display:none}
+.share-status{margin-left:calc(var(--gauge) + 14px);color:var(--soft);overflow-wrap:anywhere;user-select:text}
+.park-report{margin:18px 0 0 calc(var(--gauge) + 14px);padding-top:14px;box-shadow:inset 0 1px var(--hair)}
 .park-best small{color:var(--soft)}
 .park-best strong{display:block;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
 .park-report dl{display:flex;gap:26px;margin:12px 0}
@@ -367,7 +379,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .compass svg{width:32px;height:32px;stroke-width:2.4}
 .up{grid-area:up}.left{grid-area:left}.right{grid-area:right}.down{grid-area:down}.tap{grid-area:tap}.thumb{grid-area:thumb}
 .touch-compass{grid-template:". up ." "left thumb right" ". down ." "tap tap tap"/1fr 88px 1fr;align-items:center}
-.touch-compass:not(.gesture-compass){display:none}
 .touch-compass .up{grid-column:1/-1}.touch-compass .down{grid-column:1/-1}.touch-compass .up svg{transform:scaleY(-1)}
 .thumb i{width:72px;height:72px;border:9px double var(--snow);border-radius:50%}
 .rules{display:grid;gap:12px}
@@ -380,6 +391,9 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .moves{display:grid;gap:9px;margin-bottom:12px}
 .moves b{display:inline-block;min-width:44px}
 .help-board h3 svg{color:var(--orange)}
+
+@media not all and (any-pointer:coarse){.for-touch,.touch-only,.touch-compass{display:none!important}}
+@media(pointer:coarse){.key-compass{display:none!important}}
 
 /* Walking about the lodge. */
 .walk-top{position:absolute;left:var(--el);top:var(--et);display:flex;gap:8px}
@@ -412,11 +426,18 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .photo-mode.preview :is(.photo-board,.photo-frame){display:none}
 
 /* Smaller windows. The rider stands a third of the way across the lodge, so the menu stops short of that. */
-@container (aspect-ratio>11/10) and (max-width:1160px){.ui>*{--left:46px;--logo:266px;--big:66px;--small:48px;--gap:7px}.home .sign{font-size:18px}.home .sign.big{font-size:25px}.kit button{font-size:15px}}
+@container (aspect-ratio>11/10) and (max-width:1160px){.ui>*{--left:46px;--logo:266px;--big:66px;--small:48px;--gap:7px}.home .sign{font-size:18px}.home .sign.big{font-size:25px}.home .extra,.kit svg{display:none}}
 @container (aspect-ratio>11/10) and (max-width:940px){.ui>*{--left:30px;--logo:206px;--big:58px;--small:46px;--edge:18px;--board:390px}
  .home .sign{gap:10px;padding-left:16px;font-size:17px}.home .sign.big{font-size:22px}.home .sign .note{display:none}
  .home .kit{grid-template-columns:1fr}.colophon{display:none}}
-@container (max-width:1160px){.figures{right:calc(var(--er) + 190px);gap:22px}.figures>div{width:100px}.score-panel{min-width:112px}.hud-centre{top:calc(var(--et) + 74px)}}
+/* The figures stand one over the other where there is no room for them side by side. */
+@container (max-width:1200px){
+ .figures{display:grid;gap:3px;text-align:right}
+ .figures>div{width:auto;min-width:104px}
+ .figure{justify-content:flex-end}
+ .figure strong{font-size:27px}
+ .speed-panel :is(.tracks,small){display:none}
+}
 @container (max-height:700px) and (min-width:941px){.ui>*{--top:28px}.kit{margin-top:14px}}
 @container (max-height:600px){.colophon{display:none}}
 
@@ -438,16 +459,13 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .loading{left:var(--left);top:calc(var(--top) + var(--logo)*.482 + 22px);padding-left:0}
  .loading .sign{margin-left:0}
  .distance-value{font-size:44px}
- .figures{top:calc(var(--et) - 4px);right:var(--er);display:grid;gap:4px;text-align:right}
- .figures>div{width:auto;min-width:0}
- .figure{justify-content:flex-end}
- .figure strong{font-size:26px}
- .figures .tracks,.figures small{display:none}
- .score-panel .tracks{display:block}
- .topbar{top:calc(var(--et) + 66px);padding-top:0}
+ .figures{top:calc(var(--et) - 4px);right:var(--er)}
+ .figures>div{min-width:0}
+ .figures small{display:none}
+ .topbar{top:calc(var(--et) + 70px);padding-top:0}
  body:is([data-state=home],[data-state=lodge]) .topbar{top:0;padding-top:calc(var(--et) - 6px)}
  .hud-centre{top:calc(var(--et) + 78px)}
- body.peek-all .hud-centre{top:calc(var(--et) + 122px)}
+ body.peek-all .hud-centre{top:calc(var(--et) + 124px)}
  .board{top:auto;max-height:100%;box-shadow:0 0 50px rgb(3 12 15/.6);animation-name:rise}
  .settings-board{max-height:64%}
  .help-board{max-height:calc(100% - 40px)}
@@ -482,6 +500,10 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .distance-value{font-size:36px}.figure strong{font-size:22px}
  .result-stats{grid-template-columns:repeat(3,auto)}
  .row.range{grid-template-columns:92px 1fr 44px}
+ #resolve-next{display:none}
+ .home-menu .links{gap:0 12px}.home-menu .links button{font-size:15px;gap:6px}
+ .pause-board .links{gap:0 12px;font-size:15px}
+ .toggle small{padding-right:8px}
  .pause-board .board-body,.result-board .board-body{padding-left:26px}
 }
 /* Phones on their side. */
@@ -496,7 +518,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .kit-group{padding:3px}
  .kit button{height:40px;gap:5px;font-size:14px}.kit button svg{display:none}.face{width:28px;height:28px}
  .home-menu .links{margin-top:2px;gap:0 14px}
- .distance-value{font-size:38px}.figure strong{font-size:26px}
+ .distance-value{font-size:38px}.figure strong{font-size:25px}
  .hud:before{height:110px}
  .hud-centre{top:calc(var(--et) - 4px);width:286px}
  .park-guide>small,.trick-card>small{display:none}
@@ -507,8 +529,11 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .pause-board .links{gap:0 16px;margin-top:4px}
  .pause-board .board-body{display:flex;flex-direction:column}
  .pause-board .goals{order:1;margin-top:6px}
- .result-stats .hero strong{font-size:52px}
- .trail-map{height:130px}
+ .result-board .board-body{justify-content:flex-start;padding-top:14px}
+ .result-stats{margin-top:0}
+ .result-stats .hero strong{font-size:44px}
+ .result-board .board-note{margin-top:6px}
+ .trail-map{height:104px;margin-top:8px}
  .refuge .home-menu{width:min(340px,40cqw)}
  .refuge h2{margin-bottom:12px;font-size:24px}
  .refuge-actions button{min-height:48px;padding:5px 10px}.refuge-actions small{display:none}

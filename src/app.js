@@ -84,7 +84,9 @@ function show(next,focus=false){
  el.canvas.setAttribute('aria-label',room?'Inside the ski lodge':'Alpine ski slope');
  walkUI();stopWalkInput();
  el.canvas.style.cursor='';
- document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.lodge.hidden=next!=='lodge';$('lodge-prompt').hidden=true;el.home.hidden=next!=='home';el.hud.hidden=next!=='playing';el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';$('photo').hidden=next!=='playing';clearInput();
+ document.body.dataset.state=next;el.loading.hidden=next!=='loading';el.lodge.hidden=next!=='lodge';$('lodge-prompt').hidden=true;el.home.hidden=next!=='home';el.hud.hidden=next!=='playing';el.paused.hidden=next!=='paused';el.results.hidden=next!=='results';el.settings.hidden=next!=='settings';el.photo.hidden=next!=='photo';el.pause.hidden=next!=='playing';
+ // While riding only sound and pause stay up; settings and photo mode are on the pause board.
+ $('settings').hidden=next==='playing';clearInput();
  el.help.hidden=next!=='help';document.querySelector('.topbar').inert=['paused','results','settings','help','loading','photo'].includes(next);el.canvas.tabIndex=next==='playing'?0:-1;
  // Stepping through a door: when the picture changes place, let it arrive.
  const picture={home:'base',lodge:'room',playing:'slope',paused:'slope',results:'slope',photo:'slope'}[next];
@@ -329,8 +331,8 @@ function enterLodge(cabin){
  const weather=weatherAt(run.z,run.seed,null,prefs),whole=run.mode==='zen'||run.lives>=run.maxLives;
  visit={id:cabin.id,cabin,time:0,player:walker(),walking:true,overhead:false,gear,weather,hearts:[],warmed:false,cocoa:false,pets:0};lodgeNear=null;lodgeDwell=0;
  $('lodge-place').textContent=REGIONS[biome(run.z)];
- $('lodge-warm').querySelector('small').textContent=whole?'Thaw your toes':'Gives one chance back';
- $('lodge-cocoa').querySelector('small').textContent='Marshmallows included';
+ $('lodge-warm').querySelector('small').textContent=whole?'Thaw your toes':'One chance back';
+ $('lodge-cocoa').querySelector('small').textContent='+60 points';
  $('lodge-warm').disabled=false;$('lodge-cocoa').disabled=false;$('lodge-status').textContent='';lodgeLabels();
  show('lodge');walkMode(visit,true);audio.update(run,false);
  tell(visit,whole?'Come in from the cold.':'Warm up by the fire to win a chance back.');trail.mark('cabin',run);
@@ -340,18 +342,18 @@ function leaveLodge(){
  // Back on the porch, pointed downhill at a gentle pace. One visit per cabin.
  const door=doorOf(visit.cabin);rested.add(visit.cabin.id);visit=null;
  run.x=clamp(door.x,-90,90);run.z=door.z+.8;run.heading=0;run.turn=0;run.edge=0;run.speed=7;run.air=0;run.vy=0;run.spin=0;run.contacts=new Set();run.world.ensure(run.z);
- show('playing');toast('Back to the snow');updateHUD();
+ show('playing');updateHUD();
 }
 $('lodge-prompt').onclick=()=>{if(lodgeNear)enterLodge(lodgeNear.cabin)};$('lodge-leave').onclick=leaveLodge;
 $('lodge-warm').onclick=()=>{
  if(!visit||visit.warmed)return;audio.ui('fire');visit.warmed=true;visit.warmTime=visit.time;$('lodge-warm').disabled=true;
  const mend=run.mode!=='zen'&&run.lives<run.maxLives;if(mend){run.lives++;run.cleanDistance=0;updateHUD()}
- $('lodge-warm').querySelector('small').textContent=mend?'One chance back':'Warm to your toes';
+ $('lodge-warm').querySelector('small').textContent='Nice and warm';
  $('lodge-status').textContent=mend?'Toasty. One chance back.':'Toasty, right through to your toes.';heart('fire');$('lodge-leave').focus({preventScroll:true});
 };
 $('lodge-cocoa').onclick=()=>{
  if(!visit||visit.cocoa)return;audio.ui('cocoa');visit.cocoa=true;heart('mug');$('lodge-cocoa').disabled=true;run.score+=60;
- $('lodge-cocoa').querySelector('small').textContent='+60 points';
+ $('lodge-cocoa').querySelector('small').textContent='All gone';
  $('lodge-status').textContent='Cocoa with marshmallows. +60 points.';$('lodge-leave').focus({preventScroll:true});
 };
 $('lodge-cat').onclick=()=>{if(!visit)return;audio.ui('cat');visit.pets++;heart();heart();$('lodge-status').textContent=['Purrrr.','A slow, sleepy blink.','The cat leans into your hand.','Purrrrrr. You have a friend now.'][Math.min(visit.pets-1,3)]};
@@ -392,14 +394,22 @@ function syncPeek(now){document.body.classList.toggle('peek-info',now<peekInfo);
 function toast(text,hold=1450){$('toast').textContent=text;$('toast').classList.add('visible');toastUntil=performance.now()+hold}
 // Completed tricks announce once; the visual card shows the unbanked trick
 // separately while airborne, so its changing name does not flood screen readers.
+// Small rewards rise from the rider, where the eyes already are. The plate at the top is for news.
+const steady=matchMedia('(prefers-reduced-motion: reduce)');
+function bonus(points,label=''){
+ const e=$('bonus'),still=prefs.reduced||steady.matches;
+ e.firstElementChild.textContent=points?'+'+format(points):'';e.lastElementChild.textContent=label;
+ for(const a of e.getAnimations())a.cancel();
+ e.animate(still?[{opacity:1},{opacity:1,offset:.8},{opacity:0}]:[{opacity:0,transform:'translateY(20px) scale(.7)'},{opacity:1,transform:'translateY(-3px) scale(1.06)',offset:.13},{opacity:1,transform:'none',offset:.22},{opacity:1,transform:'translateY(-6px)',offset:.68},{opacity:0,transform:'translateY(-20px)'}],{duration:1050,easing:'ease-out'});
+}
 function events(ev){for(const e of ev){
  audio.cue(e,run);parkUI.event(e,run);
  if(['stumble','recovered','bail','finish','crash','trick','pop','flow'].includes(e))peek();
- if(e==='collect'){markerCount++;toast((run.line>1?run.line+' flags in a row':'Flag')+' +'+(run.lastFlag??125))}
+ if(e==='collect'){markerCount++;bonus(run.lastFlag??125,run.line>1?run.line+' in a row':'')}
  else if(e==='trick'){$('toast').classList.remove('visible');if(run.lastTrick>0&&run.lastTrick>=run.bestTrick)trail.best=['trick',run.distance]}
- else if(e==='pop')toast(run.takeoffQuality==='perfect'?'Perfect pop':'Pop',700);
- else if(e==='near')toast('Close! +'+(run.lastNear??45));
- else if(e==='flow')toast('Full flow',1800);
+ else if(e==='pop')bonus(0,run.takeoffQuality==='perfect'?'Perfect pop':'Pop');
+ else if(e==='near')bonus(run.lastNear??45,'Close');
+ else if(e==='flow')bonus(0,'Full flow');
  else if(e==='recovered')toast('One chance back',2200);
  else if(e==='bail'||e==='stumble'||e==='crash'){if(e==='bail')bailedAt=run.time;else trail.mark('stumble',run);toastUntil=0;updateHUD()}
 }}
@@ -424,7 +434,7 @@ function savePhoto(){
   $('photo-status').textContent='Photo saved.';audio.ui('shutter');document.body.dataset.photoCaptured='true';
  },'image/png')}catch(e){$('photo-save').disabled=false;$('photo-status').textContent='That one did not come out. Try again.'}
 }
-$('photo').onclick=openPhoto;$('pause-photo').onclick=openPhoto;$('photo-exit').onclick=closePhoto;$('photo-save').onclick=savePhoto;
+$('pause-photo').onclick=openPhoto;$('photo-exit').onclick=closePhoto;$('photo-save').onclick=savePhoto;
 $('photo-preview').onclick=()=>{const hidden=el.photo.classList.toggle('preview');$('photo-preview').textContent=hidden?'Show panel':'Hide panel';$('photo-preview').setAttribute('aria-pressed',String(hidden))};
 $('photo-camera').onchange=e=>editPhoto({camera:e.target.value});
 $('photo-zoom').oninput=e=>editPhoto({zoom:Number(e.target.value)});$('photo-exposure').oninput=e=>editPhoto({exposure:Number(e.target.value)});$('photo-atmosphere').onchange=e=>editPhoto({atmosphere:e.target.value==='auto'?null:Number(e.target.value)});
