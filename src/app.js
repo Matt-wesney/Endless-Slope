@@ -47,9 +47,15 @@ function selectRider(rider){
  renderer.settings({rider});
  write('endless-slope.settings',prefs);
 }
-function selectGear(value){gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}if((state==='home'||state==='lodge')&&run)run.gear=gear;if(visit)visit.gear=gear;base.gear=gear;write('endless-slope.settings',prefs)}
+function selectGear(value){if(gear!==value)audio.ui(value);gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}if((state==='home'||state==='lodge')&&run)run.gear=gear;if(visit)visit.gear=gear;base.gear=gear;write('endless-slope.settings',prefs)}
 function clearInput(){keys.clear();touchPointers.clear();touchKeyboard.clear();photoDrag=null;touch.steer=0;touch.left=false;touch.right=false;touch.brake=false;touch.tuck=false;input.jump=false;$('touch-stick').hidden=true;pointer=null;padJump=!!gamepad()?.buttons[0]?.pressed;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
-function show(next,focus=false){state=next;
+function show(next,focus=false){
+ if(next==='lodge')audio.ui('enter');
+ else if(state==='lodge'&&next==='playing')audio.ui('exit');
+ else if(next==='photo')audio.ui('focus');
+ else if(['paused','help','settings'].includes(next))audio.ui('unfold');
+ else if(['paused','help','settings'].includes(state))audio.ui('fold');
+ state=next;
  const room=next==='lodge'?visit:indoors()?base:null;
  el.canvas.setAttribute('aria-label',room?'Inside the ski lodge':'Alpine ski slope');
  walkUI();stopWalkInput();
@@ -154,7 +160,7 @@ function interact(room,key){
   }else{
    if(key==='fire')room.warmed=true;
    if(key==='cocoa')room.cocoa=true;
-   heart(key);if(key==='cat')heart(key);
+   audio.ui(key);heart(key);if(key==='cat')heart(key);
    tell(room,({cat:'Purrrr.',fire:'Toasty, right through to your toes.',cocoa:'Cocoa with marshmallows.'})[key]);
   }
  }else{
@@ -269,17 +275,17 @@ function leaveLodge(){
 }
 $('lodge-prompt').onclick=()=>{if(lodgeNear)enterLodge(lodgeNear.cabin)};$('lodge-leave').onclick=leaveLodge;
 $('lodge-warm').onclick=()=>{
- if(!visit||visit.warmed)return;visit.warmed=true;visit.warmTime=visit.time;$('lodge-warm').disabled=true;
+ if(!visit||visit.warmed)return;audio.ui('fire');visit.warmed=true;visit.warmTime=visit.time;$('lodge-warm').disabled=true;
  const mend=run.mode!=='zen'&&run.lives<run.maxLives;if(mend){run.lives++;run.cleanDistance=0;updateHUD()}
  $('lodge-warm').querySelector('small').textContent=mend?'One chance restored':'Warm to your toes';
  $('lodge-status').textContent=mend?'Toasty. A chance restored.':'Toasty, right through to your toes.';heart('fire');$('lodge-leave').focus({preventScroll:true});
 };
 $('lodge-cocoa').onclick=()=>{
- if(!visit||visit.cocoa)return;visit.cocoa=true;heart('mug');$('lodge-cocoa').disabled=true;run.score+=60;
+ if(!visit||visit.cocoa)return;audio.ui('cocoa');visit.cocoa=true;heart('mug');$('lodge-cocoa').disabled=true;run.score+=60;
  $('lodge-cocoa').querySelector('small').textContent='+60 style';
  $('lodge-status').textContent='Cocoa with marshmallows. +60 style.';$('lodge-leave').focus({preventScroll:true});
 };
-$('lodge-cat').onclick=()=>{if(!visit)return;visit.pets++;heart();heart();$('lodge-status').textContent=['Purrrr.','A slow, sleepy blink.','The cat leans into your hand.','Purrrrrr. You have a friend now.'][Math.min(visit.pets-1,3)]};
+$('lodge-cat').onclick=()=>{if(!visit)return;audio.ui('cat');visit.pets++;heart();heart();$('lodge-status').textContent=['Purrrr.','A slow, sleepy blink.','The cat leans into your hand.','Purrrrrr. You have a friend now.'][Math.min(visit.pets-1,3)]};
 $('lodge-gear').onclick=()=>{if(!visit)return;selectGear(gear==='ski'?'board':'ski');lodgeLabels();$('lodge-status').textContent=gear==='ski'?'Skis by the door, ready when you are.':'Snowboard by the door, ready when you are.'};
 $('help').onclick=openHelp;$('pause-help').onclick=openHelp;$('close-help').onclick=closeHelp;$('done-help').onclick=closeHelp;
 $('share-run').onclick=async()=>{const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('seed',String(run.seed));try{await navigator.clipboard.writeText(url.href);$('share-status').textContent='Mountain link copied. Anyone with it can ride this seed.'}catch{$('share-status').textContent='Share this mountain: '+url.href}};
@@ -441,7 +447,10 @@ function frame(now){if(shownError)return;try{
  if(state==='playing'){$('play-hint').hidden=run.time>8||toastUntil>now||run.recovery>0||!!lodgeNear;el.canvas.dataset.x=run.x.toFixed(3);el.canvas.dataset.z=run.z.toFixed(2);el.canvas.dataset.air=run.air.toFixed(3);el.canvas.dataset.seed=String(run.seed);if(run.recovery>0)$('toast').classList.remove('visible')}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
  fitInterface();syncPeek(now);
- audio.update(run,state==='playing',{hearth:room ? clamp(1.27-.142*Math.hypot(room.player.x,room.player.z+3.91),.19,1) : 0,surface:run.tracks.at(-1)?.surface,brake:state==='playing'&&lastControls.brake});requestAnimationFrame(frame)
+ audio.update(run,state==='playing',{
+  weather:renderer.currentWeather,lifts:renderer.lifts,region:biome(run.z),
+  walker:room?.walking&&room===roomHere()?room.player:null,
+  hearth:room ? clamp(1.27-.142*Math.hypot(room.player.x,room.player.z+3.91),.19,1) : 0,surface:run.tracks.at(-1)?.surface,brake:state==='playing'&&lastControls.brake});requestAnimationFrame(frame)
  }catch(e){fail(e)}}
 async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)seed=sharedSeed;await Promise.all([stream.prime(seed),renderer.prepareLodge()]);
  run=new Run(seed,gear,'zen',stream);fitInterface();applyPrefs();selectRider(prefs.rider);selectGear(gear);

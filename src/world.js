@@ -430,7 +430,7 @@ export class Run{
     const above=height(this.x,this.z,this.seed)+this.air+.04>o.y+contact.height;
     if(contact.distance<.36&&!above){
      contacts.add(o.id);if(!impact&&!this.contacts.has(o.id))impact={o,contact};
-    }else if(contact.distance<1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air&&!this.recovery){this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
+    }else if(contact.distance<1.18&&this.speed>13&&!this.nearMisses.has(o.id)&&!this.air&&!this.recovery){this.nearObject=o;this.nearMisses.add(o.id);this.score+=45;this.events.push('near')}
    }
   }
   if(contacts.size){

@@ -371,6 +371,7 @@ export class Renderer{
   const condition=key=>this.photo?.[key]&&this.photo[key]!=='inherit'?this.photo[key]:this[key];
   const weather=weatherAt(run.z,run.seed,this.atmosphere,{timeOfDay:condition('timeOfDay'),weather:condition('weather')}),light=illumination(weather),sun=light.sun;
   const lens=this.fx?clamp(Number.isFinite(this.photo?.lens)?this.photo.lens:this.lens,0,1):0,exposure=light.exposure*Math.pow(2,this.photo?.exposure||0);
+  this.currentWeather=weather;
   this.particlesStep(run,dt,active,events,weather);
   const {lookX,lookZ,vp,groundY:cy}=camera,alpine=camera.projectionKind==='perspective',time=run.time*(this.reduced?.23:1);
   // Near cascade: fitted to the overhead view, or to the foreground of the
