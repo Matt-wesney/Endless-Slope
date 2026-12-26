@@ -34,6 +34,13 @@ for(const camera of ['classic','alpine']){
  add(camera+'-pines-golden-low',{camera,z:Z.pines,timeOfDay:'golden',quality:'low'});
  add(camera+'-seq-day',{camera,z:Z.pines,timeOfDay:'day',frames:7});
  add(camera+'-seq-night',{camera,z:Z.meadow,timeOfDay:'night',frames:7});
+ add(camera+'-seq-golden',{camera,z:Z.pines,timeOfDay:'golden',frames:7});
+ add(camera+'-lane-dusk',{camera,z:Z.pines,timeOfDay:'auto',weather:'auto',posts:true});
+ add(camera+'-lane-night',{camera,z:Z.meadow,timeOfDay:'night',posts:true});
+ add(camera+'-lane-aurora',{camera,z:Z.basin,timeOfDay:'auto',weather:'auto',posts:true});
+ add(camera+'-bench-lamp',{camera,z:Z.meadow,timeOfDay:'night',bench:6});
+ add(camera+'-bench-dark',{camera,z:Z.meadow,timeOfDay:'night',bench:6,lamp:false});
+ add(camera+'-bench-day',{camera,z:Z.pines,timeOfDay:'day',bench:6});
  add(camera+'-seq-snow',{camera,z:Z.meadow,timeOfDay:'day',weather:'snow',frames:5});
  add(camera+'-pixel-day',{camera,z:Z.pines,timeOfDay:'day',picture:'pixel'});
  add(camera+'-pixel-night',{camera,z:Z.pines,timeOfDay:'night',picture:'pixel'});
@@ -112,7 +119,15 @@ for(const spec of mine){
     renderer.cameraState=camera;
     if(run.z>z-46)renderer.particlesStep(run,dt,true,events,weatherAt(run.z,seed,null,opts));
    };
+   // Stand a few firs, a boulder and a marker in the lane, as the course does.
+   if(spec.posts){
+    const put=(type,dz,dx,scale,variant,radius)=>{const pz=z+dz,px=route(pz,seed)+dx,chunk=run.world.chunks.get(Math.floor(pz/48));run.world.ensure(z);const c=run.world.chunks.get(Math.floor(pz/48));c?.items.push({id:'lab:'+dz,type,x:px,z:pz,y:height(px,pz,seed),scale,variant,rot:dz,radius:0})};
+    run.world.ensure(z-10);put('tree',9,1.9,.6,1);put('tree',15,-2.4,.72,3);put('rock',12.5,-.6,1.1,1);put('tree',26,.8,.6,2);put('marker',7,-2.2,1,0);
+   }
+   if(spec.lamp===false)renderer.headlamp=()=>({at:[0,0,0],power:0,glow:0,toward:[0,1],posts:[]});
    for(let k=0;k<2400&&run.z<z&&!run.crashed;k++)advance(false);
+   // Moments are judged on a loaded edge.
+   if(spec.photo&&style==='carve')for(let k=0;k<220&&!(Math.abs(run.edge)>.62&&run.edge*(spec.lead||1)>0);k++)advance(false);
    const images=[],times=[],frames=spec.frames||1;
    if(spec.photo)renderer.photo={zoom:1,panX:run.x-(camera?.x??run.x),panZ:spec.camera==='alpine'?-10:-8.8,...spec.photo};
    for(let i=0;i<frames;i++){

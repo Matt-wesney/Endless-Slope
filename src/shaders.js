@@ -123,10 +123,23 @@ vec3 atmosphere(vec3 d){
  // The horizon warms toward the light and cools away from it.
  float side=.5+.5*dot(normalize(d.xz+1e-4),normalize(uSun.xz+1e-4));
  vec3 horizon=uHorizon*mix(.80,1.0,side)+uGlow*pow(side,3.0)*.50*clear;
- vec3 sky=mix(uZenith,horizon,pow(1.0-h,3.6));
+ vec3 sky=mix(uZenith,horizon,pow(1.0-h,4.6));
  sky=mix(sky,horizon*.84,smoothstep(0.0,-.30,d.y));
  sky+=uGlow*(pow(mu,7.0)*.26+pow(mu,56.0)*.72)*clear;
  return sky;
+}
+`;
+
+// The rider's headlamp. A pool on the snow ahead, strongest a few metres out,
+// about sixteen long and always narrower than the run; it only climbs a little
+// way up whatever stands in it.
+const LAMP=`
+uniform vec4 uHeadlamp;
+uniform vec2 uBeam;
+const vec3 LAMPLIGHT=vec3(1.0,.79,.53);
+float beam(vec3 to){
+ float along=dot(to.xz,uBeam),aside=dot(to.xz,vec2(uBeam.y,-uBeam.x))/(1.25+max(along,0.0)*.235);
+ return smoothstep(-.8,3.2,along)*(1.0-smoothstep(10.0,19.0,along))*(.55+.45*exp(-max(along-4.0,0.0)*.16))*exp(-aside*aside*1.4)*(1.0-smoothstep(-.2,2.8,to.y-along*.06));
 }
 `;
 
@@ -188,7 +201,7 @@ void main(){}`;
 // TIER: 0 efficient, 1 balanced, 2 cinematic, 3 fine detail. The renderer reads
 // the baked relief; without it the shader works the same relief out per pixel.
 export const sceneFrag=(tier,{baked=false}={})=>HEAD+`#define TIER ${tier}
-`+LIB+SKY+(baked?`
+`+LIB+SKY+LAMP+(baked?`
 uniform sampler2D uRelief;
 uniform sampler2D uCrag;
 #define relief(uv) texture(uRelief,uv)
@@ -229,6 +242,8 @@ uniform float uRecovery;
 uniform vec4 uFog;
 uniform int uLampCount;
 uniform vec4 uLamps[16];
+uniform int uPostCount;
+uniform vec4 uPosts[8];
 uniform sampler2D uTracks;
 uniform vec2 uTrackOrigin;
 uniform float uTrackSpan;
@@ -238,8 +253,6 @@ uniform highp sampler2DShadow uShadowSoft;
 uniform highp sampler2D uShadowDepth0;
 uniform highp sampler2DShadow uShadow1;
 uniform vec4 uShadowInfo;
-uniform vec3 uShadowRight;
-uniform vec3 uShadowUp;
 uniform float uShadowDepth;
 uniform float uCascades;
 uniform float uFresh;
@@ -251,11 +264,11 @@ float soft(vec2 p,float scale,float f){return mix(noise(p*scale),.5,smoothstep(.
 // snow and the eye line up, so the slope sparkles as it slides past and holds
 // still with the camera. Cells follow the pixel: glints stay sparse and round.
 float sparkle(vec2 p,vec2 foot,vec2 turn){
- vec2 size=exp2(ceil(log2(max(foot,vec2(1e-4))*9.0))),g=p/size;ivec2 c=ivec2(floor(g));
+ vec2 size=exp2(ceil(log2(max(foot,vec2(1e-4))*5.0))),g=p/size;ivec2 c=ivec2(floor(g));
  float a=hash12(c),b=hash12(c+ivec2(57,113)),e=hash12(c+ivec2(19,71));
  vec2 d=(g-floor(g)-(vec2(a,b)*.6+.2))*size/foot,aim=abs(fract(vec2(b,e)*5.7+turn)-.5);
- float flash=1.0-smoothstep(.0,.12,length(aim));
- return flash*flash*exp(-dot(d,d)*.95)*(.25+.75*e*e);
+ float flash=1.0-smoothstep(.0,.15,length(aim));e*=e;
+ return flash*exp(-dot(d,d)*1.5)*(.10+e*e);
 }
 // What the riders left in the snow: slope (xy), tone (z: cut below zero, thrown
 // snow above it) and cover (w). The atlas follows the rider and fades at its edge.
@@ -277,41 +290,52 @@ float cascadeFar(vec3 p){
 }
 // The sunlight that arrives (x) and how many metres off its blocker stands (y).
 // Shadows are crisp where a trunk meets the snow and soften with the distance
-// they fall. Each tap is tilted along the ground beneath it, so open snow never
-// shades itself and most of the frame is settled after a handful of reads.
-vec2 sunShadow(vec3 face,float ground){
- vec3 p=vShadow0;
+// they fall. Every tap follows the plane of the ground beneath it, so open snow
+// never shades itself, and most of the frame is settled after a few reads.
+vec2 sunShadow(float ground){
+ vec3 p=vShadow0,ax=dFdx(p),ay=dFdy(p);
  float edge=min(min(p.x,1.0-p.x),min(p.y,1.0-p.y)),near=p.z<1.0&&p.z>0.0?smoothstep(.002,.04,edge):0.0;
  float beyond=near<1.0&&uCascades>.5?cascadeFar(vShadow1):1.0;
  if(near<=0.0)return vec2(beyond,30.0);
- float texel=uShadowInfo.x,z=p.z-.00030,s=0.0,away=30.0;
- vec2 tilt=ground*vec2(dot(face,uShadowRight),dot(face,uShadowUp))/max(dot(face,uSun),.14);
+ float texel=uShadowInfo.x,z=p.z-.00022,s=0.0,away=30.0,turn=ax.x*ay.y-ax.y*ay.x;
+ vec2 tilt=ground*vec2(ay.y*ax.z-ax.y*ay.z,ax.x*ay.z-ay.x*ax.z)/(abs(turn)>1e-14?turn:1e-14);
+ tilt*=min(1.0,1.6/max(length(tilt),1e-4));
 #if TIER>0
  if(ground>.5){
-  const float SEARCH=TIER>2?12.0:TIER>1?8.0:5.0,TAPS=TIER>2?24.0:TIER>1?14.0:7.0;
-  float reach=uShadowInfo.z,slack=texel*2.0*(abs(tilt.x)+abs(tilt.y))+.0001,sum=0.0,hits=0.0;
+  const float SEARCH=TIER>2?12.0:TIER>1?9.0:6.0,TAPS=TIER>2?28.0:TIER>1?16.0:9.0;
+  float reach=uShadowInfo.z,slack=texel*2.0*(abs(tilt.x)+abs(tilt.y))+.00012,sum=0.0,hits=0.0;
   for(int i=0;i<int(SEARCH);i++){
    vec2 o=vogel(i,SEARCH,1.1)*reach;
-   float gap=z+dot(o,tilt)-slack-texture(uShadowDepth0,p.xy+o).r;
-   if(gap>0.0){sum+=gap;hits+=1.0;}
+   float gap=z+dot(o,tilt)-slack-texture(uShadowDepth0,p.xy+o).r,hit=smoothstep(0.0,.0009,gap);
+   sum+=gap*hit;hits+=hit;
   }
-  float centre=texture(uShadow0,vec3(p.xy,z));
-  if(hits<.5&&centre>.99)return vec2(mix(beyond,1.0,near),away);
-  float gap=sum/max(hits,1.0),radius=clamp(gap*uShadowInfo.w,texel*1.1,reach);away=gap*uShadowDepth;
-  // Full shade and full sun agree at the rim of the disc; only a penumbra pays for the rest.
-  s=centre;
-  for(int i=0;i<4;i++){float a=float(i)*1.5708+.6;vec2 o=vec2(cos(a),sin(a))*radius;s+=texture(uShadow0,vec3(p.xy+o,z+dot(o,tilt)));}
-  if(s>.01&&s<4.99){
-   s=0.0;
-   if(radius>texel*2.4)for(int i=0;i<int(TAPS);i++){vec2 o=vogel(i,TAPS,.4)*radius;s+=texture(uShadowSoft,vec3(p.xy+o,z+dot(o,tilt)-slack*.6));}
-   else for(int i=0;i<int(TAPS);i++){vec2 o=vogel(i,TAPS,.4)*radius;s+=texture(uShadow0,vec3(p.xy+o,z+dot(o,tilt)));}
-   s/=TAPS;
-  }else s*=.2;
-  return vec2(mix(beyond,s,near),away);
+  for(int i=0;i<4;i++){float a=float(i)*1.5708+.6;vec2 o=vec2(cos(a),sin(a))*reach*.62;s+=texture(uShadowSoft,vec3(p.xy+o,z+dot(o,tilt)-slack));}
+  if(hits<.02&&s>3.99)return vec2(mix(beyond,1.0,near),away);
+  float gap=sum/max(hits,.02),radius=clamp(gap*uShadowInfo.w,texel*1.1,reach),weight=0.0;away=gap*uShadowDepth;
+  if(hits>SEARCH-.02&&s<.01)return vec2(beyond*(1.0-near),away);
+  // Taps count for less toward the rim, so each one enters a shadow unnoticed.
+  bool wide=radius>texel*2.4;s=0.0;
+  for(int i=0;i<int(TAPS);i++){
+   vec2 o=vogel(i,TAPS,.4);float w=1.0-.72*dot(o,o);o*=radius;weight+=w;
+   s+=w*(wide?texture(uShadowSoft,vec3(p.xy+o,z+dot(o,tilt)-slack*.75)):texture(uShadow0,vec3(p.xy+o,z+dot(o,tilt))));
+  }
+  return vec2(mix(beyond,s/weight,near),away);
  }
 #endif
  for(int i=0;i<4;i++){vec2 o=vec2(i<2?-.7:.7,(i&1)==0?-.7:.7)*texel;s+=texture(uShadow0,vec3(p.xy+o,z+dot(o,tilt)));}
  return vec2(mix(beyond,s*.25,near),away);
+}
+// Things that stand in the headlamp's pool throw their shadows away from the
+// rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
+float lampShade(vec3 to){
+ float open=1.0,flat_=max(dot(to.xz,to.xz),.01),far=sqrt(flat_);
+ for(int i=0;i<8;i++){
+  if(i>=uPostCount)break;
+  vec2 at=uPosts[i].xy-uHeadlamp.xz;float t=clamp(dot(at,to.xz)/flat_,0.0,1.0),behind=(1.0-t)*far,rim=.10+behind*.055,wide=uPosts[i].z;
+  float over=uHeadlamp.y+to.y*t-uPosts[i].w;
+  open*=1.0-(1.0-smoothstep(wide-rim,wide+rim,length(at-to.xz*t)))*(1.0-smoothstep(-rim,rim+.15,over))*smoothstep(wide*.7,wide*1.2+.15,behind);
+ }
+ return open;
 }
 
 void main(){
@@ -356,22 +380,27 @@ void main(){
   // The landscape inside the playable width uses the same vertex materials
   // as the near mesh. It must not lose ice or change snow relief at a seam.
   if(terrainLocal>.001){
-   ice=smoothstep(.070,.106,blue+(wind.a-.5)*.075)*terrainLocal;
+   // The mesh only knows ice to the nearest metre or two. Wind and thaw draw
+   // the real shore, in lobes and flecks, but never far from where it rides.
+   float shore=clamp((blue-.046)/.100,0.0,1.0);
+   shore+=((swell.a-.5)*1.5+(wind.a-.5)*2.3+(relief(p*.171+.3).a-.5)*1.1)*4.0*shore*(1.0-shore);
+   ice=smoothstep(.36,.70,shore)*terrainLocal;
    stone*=mix(1.0,1.0-smoothstep(.02,.07,blue),terrainLocal);
    deep=(1.0-smoothstep(.017,.029,blue))*(1.0-stone)*(1.0-ice)*terrainLocal;
   }
-  vec2 grad=drift*mix(.30,.21,terrainLocal)+ripple*mix(.05,.23,patchy)*(1.0-.5*deep);
+  vec2 grad=drift*mix(.12,.21,terrainLocal)+ripple*mix(.05,.23,patchy)*(1.0-.5*deep)*mix(.18,1.0,terrainLocal);
 #if TIER>0
   vec4 crust=relief(p*VEER*.237);
-  grad+=VEER*(crust.rg*2.0-1.0)*mix(.10,.05,deep);
+  grad+=VEER*(crust.rg*2.0-1.0)*mix(.10,.05,deep)*mix(.25,1.0,terrainLocal);
 #endif
   if(terrainLocal<1.0){
-   // Whole mountainsides need spurs and gullies as well as drifts. Wind strips
-   // the spurs to rock; the gullies between them keep their snow.
-   vec4 massif=cragGrad(p*.00155+.21,across*.00155,down*.00155),flank=cragGrad(p*.0067+.4,across*.0067,down*.0067);
-   vec2 lean=(massif.rg*2.0-1.0)*1.15+(flank.rg*2.0-1.0)*.75;grad+=lean*(1.0-terrainLocal);
-   float bare=massif.b*.60+flank.b*.55+length(lean)*.10+(1.0-smoothstep(.62,.94,n.y))*.42;
-   stone=max(stone,smoothstep(.86,1.14,bare)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
+   // Whole mountainsides need ribs and gullies as well as drifts, and they run
+   // down to the valley. Wind strips the ribs to rock; the gullies hold snow.
+   const vec2 RIBS=vec2(.0015,.0046),FLUTES=vec2(.0058,.0165);
+   vec4 massif=cragGrad(p*RIBS+.21,across*RIBS,down*RIBS),flank=cragGrad(p*FLUTES+.4,across*FLUTES,down*FLUTES);
+   vec2 lean=(massif.rg*2.0-1.0)*vec2(.45,1.25)+(flank.rg*2.0-1.0)*vec2(.22,.60);grad+=lean*(1.0-terrainLocal);
+   float bare=massif.b*.62+flank.b*.50+(1.0-smoothstep(.60,.93,n.y))*.40;
+   stone=max(stone,smoothstep(.80,1.02,bare)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
   }
   if(terrainLocal>.001&&uMountain>.5){
    // Follow the same centre line as route() in world.js. The run is three
@@ -488,7 +517,7 @@ void main(){
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);
 
  float ground=float(uKind<.5||(uKind>2.5&&uKind<3.5));
- vec2 sun=sunShadow(face,ground);
+ vec2 sun=sunShadow(ground);
  float shade=mix(1.0,sun.x,uShadowStrength);
  if(uKind>2.5){
   float farShade=mix(1.0,uCascades>.5?cascadeFar(vShadow1):1.0,uShadowStrength);
@@ -496,14 +525,15 @@ void main(){
  }
  // Slow cloud shadows cross the snowfield: faint on a clear day, heavy under weather.
  float passing=relief(p*.0019+vec2(uTime*.0021,-uTime*.0012)).a;
- shade*=mix(1.0,.42+.58*smoothstep(.34,.62,passing),.16+.64*uCloud);
+ shade*=mix(1.0,.42+.58*smoothstep(.34,.62,passing),.05+.75*uCloud);
  float nl=dot(n,uSun);
- // Snow scatters light: wrap the terminator. The last sun on a drift and the
- // rim of a shadow turn warm before the blue of the sky takes over.
+ // Snow scatters light: wrap the terminator. Red is lost first at the rim of a
+ // shadow and blue last, so white passes through pale cyan into the blue of the
+ // sky. Only a sun close to the horizon warms the drifts it grazes.
  // Everything else is lit softly too, like painted wood and wool.
  float wrap=mix(uKind>.5&&uKind<2.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
- vec3 ramp=mix(vec3(shade),pow(vec3(shade),vec3(.80,1.0,1.26)),snow);
- ramp*=mix(vec3(1.0),vec3(1.09,.985,.84),snow*(1.0-smoothstep(.10,.50,nl)));
+ vec3 ramp=mix(vec3(shade),pow(vec3(shade),vec3(1.30,1.0,.80)),snow);
+ ramp*=mix(vec3(1.0),vec3(1.07,.99,.88),snow*(1.0-smoothstep(.10,.50,nl))*(1.0-smoothstep(.34,.46,uSun.y)));
  float occlusion=vCanopy*(1.0-groove*.22);
  // The sky is brighter toward the sun, which keeps form alive in the shade,
  // and a long shadow opens to more of it the further it falls from its tree.
@@ -533,7 +563,7 @@ void main(){
 #if TIER>0
   if(ground>.5){
    float flash=sparkle(p,vec2(length(across),length(down)),halfway.xz*1.3+(p-uCamera.xz)*.043);
-   lit+=uSunLight*flash*11.0*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(.5,1.0,terrainLocal);
+   lit+=uSunLight*flash*3.4*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(.5,1.0,terrainLocal);
   }
 #endif
  }
@@ -555,6 +585,11 @@ void main(){
   float rim=pow(1.0-nv,2.2);
   // Keep the rider readable in every light, with a clean separating rim.
   lit+=albedo*(uAmbient*.35+uBounce*.25)+(uAmbient+uSunLight*.12)*rim*.34;
+  // The pool ahead lights whoever carries the lamp from the front and below.
+  if(uHeadlamp.w>0.0){
+   float close=1.0-smoothstep(1.4,2.6,length(vWorld-uRiderLine.xyz));
+   lit+=close*uHeadlamp.w*LAMPLIGHT*(albedo*(.26+.34*max(dot(n,normalize(vec3(uBeam.x,-.35,uBeam.y))),0.0))+rim*.05);
+  }
   // A gentle recovery wash preserves the rider silhouette; never blink it away.
   lit=mix(lit,lit+vec3(.50,.82,.95)*(.55+luma(uAmbient)),uRecovery*(.14+rim*.26));
  }
@@ -584,6 +619,20 @@ void main(){
    float radius=room?4.1+strength*1.7:11.0+strength*5.0,rest=reach/radius;
    float falloff=room?pow(max(1.0-rest,0.0),2.0)/(1.0+reach*reach*.05):pow(max(1.0-rest*rest,0.0),2.0)/(1.0+reach*reach*.30);
    lit+=albedo*(room?vec3(1.0,.73,.43):vec3(1.0,.50,.17))*falloff*(.22+diffuse*.78)*strength*uLampPower.x;
+  }
+ }
+ if(uHeadlamp.w>0.0&&inside<.5){
+  vec3 to=vWorld-uHeadlamp.xyz;float pool=beam(to);
+  if(pool>.003){
+   vec3 dir=-to/max(length(to),.01);pool*=lampShade(to);
+   // From so low a lamp every rib and track in the snow stands out; whatever
+   // rises to face it is lit far more fully than the ground it stands on.
+   float catches=ground>.5?clamp(.92+dot(n-face,dir)*2.4,.22,1.9):.34+1.75*max(dot(n,dir),0.0);
+   lit+=albedo*LAMPLIGHT*uHeadlamp.w*pool*catches;
+#if TIER>0
+   if(ground>.5)lit+=LAMPLIGHT*uHeadlamp.w*pool*snow*sparkle(p,vec2(length(across),length(down)),(dir+view).xz*1.7+(p-uCamera.xz)*.043)*4.5;
+#endif
+   if(ice>.01)lit+=LAMPLIGHT*uHeadlamp.w*pool*pow(max(dot(n,normalize(dir+view)),0.0),60.0)*ice*.8;
   }
  }
  if(vEmission>0.0){
@@ -691,35 +740,39 @@ void main(){
  // Sun or moon: a sharp disc that blooms, inside a soft corona.
  float disc=smoothstep(.99955,.99985,mu),corona=pow(mu,900.0)*.5;
  sky+=uSunLight*(disc*mix(26.0,5.5,uNight)+corona*mix(3.0,1.2,uNight))*clear;
- // High cloud drifts with simulation time and freezes with it: long combed ice
- // cloud in fair weather, closing into heaped cover as the weather turns.
+ // High cloud drifts with simulation time and freezes with it: ice cloud combed
+ // out by the wind in fair weather, closing into heaped cover as it turns.
  if(altitude>.012){
-  vec2 plane=ray.xz/(altitude+.12)*.105+vec2(uTime*.00033+uScroll*.05,uScroll*.02),toward=uSun.xz*.022;
-  float comb=texture(uRelief,plane*vec2(.55,1.9)+plane.yx*vec2(.5,.0)).a*.62+texture(uRelief,plane*vec2(1.5,4.7)+plane.yx*vec2(1.1,0.0)+.3).a*.38;
-  float heap=texture(uRelief,plane*1.15+.17).a*.66+texture(uRelief,plane*3.1+.6).a*.34,shadeward=texture(uRelief,plane*1.15+.17+toward).a*.66+texture(uRelief,plane*3.1+.6+toward*1.6).a*.34;
-  float thin=smoothstep(.54,.74,comb)*.42*(1.0-uCloud*.8),thick=smoothstep(.62-uCloud*.34,.82-uCloud*.26,heap);
-  float relit=clamp(.55+(heap-shadeward)*5.5,0.0,1.0);
-  vec3 bright=uSunLight*(.16+.34*pow(mu,3.0))+uGlow*.50+uHorizon*.50+uZenith*.20,dim=uHorizon*.50+uZenith*.34;
-  float low=smoothstep(.015,.14,altitude);
+  vec2 plane=ray.xz/(altitude+.16)*.30+vec2(uTime*.0007+uScroll*.15,uScroll*.05),toward=normalize(uSun.xz+1e-4)*.016;
+  float gather=texture(uRelief,plane*.42+.13).a,curl=texture(uRelief,plane*1.1+.71).a;
+  vec2 along=vec2(plane.x*.90+plane.y*.44,plane.y*.90-plane.x*.44)+(curl-.5)*vec2(.10,.17);
+  float comb=texture(uRelief,along*vec2(.50,2.3)).a*.58+texture(uRelief,along*vec2(1.6,7.1)+.3).a*.42;
+  float heap=texture(uRelief,plane*1.25+.17).a*.64+texture(uRelief,plane*4.1+.6).a*.36,shadeward=texture(uRelief,plane*1.25+.17+toward).a*.64+texture(uRelief,plane*4.1+.6+toward).a*.36;
+  float thin=smoothstep(.47,.66,comb+(gather-.5)*.85)*.80*(1.0-uCloud*.8),thick=smoothstep(.60-uCloud*.30,.72-uCloud*.18,heap+(gather-.5)*.55*(1.0-uCloud));
+  float relit=clamp(.55+(heap-shadeward)*7.0,0.0,1.0),low=smoothstep(.015,.12,altitude);
+  vec3 bright=uSunLight*(.17+.34*pow(mu,3.0))+uGlow*.45+uHorizon*.52+uZenith*.16,dim=uHorizon*.50+uZenith*.34;
   sky=mix(sky,bright,thin*low);
   sky=mix(sky,mix(dim,bright,relit*relit*(1.0-.45*uCloud)),thick*low*(.80+.16*uCloud));
  }
- // Three far ranges beyond the valley head. Nearer ranges drift faster as the
- // route winds, and each sinks further into the haze behind it. Their faces are
- // the same spurs and gullies as the near mountainsides, lit from the same side.
+ // Three far ranges beyond the valley head: a great massif, and lower ridges
+ // before it. Nearer ranges drift faster as the route winds, and each sinks into
+ // haze at its foot. The light comes over the shoulder of whoever looks at them,
+ // so the peaks hold the sun on one face and blue shade on the other.
+ vec3 key=normalize(vec3(uSun.x,uSun.y+.10,.42));
  for(int k=0;k<3;k++){
-  float fk=float(k),x=(azimuth+uScroll*(.30+fk*.32))*(2.5+fk*1.5);int salt=11+k*37;
-  float r=skyline(x,salt),crest=.120-fk*.010+(.205-fk*.050)*r,under=crest-tangent;
+  float fk=float(k),pitch=2.3+fk*1.5,x=(azimuth+uScroll*(.30+fk*.32))*pitch;int salt=11+k*37;
+  float r=skyline(x,salt),crest=.125-fk*.012+(.300-fk*.095)*r,under=crest-tangent;
   float mask=smoothstep(-pixel*.8,pixel*.8,under);if(mask<=0.0)continue;
-  float broad=(skyline(x+.045,salt)-skyline(x-.045,salt))*11.0,depth=clamp(under/max(crest-.085,.02),0.0,1.0);
-  vec2 q=vec2(x*.62+fk*.31,under*2.1+r*.35+fk*.47),dx=vec2(dFdx(azimuth)*(2.5+fk*1.5)*.62,-dFdx(tangent)*2.1),dy=vec2(dFdy(azimuth)*(2.5+fk*1.5)*.62,-dFdy(tangent)*2.1);
-  vec4 face=textureGrad(uCrag,q,dx,dy),fine=textureGrad(uCrag,q*3.3+.4,dx*3.3,dy*3.3);
-  vec2 lean=(face.rg*2.0-1.0)*1.5+(fine.rg*2.0-1.0)*.8;lean.x+=broad*.42*(1.0-depth);
-  vec3 n=normalize(vec3(-lean.x,.80,.62-lean.y*.6));
-  float sunny=smoothstep(-.05,.75,dot(n,uSun)),bare=smoothstep(.50,.78,face.b*.55+fine.b*.45+abs(lean.x)*.10+depth*.10-.05);
-  vec3 body=mix(vec3(.84,.88,.93),vec3(.10,.11,.14),bare*.85);
-  vec3 lit=body*(uSunLight*sunny*.62+uAmbient*(.75+.35*n.y));
-  float veil=1.0-exp(-(.55-fk*.16+depth*(1.35-fk*.25))*uVeil);
+  float broad=(skyline(x+.05,salt)-skyline(x-.05,salt))*10.0,depth=clamp(under/max(crest-.085,.02),0.0,1.0);
+  // Ribs and gullies hang from the summits and fan out as they fall.
+  vec2 q=vec2(x*.72+fk*.31+under*(r-.4)*.9,under*1.25+fk*.47),dx=vec2(dFdx(azimuth)*pitch*.72,-dFdx(tangent)*1.25),dy=vec2(dFdy(azimuth)*pitch*.72,-dFdy(tangent)*1.25);
+  vec4 face=textureGrad(uCrag,q,dx,dy),fine=textureGrad(uCrag,q*3.1+.4,dx*3.1,dy*3.1);
+  vec2 lean=(face.rg*2.0-1.0)*vec2(1.7,.8)+(fine.rg*2.0-1.0)*vec2(.9,.5);lean.x+=broad*.55*(1.0-depth*.7);
+  vec3 n=normalize(vec3(-lean.x,.62-lean.y*.5,.66));
+  float sunny=smoothstep(.10,.72,dot(n,key)),bare=smoothstep(.52,.76,face.b*.52+fine.b*.42+abs(lean.x)*.09+depth*.12-.05);
+  vec3 body=mix(vec3(.88,.92,.97),vec3(.12,.125,.15),bare*.82);
+  vec3 lit=body*(uSunLight*sunny*.66+uAmbient*(.80+.30*n.y));
+  float veil=1.0-exp(-(.34-fk*.08+depth*depth*(1.9-fk*.35))*uVeil);
   sky=mix(sky,mix(lit,atmosphere(normalize(vec3(ray.x,.035,ray.z))),veil),mask);
  }
  color=vec4(encodeHDR(sky),1.0);
@@ -738,6 +791,8 @@ uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec2 uPixel;
 uniform highp sampler2D uShadowDepth0;
+`+LAMP+`
+out float vLamp;
 out vec2 vCorner;
 out vec4 vColor;
 out vec4 vShape;
@@ -757,6 +812,7 @@ void main(){
  vCorner=aCorner;vFacing=vec2(aCorner.x*c-aCorner.y*s,aCorner.x*s+aCorner.y*c);
  vColor=vec4(aColor.rgb,aColor.a/(grow.x*grow.y));vShape=aShape;
  vDepth=gl_Position.z/gl_Position.w*.5+.5;
+ vLamp=uHeadlamp.w>0.0?uHeadlamp.w*beam(aPosition.xyz-uHeadlamp.xyz):0.0;
  // Spray hangs in the light: it glows in the sun and goes blue in the shade.
  vec3 l=(uLightVP0*vec4(aPosition.xyz,1.0)).xyz*.5+.5;vSun=1.0;
  if(l.x>.004&&l.x<.996&&l.y>.004&&l.y<.996&&l.z>0.0&&l.z<1.0){
@@ -770,6 +826,7 @@ in vec4 vColor;
 in vec4 vShape;
 in float vDepth;
 in float vSun;
+in float vLamp;
 in vec2 vFacing;
 uniform highp sampler2D uDepth;
 uniform sampler2D uRelief;
@@ -788,7 +845,7 @@ void main(){
  float scene=texture(uDepth,gl_FragCoord.xy/uSize).r;
  float gap=viewDepth(scene)-viewDepth(vDepth),kind=vShape.x;
  if(gap<=(kind>3.5?-.6:0.0))discard;
- float alpha=vColor.a,additive=0.0;vec3 rgb=vColor.rgb;
+ float alpha=vColor.a,additive=0.0;vec3 rgb=vColor.rgb,lamp=vec3(1.0,.79,.53)*vLamp;
  if(kind<.5){
   // Powder and smoke: lit like small spheres so plumes read as volume, and worn
   // away by noise as they thin, so a cloud breaks up instead of fading as a disc.
@@ -798,18 +855,17 @@ void main(){
   float body=exp(-r*r*2.2)*(1.0-smoothstep(.70,1.0,r));
   float cover=mix(body,smoothstep(.10,.60,body+(torn-.62)*1.35)*(1.0-smoothstep(.62,1.0,r)),soft);
   // Seen against the light, the thin edge of a cloud is its brightest part.
-  rgb*=uAmbient*.95+uSunLight*vSun*(.24+.60*wrap*wrap+.42*max(-uLightView.z+.25,0.0)*(1.0-cover*.6));
+  rgb*=uAmbient*.95+uSunLight*vSun*(.24+.60*wrap*wrap+.42*max(-uLightView.z+.25,0.0)*(1.0-cover*.6))+lamp*.9;
   alpha*=cover*smoothstep(0.0,max(vShape.w*.6,.05),gap);
  }else if(kind<1.5){
   // Snowfall: a soft crystal up close, a lens disc when it drifts out of focus.
   float bokeh=clamp(vShape.w,0.0,1.0);
   float crisp=exp(-r*r*3.2)*(1.0-smoothstep(.80,1.0,r)),ring=(1.0-smoothstep(.55,1.0,r))*.72;
-  rgb*=uAmbient*1.9+uSunLight*(.20+.42*vSun);
+  rgb*=uAmbient*1.9+uSunLight*(.20+.42*vSun)+lamp*1.5;
   alpha*=mix(crisp,ring,bokeh)*smoothstep(0.0,.35,gap);
  }else if(kind<2.5){
-  // A four-point glint for crystals thrown into the light.
-  vec2 a=abs(vCorner);float star=exp(-r*r*14.0)+.6*exp(-min(a.x,a.y)*26.0)*exp(-r*3.2);
-  rgb*=uSunLight*3.2*vSun+uAmbient;alpha*=star;additive=1.0;
+  // A crystal that turns into the light: a point with the faintest halo.
+  rgb*=(uSunLight*vSun+lamp)*2.6+uAmbient;alpha*=exp(-r*r*11.0)+.10*exp(-r*r*2.6)*(1.0-smoothstep(.7,1.0,r));additive=1.0;
  }else if(kind<3.5){
   // Lamp halo: warm air around a flame, hidden behind anything in front of it.
   alpha*=exp(-r*r*4.2)*(1.0-smoothstep(.75,1.0,r))*smoothstep(0.0,max(vShape.w,.04),gap);additive=1.0;
@@ -1038,14 +1094,14 @@ uniform vec3 uGrade;
 uniform float uSaturation;
 vec3 scene(vec2 uv){return decodeHDR(texture(uScene,clamp(uv,vec2(0.0),vec2(1.0))).rgb);}
 float aperture(vec2 p){p=abs(p);return max(p.y,dot(p,vec2(.866025,.5)));}
-// A film with a long straight section. Sunlit snow sits on it, so every drift
-// keeps its form; only glints, lamps and the sun reach the shoulder, and the
-// very brightest of them wash out to white.
+// A film with a long straight section. Sunlit snow sits near the top of it, so
+// it is white and every drift still keeps its form; only glints, lamps and the
+// sun reach the shoulder, and the very brightest of them wash out to white.
 vec3 filmic(vec3 c){
- c*=.56;float peak=max(c.r,max(c.g,c.b));
- c=mix(c,vec3(peak),smoothstep(1.0,9.0,peak)*.55);
- vec3 toe=.18*pow(c/.18,vec3(1.30)),shoulder=1.0-.36*exp((.64-c)/.36);
- return clamp(mix(mix(toe,c,smoothstep(0.0,.18,c)),shoulder,step(.64,c)),0.0,1.0);
+ c*=.80;float peak=max(c.r,max(c.g,c.b));
+ c=mix(c,vec3(peak),smoothstep(1.2,10.0,peak)*.55);
+ vec3 toe=.18*pow(c/.18,vec3(1.25)),shoulder=1.0-.21*exp((.79-c)/.21);
+ return clamp(mix(mix(toe,c,smoothstep(0.0,.18,c)),shoulder,step(.79,c)),0.0,1.0);
 }
 void main(){
  vec2 px=1.0/uSize;

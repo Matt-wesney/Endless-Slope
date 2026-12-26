@@ -103,14 +103,16 @@ class Mesh{
 function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16,o.type==='tree'?1:o.type==='sapling'?.45:o.type==='fox'||o.type==='hare'?-1:0]}
 function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,internal,w,h,0,format,type,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t}
 // A directional shadow frustum that only ever moves in whole texels, so shadow
-// edges stay still while the camera glides.
-function lightAxes(sun){const right=norm(cross(Math.abs(sun[1])>.99?[0,0,1]:[0,1,0],sun));return [right,cross(sun,right)]}
+// edges stay still while the camera glides. Steps of two keep the pairs in the
+// half-size copy together as well.
 function lightMatrix(sun,centre,span,toward,depth,size){
- const [right,up]=lightAxes(sun),texel=span/size;
+ const right=norm(cross(Math.abs(sun[1])>.99?[0,0,1]:[0,1,0],sun)),up=cross(sun,right),texel=span/size*2;
  const x=Math.round(dot(centre,right)/texel)*texel,y=Math.round(dot(centre,up)/texel)*texel,z=dot(centre,sun);
  const snapped=[0,1,2].map(i=>right[i]*x+up[i]*y+sun[i]*z),eye=snapped.map((v,i)=>v+sun[i]*toward);
  return mul(ortho(span,span,.1,depth),lookAt(eye,snapped,up));
 }
+// What stands in the way of the headlamp: how wide its shadow is, and how tall.
+const POSTS={tree:[1.05,7],rock:[.84,.95],log:[1.1,.55],stump:[.43,.62],snag:[.30,3.7],sapling:[.55,2.3],rootplate:[1.2,2.0],branch:[1.0,.6],cabin:[2.6,5],snowman:[.5,1.6]};
 // Re-express a view-projection around a nearby origin so depth reconstruction
 // keeps its precision a long way down the mountain. The same step, with the
 // origin negated, slides an orthographic camera sideways.
@@ -184,7 +186,7 @@ export class Renderer{
    this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.trackAtlas.resize(QUALITY[q].track);this.shadowMaps();this.resize(true);
   }
  }
- clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();for(const m of this.guestMeshes.values())m.dispose();this.guestMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
+ clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();for(const m of this.guestMeshes.values())m.dispose();this.guestMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.beam=null;this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
  // Hold the frame rate before the resolution: when frames run long, step the
  // internal resolution down, and probe back up only after a calm stretch.
  govern(dt,active){
@@ -344,22 +346,24 @@ export class Renderer{
    const emit=(rate,make)=>{for(let i=Math.floor(rate*amount+rnd());i>0;i--)make()};
    // A point on the working edge, somewhere along this frame's stretch of travel.
    const contact=(spread=1)=>{
-    const outside=rnd()<.80?-side:side,across=RIDER_SCALE*(ski?outside*SKI_CENTRE:-side*BOARD_EDGE*(1-torn*.4)),back=RIDER_SCALE*(.36-rnd()*spread),age=rnd()*dt;
+    const outside=rnd()<.80?-side:side,across=RIDER_SCALE*(ski?outside*SKI_CENTRE:-side*BOARD_EDGE*(1-torn*.4)*(1-rnd()*.9)),back=RIDER_SCALE*(.36-rnd()*spread),age=rnd()*dt;
     return [run.x+c*across+sn*back-tx*run.speed*age,run.z-sn*across+c*back-tz*run.speed*age,age];
    };
    if(grounded){
-    // Snow leaves the outside of the turn low and fast, carried a little way
-    // along with the rider. A skid throws it straight ahead in a wall.
-    const force=(.30+.70*speed)*(.35+.85*Math.max(load,torn*.95)),carry=run.speed*(.10+.34*torn),work=Math.max(load,torn);
-    const fling=(spread,lift,kind,life,size,drift=1)=>{
-     const [x,z,age]=contact(),v=(1.1+rnd()*spread)*force*drift,forward=carry*(.4+rnd()*.9);
-     spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.05+rnd()*.05,z,-side*c*v+tx*forward,(.35+rnd()*lift)*force+plane.dz*forward,side*sn*v+tz*forward,life*(.65+rnd()*.7),size*(.7+rnd()*.6),kind,age);
+    // Snow leaves the edge as a low sheet: outward, a little up, and most of the
+    // way along with the rider, so the fan opens beside the board, thick where it
+    // is cut and thinning as it falls behind. A skid throws it ahead in a wall.
+    const force=(.34+.66*speed)*(.35+.80*Math.max(load,torn*.85)),work=Math.max(load,torn),carry=run.speed*(.10+.34*torn);
+    const fling=(kind,out,lift,keep,life,size)=>{
+     const [x,z,age]=contact(),u=rnd(),v=(.5+out*u)*force*(1-torn*.35),along=run.speed*(keep+torn*.16+(rnd()-.5)*.24),vx=-side*c*v+tx*along,vz=side*sn*v+tz*along;
+     spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.05+rnd()*.05,z,vx,(.25+rnd()*lift*(.45+.55*u))*force+vx*plane.dx+vz*plane.dz,vz,life*(.6+rnd()*.7),size*(.7+rnd()*.6),kind,age);
     };
     const metres=travel*(.35+.65*speed);
     if(work>.05){
-     emit(metres*work*(ice?7:pow?17:22),()=>fling(ice?4.2:6.4,ice?2.0:3.9,ice?'ice':'grain',ice?.42:.50,ice?.030:.034));
-     emit(metres*work*(ice?.35:pow?4.6:2.9),()=>fling(4.4,pow?3.9:2.7,'dust',pow?1.35:.95,pow?.30:.21,.8));
-     emit(metres*work*(ice?1.6:1.1)*(.4+flow),()=>fling(5.6,3.9,'glint',.55,.05));
+     emit(metres*work*(ice?.9:pow?10:7.5),()=>fling('mist',ice?3.2:5.4,pow?2.6:1.5,.66,pow?.80:.62,pow?.115:.085));
+     emit(metres*work*(ice?8:pow?14:20),()=>fling(ice?'ice':'grain',ice?4.4:6.8,ice?1.9:2.6,.76,ice?.42:.46,ice?.028:.030));
+     emit(metres*work*(ice?.2:pow?3.4:1.5),()=>fling('dust',3.6,pow?3.4:2.0,.42,pow?1.45:1.05,pow?.26:.17));
+     emit(metres*work*(ice?.9:.35)*(.3+flow),()=>fling('glint',5.0,3.0,.70,.5,.045));
     }
     // Even a flat base lifts a little; in deep snow it raises a wake.
     emit(metres*(pow?2.6:ice?.05:.55),()=>{
@@ -377,10 +381,14 @@ export class Renderer{
     });
     ring(ice?26:22,ice?'ice':'dust',3.6,2.1,1.15,ice?.05:.30);ring(110,ice?'ice':'grain',5.2,3.8,.62,.036);ring(9,'glint',4.4,3.4,.6,.055);
    }
-   if(events.includes('snap')&&!landing)emit(46,()=>{
-    const [x,z]=contact(),v=(2.4+rnd()*5.2)*(.5+.5*speed),along=run.speed*.22*rnd();
-    spawn(x,ground+.06,z,side*c*v+tx*along,.8+rnd()*3.2,-side*sn*v+tz*along,.35+rnd()*.5,rnd()<.22?.17:.034,rnd()<.22?'dust':'grain');
-   });
+   if(events.includes('snap')&&!landing){
+    // The new edge bites as the old one lets go, and flicks a fan to its outside.
+    const out=-(run.side||-side),hit=.6+.4*(run.lastSnap||.6);
+    emit(64,()=>{
+     const [x,z]=contact(),u=rnd(),v=(1.6+u*6.4)*(.45+.55*speed)*hit,along=run.speed*(.55+.35*rnd()),puff=rnd()<.42;
+     spawn(x,ground+.06,z,out*c*v+tx*along,(.4+rnd()*2.4)*hit+plane.dz*along,-out*sn*v+tz*along,.32+rnd()*.42,puff?.10:.032,puff?'mist':'grain');
+    });
+   }
    if(events.includes('flow')&&!this.reduced)emit(16,()=>{const a=rnd()*6.283,v=1.4+rnd()*2.2;spawn(run.x,ground+.5,run.z,Math.cos(a)*v+tx*run.speed*.55,1.1+rnd()*2.0,Math.sin(a)*v+tz*run.speed*.55,.6+rnd()*.5,.06,'glint')});
    // A close pass shakes the snow from the nearest bough.
    if(events.includes('near')&&!this.reduced){
@@ -398,13 +406,13 @@ export class Renderer{
    }
   }
   const breeze=weather.wind*.35;
-  for(let i=ps.length-1;i>=0;i--){const p=ps[i],dust=p.kind==='dust',falling=dust||['grain','powder','ice','glint','spark'].includes(p.kind);p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+  for(let i=ps.length-1;i>=0;i--){const p=ps[i],mist=p.kind==='mist',dust=mist||p.kind==='dust',falling=dust||['grain','powder','ice','glint','spark'].includes(p.kind);p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
    // Grit falls; the cloud loses its speed at once, then hangs and drifts.
    if(falling){
     const drag=Math.exp(-dt*(dust?3.6:p.kind==='grain'?1.1:1.65));p.vx=p.vx*drag+(dust?breeze*(1-drag):0);p.vz*=drag;
     p.vy=dust?p.vy*drag-dt*.55:p.vy-dt*(p.kind==='spark'?3.4:7.6);
    }
-   if(dust)p.size+=dt*(.16+.55*p.size)*(p.life/p.max);else if(p.kind==='smoke')p.size+=dt*.30;
+   if(dust)p.size+=dt*(mist?.62:.16+.55*p.size)*(p.life/p.max);else if(p.kind==='smoke')p.size+=dt*.30;
    const floor=p.plane?p.plane.y+(p.x-p.plane.x)*p.plane.dx+(p.z-p.plane.z)*p.plane.dz:-1e9;
    if(dust&&p.y<floor+.04){p.y=floor+.04;p.vy=0}
    if(p.life<=0||(falling&&!dust&&p.kind!=='spark'&&p.y<floor)){ps[i]=ps[ps.length-1];ps.pop()}
@@ -412,16 +420,16 @@ export class Renderer{
  }
  // Pack everything that is a billboard into two batches: soft sprites that
  // cover what is behind them, and glows that only ever add light.
- buildSprites(run,weather,camera,exposure,sun=norm(weather.sun)){
+ buildSprites(run,weather,camera,exposure,sun=norm(weather.sun),headlamp=null){
   const snowfall=snowField(run,weather,camera,this.quality,this.reduced),lamps=weather.lamps,shaded=QUALITY[this.quality].tier>0;
-  const soft=new Float32Array((this.particles.length*2+snowfall.length/8)*SPRITE),glow=new Float32Array((this.particles.length+this.activeLights.length+this.activeMarkers.length)*SPRITE);
+  const soft=new Float32Array((this.particles.length*2+snowfall.length/8)*SPRITE),glow=new Float32Array((this.particles.length+this.activeLights.length+this.activeMarkers.length+1)*SPRITE);
   let s=0,k=0;const tint=weather.snowTint,dusk=weather.night>.5;
   // Fast things smear a little along their path across the lens.
   const tilt=norm(camera.eyeOffset),up=[0,tilt[2],-tilt[1]],speed=run.speed||0,sx=Math.sin(run.heading)*speed,sz=Math.cos(run.heading)*speed;
   const smear=(vx,vy,vz,size,time)=>{const u=vx-sx,v=vy*up[1]+(vz-sz)*up[2],reach=Math.hypot(u,v)*time;return [size+reach,Math.atan2(v,u),size/(size+reach)]};
   // Its own shadow is what lets white spray read against white snow.
   if(shaded)for(const p of this.particles){
-   if(p.kind!=='dust'||!p.plane)continue;
+   if(p.kind!=='dust'&&p.kind!=='mist'||!p.plane)continue;
    const floor=p.plane.y+(p.x-p.plane.x)*p.plane.dx+(p.z-p.plane.z)*p.plane.dz,over=Math.max(p.y-floor,0),fall=Math.min(over/Math.max(sun[1],.15),6),x=p.x-sun[0]*fall,z=p.z-sun[2]*fall;
    const age=clamp(p.life/p.max,0,1);
    soft.set([x,p.plane.y+(x-p.plane.x)*p.plane.dx+(z-p.plane.z)*p.plane.dz+.06,z,p.size*1.7,.80,.84,.92,.30*Math.min(1,age*1.8)*(1-weather.cloud*.8)/(1+over*.45),SHADE,0,1,0],s);s+=SPRITE;
@@ -436,8 +444,8 @@ export class Renderer{
     const [size,turn,thin]=smear(p.vx,p.vy,p.vz,p.size,.0045),glass=p.kind==='ice';
     soft.set([p.x,p.y,p.z,size,...(glass?[.80,.93,1]:[1,1,1]),Math.min(1,age*3)*(glass?.95:.90),POWDER,turn,thin,0],s);s+=SPRITE;continue;
    }
-   const smoke=p.kind==='smoke',alpha=fade*(smoke?.26:p.kind==='drift'?.17:.50*Math.min(1,age*1.5));
-   soft.set([p.x,p.y,p.z,p.size*(smoke||p.kind==='drift'?1.45:1.7),...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),alpha,POWDER,p.turn,p.kind==='drift'?.38:1,smoke?.9:1],s);s+=SPRITE;
+   const smoke=p.kind==='smoke',alpha=p.kind==='mist'?.86*age*Math.sqrt(age):fade*(smoke?.26:p.kind==='drift'?.17:.46*Math.min(1,age*1.5));
+   soft.set([p.x,p.y,p.z,p.size*(smoke||p.kind==='drift'?1.45:1.7),...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),alpha,POWDER,p.turn,p.kind==='drift'?.38:1,smoke?.9:p.kind==='mist'?.55:1],s);s+=SPRITE;
   }
   for(let i=0;i<snowfall.length;i+=8){
    const bokeh=clamp((snowfall[i+3]-.09)/.11,0,1),[size,turn,thin]=smear(weather.wind*.4,-.9,weather.wind*.12,snowfall[i+3]*1.25,.0030);
@@ -453,6 +461,7 @@ export class Renderer{
    const pulse=.72+.28*Math.sin(time*2.6+m[3]*2.1+m[2]*.3),power=(.20+.80*lamps)*pulse/exposure;
    glow.set([m[0],m[1],m[2],.80,1.0*power,.60*power,.20*power,.45,HALO,0,1,.6],k);k+=SPRITE;
   }
+  if(headlamp?.glow>0){const power=.95*headlamp.glow/exposure;glow.set([...headlamp.at,.55,1.0*power,.79*power,.53*power,.8,HALO,0,1,.3],k);k+=SPRITE}
   return {soft:soft.subarray(0,s),glow:glow.subarray(0,k)};
  }
  render(run,dt=0,active=true,events=[]){
@@ -487,7 +496,8 @@ export class Renderer{
     if(prog.u.uKind)g.uniform1f(prog.u.uKind,4);this.forestMesh?.draw();
    }
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
-   if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const m of this.modelMeshes.values())m.draw();
+   // A cable is far thinner than the light's blur on the snow below it.
+   if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const [key,m] of this.modelMeshes)if(!shadow||!key.startsWith('cable:'))m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
    for(const m of this.guestMeshes.values())m.draw();
    for(const part of pose){
@@ -499,21 +509,38 @@ export class Renderer{
   };
   const lamps=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,16);
   const fog=alpine?.0007+.0021*weather.fog:.0010+.0050*weather.fog;
+  const headlamp=this.headlamp(run,dt,weather.night,exposure);
   const recovery=clamp((run.recovery||0)/2.6,0,1)*(this.reduced?.90:.92+.08*Math.sin(run.time*3.2));
   const ry=height(run.x,run.z,run.seed)+run.air+(run.lift||0)+1.0,fw=vp[3]*run.x+vp[7]*ry+vp[11]*run.z+vp[15],focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])/fw*.5+.5;
   const tilt=norm(camera.eyeOffset),lightDirection=norm([sun[0],sun[1]*tilt[2]-sun[2]*tilt[1],0]);
   this.draw({
-   camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
+   camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],time,headlamp,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
    lampPower:[2.6*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
    // Softer, wider penumbrae under cloud; a hard winter sun on a clear day.
-   penumbra:.040+.06*weather.cloud,fresh:clamp((weather.snow-.7)/1.9,0,1),fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
+   penumbra:.019+.05*weather.cloud,fresh:clamp((weather.snow-.7)/1.9,0,1),fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
    sky:alpine?{stars:weather.stars,aurora:weather.aurora,scroll:run.z*.00028+run.seed%97*.13,veil:.55+weather.fog*.85}:null,
-   sprites:this.buildSprites(run,weather,camera,light.exposure,sun),
+   sprites:this.buildSprites(run,weather,camera,light.exposure,sun,headlamp),
    // Mist gathers in the valley and thickens with the weather.
    post:{ground:[cy,lookZ,-.164],mist:(alpine?.0030:.0060)*weather.fog*(1+weather.cloud*.4),mistHeight:alpine?7:5,mistReach:26,mistRange:170,bound:[0,0,0,0],boundHalf:[1,1,1],
     exposure,threshold:Math.max(.30,light.target*1.30),lens:lens*(this.reduced?.55:1),dof:!this.reduced&&this.fx&&q.tier>=2?lens:0,focus,
     rush:this.rush(run,camera),night:weather.night,flare:weather.flare,lightUV:[.5+lightDirection[0]*.68,.5+lightDirection[1]*.68],lightTint:weather.key,grade:weather.grade,saturation:weather.saturation}
   });
+ }
+ // The rider's own light, out of sight by day, gentle at dusk and full at night.
+ // It turns with the line of travel a moment late, the way a head does, and
+ // looks a little into the turn. Photo Studio holds it where it was.
+ headlamp(run,dt,night,exposure){
+  const aim=run.heading+clamp(run.edge||0,-1,1)*.15;
+  this.beam=this.beam===null||Math.abs(aim-this.beam)>1.4?aim:this.beam+(aim-this.beam)*(1-Math.exp(-Math.max(dt,0)*7));
+  const power=clamp((night-.16)/.74,0,1),glow=power*power*(3-2*power),c=Math.cos(this.beam),s=Math.sin(this.beam),posts=[];
+  const x=run.x+s*.35,z=run.z+c*.35,y=height(run.x,run.z,run.seed)+(run.air||0)+(run.lift||0)+1.95;
+  if(glow>0)for(const o of run.world.nearby(x+s*9,z+c*9,12)){
+   const shape=POSTS[o.type];if(!shape)continue;
+   const along=(o.x-x)*s+(o.z-z)*c,aside=Math.abs((o.x-x)*c-(o.z-z)*s);
+   if(along>.7&&along<19&&aside<7+shape[0]*o.scale)posts.push([along,o.x,o.z,shape[0]*o.scale,o.y+shape[1]*o.scale]);
+  }
+  posts.sort((a,b)=>a[0]-b[0]);
+  return {at:[x,y,z],power:glow*1.02/exposure,glow,toward:[s,c],posts:posts.slice(0,8).map(p=>p.slice(1))};
  }
  // At top speed, and more so in full flow, the rim of the frame streams past.
  rush(run,camera){
@@ -555,6 +582,7 @@ export class Renderer{
   }
   const {eye,vp}=camera;
   const viewMatrix=lookAt(eye,camera.aim,camera.up),right=[viewMatrix[0],viewMatrix[4],viewMatrix[8]],up=[viewMatrix[1],viewMatrix[5],viewMatrix[9]],back=[viewMatrix[2],viewMatrix[6],viewMatrix[10]],forward=back.map(v=>-v);
+  const lampOn=u=>{const h=f.headlamp;g.uniform4f(u.uHeadlamp,...(h?h.at:[0,0,0]),h?h.power:0);g.uniform2fv(u.uBeam,h?h.toward:[0,1])};
   const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);g.uniform1f(prog.u.uTime,time);g.uniform1f(prog.u.uWind,f.wind);g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
   // Start from known state: a host page or a test may have left its own.
   for(let unit=0;unit<7;unit++){g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,null);g.bindSampler(unit,null)}
@@ -577,16 +605,17 @@ export class Renderer{
   setup(this.scene,vp);
   const u=this.scene.u,near=cascades[0],far=cascades[1]||near,texel=[near.span/near.size,far.span/far.size];
   skyUniforms(u);
-  g.uniformMatrix4fv(u.uLightVP0,false,near.matrix);g.uniformMatrix4fv(u.uLightVP1,false,far.matrix);g.uniform2f(u.uNormalOffset,texel[0]*1.7,texel[1]*1.7);
+  g.uniformMatrix4fv(u.uLightVP0,false,near.matrix);g.uniformMatrix4fv(u.uLightVP1,false,far.matrix);g.uniform2f(u.uNormalOffset,texel[0]*1.3,texel[1]*1.7);
   g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uViewDir,forward);g.uniform1f(u.uOrtho,alpine?0:1);g.uniform3fv(u.uAmbient,light.ambient);g.uniform3fv(u.uBounce,light.bounce);
   // Reset all scene-specific state, even when a frame reuses the same program.
   g.uniform1f(u.uMountain,f.room?0:1);g.uniform1f(u.uRoomExposure,f.room?1/f.post.exposure:0);g.uniform1f(u.uRoomMaterial,0);
   g.uniform4fv(u.uRiderLine,f.riderLine||[0,0,0,0]);
   g.uniform1f(u.uShadowStrength,f.shadowStrength);g.uniform2fv(u.uLampPower,f.lampPower);g.uniform1f(u.uCascades,cascades.length>1?1:0);g.uniform1f(u.uAurora,f.aurora);
-  g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(1.2/near.span,.004,.03),near.depth*f.penumbra/near.span);
-  const [lightRight,lightUp]=lightAxes(sun),lean=near.span/near.depth;g.uniform3fv(u.uShadowRight,lightRight.map(v=>v*lean));g.uniform3fv(u.uShadowUp,lightUp.map(v=>v*lean));g.uniform1f(u.uShadowDepth,near.depth);g.uniform1f(u.uFresh,f.fresh||0);
+  g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(.55/near.span,.002,.03),near.depth*f.penumbra/near.span);
+  g.uniform1f(u.uShadowDepth,near.depth);g.uniform1f(u.uFresh,f.fresh||0);
   g.uniform4fv(u.uFog,f.fog);g.uniform1f(u.uRecovery,f.recovery);
   const lampData=new Float32Array(64);f.lamps.slice(0,16).forEach((l,i)=>lampData.set(l,i*4));g.uniform4fv(u['uLamps[0]'],lampData);g.uniform1i(u.uLampCount,Math.min(f.lamps.length,16));
+  lampOn(u);const posts=f.headlamp?.posts||[];if(posts.length){const data=new Float32Array(32);posts.forEach((p,i)=>data.set(p,i*4));g.uniform4fv(u['uPosts[0]'],data)}g.uniform1i(u.uPostCount,posts.length);
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadows[0].tex);g.bindSampler(0,this.compare);g.uniform1i(u.uShadow0,0);
   g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackStretch,this.trackAtlas.stretch);
   g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,blockers.tex);g.uniform1i(u.uShadowDepth0,2);
@@ -614,7 +643,7 @@ export class Renderer{
   if(batches.soft.length||batches.glow.length){
    const p=this.sprites,pu=p.u;
    g.bindFramebuffer(g.FRAMEBUFFER,this.overlay);g.viewport(0,0,this.w,this.h);g.disable(g.DEPTH_TEST);g.depthMask(false);g.enable(g.BLEND);
-   g.useProgram(p.p);g.uniformMatrix4fv(pu.uVP,false,vp);g.uniform3fv(pu.uRight,right);g.uniform3fv(pu.uUp,up);g.uniform2f(pu.uPixel,this.h*.5*camera.lensScale,this.picture==='pixel'?.6*this.sampling:.8);g.uniform1f(pu.uStops,stops);g.uniformMatrix4fv(pu.uLightVP0,false,near.matrix);
+   g.useProgram(p.p);g.uniformMatrix4fv(pu.uVP,false,vp);g.uniform3fv(pu.uRight,right);g.uniform3fv(pu.uUp,up);g.uniform2f(pu.uPixel,this.h*.5*camera.lensScale,this.picture==='pixel'?.6*this.sampling:.8);g.uniform1f(pu.uStops,stops);g.uniformMatrix4fv(pu.uLightVP0,false,near.matrix);lampOn(pu);
    g.uniform2f(pu.uSize,this.w,this.h);g.uniform3f(pu.uDepthRange,camera.near,camera.far,alpine?1:0);g.uniform3f(pu.uLightView,dot(sun,right),dot(sun,up),dot(sun,back));g.uniform3fv(pu.uSunLight,light.sunLight);g.uniform3fv(pu.uAmbient,light.ambient);
    g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneDepth);g.uniform1i(pu.uDepth,0);
    g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,blockers.tex);g.uniform1i(pu.uShadowDepth0,1);g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,this.relief);g.uniform1i(pu.uRelief,2);g.activeTexture(g.TEXTURE0);g.bindVertexArray(this.spriteVAO);g.bindBuffer(g.ARRAY_BUFFER,this.spriteBuf);
