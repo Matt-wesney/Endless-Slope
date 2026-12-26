@@ -29,3 +29,50 @@ jobs:
           name: shots-${{ matrix.shard }}
           path: artifacts/picture-lab/
           if-no-files-found: ignore
+  # The same shots through Direct3D 11 and Metal, when a commit asks for them.
+  platforms:
+    if: contains(github.event.head_commit.message, '[platforms]')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, angle: d3d11-warp}
+          - {os: macos-latest, angle: metal}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1
+      - run: node tools/picture-lab.mjs
+        env:
+          ANGLE: ${{ matrix.angle }}
+          LAB_ONLY: '^(classic-pines-day|alpine-lane-night|classic-pines-day-low|alpine-pines-golden|classic-pixel-day)$'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-${{ matrix.angle }}
+          path: artifacts/picture-lab/
+          if-no-files-found: ignore
+  # The repository's own checks, when a commit asks for them.
+  checks:
+    if: contains(github.event.head_commit.message, '[checks]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ['npm test && npm run build', 'node tests/material-smoke.mjs', 'npm run build && node tests/lodge-visual.mjs', 'node tests/scenic-smoke.mjs']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks-${{ strategy.job-index }}
+          path: artifacts/
+          if-no-files-found: ignore

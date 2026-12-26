@@ -1,4 +1,4 @@
-import {CHUNK,HALF,clamp,hash,height,surface} from './world.js';
+import {CHUNK,HALF,biomeBlend,clamp,hash,height,mix,surface} from './world.js';
 import {createModels} from './assets.js';
 import {WILD_TYPES} from './alpine-wilds.js';
 import {mountainGuests,mountainTracks} from './mountain-life.js';
@@ -360,9 +360,9 @@ export class Renderer{
     };
     const metres=travel*(.35+.65*speed);
     if(work>.05){
-     emit(metres*work*(ice?.9:pow?10:7.5),()=>fling('mist',ice?3.2:5.4,pow?2.6:1.5,.66,pow?.80:.62,pow?.115:.085));
-     emit(metres*work*(ice?8:pow?14:20),()=>fling(ice?'ice':'grain',ice?4.4:6.8,ice?1.9:2.6,.76,ice?.42:.46,ice?.028:.030));
-     emit(metres*work*(ice?.2:pow?3.4:1.5),()=>fling('dust',3.6,pow?3.4:2.0,.42,pow?1.45:1.05,pow?.26:.17));
+     emit(metres*work*(ice?2.4:pow?34:26),()=>fling('mist',ice?3.2:5.4,pow?2.6:1.5,.66,pow?.80:.62,pow?.085:.062));
+     emit(metres*work*(ice?11:pow?18:26),()=>fling(ice?'ice':'grain',ice?4.4:6.8,ice?1.9:2.6,.76,ice?.42:.46,ice?.026:.024));
+     emit(metres*work*(ice?.2:pow?4.0:1.9),()=>fling('dust',3.6,pow?3.4:2.0,.42,pow?1.45:1.05,pow?.26:.17));
      emit(metres*work*(ice?.9:.35)*(.3+flow),()=>fling('glint',5.0,3.0,.70,.5,.045));
     }
     // Even a flat base lifts a little; in deep snow it raises a wake.
@@ -432,7 +432,7 @@ export class Renderer{
    if(p.kind!=='dust'&&p.kind!=='mist'||!p.plane)continue;
    const floor=p.plane.y+(p.x-p.plane.x)*p.plane.dx+(p.z-p.plane.z)*p.plane.dz,over=Math.max(p.y-floor,0),fall=Math.min(over/Math.max(sun[1],.15),6),x=p.x-sun[0]*fall,z=p.z-sun[2]*fall;
    const age=clamp(p.life/p.max,0,1);
-   soft.set([x,p.plane.y+(x-p.plane.x)*p.plane.dx+(z-p.plane.z)*p.plane.dz+.06,z,p.size*1.7,.80,.84,.92,.30*Math.min(1,age*1.8)*(1-weather.cloud*.8)/(1+over*.45),SHADE,0,1,0],s);s+=SPRITE;
+   soft.set([x,p.plane.y+(x-p.plane.x)*p.plane.dx+(z-p.plane.z)*p.plane.dz+.06,z,p.size*1.7,.80,.84,.92,(p.kind==='mist'?.10:.30)*Math.min(1,age*1.8)*(1-weather.cloud*.8)/(1+over*.45),SHADE,0,1,0],s);s+=SPRITE;
   }
   for(const p of this.particles){
    const age=clamp(p.life/p.max,0,1),fade=Math.min(1,age*2.4)*Math.min(1,(1-age)*9+.25);
@@ -444,7 +444,7 @@ export class Renderer{
     const [size,turn,thin]=smear(p.vx,p.vy,p.vz,p.size,.0045),glass=p.kind==='ice';
     soft.set([p.x,p.y,p.z,size,...(glass?[.80,.93,1]:[1,1,1]),Math.min(1,age*3)*(glass?.95:.90),POWDER,turn,thin,0],s);s+=SPRITE;continue;
    }
-   const smoke=p.kind==='smoke',alpha=p.kind==='mist'?.86*age*Math.sqrt(age):fade*(smoke?.26:p.kind==='drift'?.17:.46*Math.min(1,age*1.5));
+   const smoke=p.kind==='smoke',alpha=p.kind==='mist'?.34*age*Math.sqrt(age):fade*(smoke?.26:p.kind==='drift'?.17:.46*Math.min(1,age*1.5));
    soft.set([p.x,p.y,p.z,p.size*(smoke||p.kind==='drift'?1.45:1.7),...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),alpha,POWDER,p.turn,p.kind==='drift'?.38:1,smoke?.9:p.kind==='mist'?.55:1],s);s+=SPRITE;
   }
   for(let i=0;i<snowfall.length;i+=8){
@@ -455,7 +455,7 @@ export class Renderer{
   const time=run.time*(this.reduced?.23:1);
   for(const l of this.activeLights){
    const flicker=.90+.10*Math.sin(time*7.3+l[0]*3.1)*Math.sin(time*3.7+l[2]*1.7),power=(.03+.95*lamps)*l[3]*flicker/exposure;
-   glow.set([l[0],l[1],l[2],1.5+l[3]*1.1,1.0*power,.50*power,.17*power,.55,HALO,0,1,.6],k);k+=SPRITE;
+   glow.set([l[0],l[1],l[2],1.5+l[3]*1.1,1.0*power,.50*power,.17*power,.24,HALO,0,1,.6],k);k+=SPRITE;
   }
   for(const m of this.activeMarkers){
    const pulse=.72+.28*Math.sin(time*2.6+m[3]*2.1+m[2]*.3),power=(.20+.80*lamps)*pulse/exposure;
@@ -509,13 +509,13 @@ export class Renderer{
   };
   const lamps=this.activeLights.slice().sort((a,b)=>(a[0]-lookX)**2+(a[2]-lookZ)**2-((b[0]-lookX)**2+(b[2]-lookZ)**2)).slice(0,16);
   const fog=alpine?.0007+.0021*weather.fog:.0010+.0050*weather.fog;
-  const headlamp=this.headlamp(run,dt,weather.night,exposure);
+  const headlamp=this.headlamp(run,dt,weather.night,exposure),region=biomeBlend(run.z),brook=[.94,.48,1.0,.65,.84];
   const recovery=clamp((run.recovery||0)/2.6,0,1)*(this.reduced?.90:.92+.08*Math.sin(run.time*3.2));
   const ry=height(run.x,run.z,run.seed)+run.air+(run.lift||0)+1.0,fw=vp[3]*run.x+vp[7]*ry+vp[11]*run.z+vp[15],focus=(vp[2]*run.x+vp[6]*ry+vp[10]*run.z+vp[14])/fw*.5+.5;
   const tilt=norm(camera.eyeOffset),lightDirection=norm([sun[0],sun[1]*tilt[2]-sun[2]*tilt[1],0]);
   this.draw({
-   camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],time,headlamp,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
-   lampPower:[2.6*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
+   camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],creek:[run.seed%39,run.seed%7,run.seed%8,mix(brook[region.a],brook[region.b],region.t)],time,headlamp,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
+   lampPower:[4.3*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
    // Softer, wider penumbrae under cloud; a hard winter sun on a clear day.
    penumbra:.019+.05*weather.cloud,fresh:clamp((weather.snow-.7)/1.9,0,1),fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
    sky:alpine?{stars:weather.stars,aurora:weather.aurora,scroll:run.z*.00028+run.seed%97*.13,veil:.55+weather.fog*.85}:null,
@@ -531,7 +531,7 @@ export class Renderer{
  // looks a little into the turn. Photo Studio holds it where it was.
  headlamp(run,dt,night,exposure){
   const aim=run.heading+clamp(run.edge||0,-1,1)*.15;
-  this.beam=this.beam===null||Math.abs(aim-this.beam)>1.4?aim:this.beam+(aim-this.beam)*(1-Math.exp(-Math.max(dt,0)*7));
+  this.beam=this.beam==null||Math.abs(aim-this.beam)>1.4?aim:this.beam+(aim-this.beam)*(1-Math.exp(-Math.max(dt,0)*7));
   const power=clamp((night-.16)/.74,0,1),glow=power*power*(3-2*power),c=Math.cos(this.beam),s=Math.sin(this.beam),posts=[];
   const x=run.x+s*.35,z=run.z+c*.35,y=height(run.x,run.z,run.seed)+(run.air||0)+(run.lift||0)+1.95;
   if(glow>0)for(const o of run.world.nearby(x+s*9,z+c*9,12)){
@@ -609,7 +609,7 @@ export class Renderer{
   g.uniform3fv(u.uCamera,eye);g.uniform3fv(u.uViewDir,forward);g.uniform1f(u.uOrtho,alpine?0:1);g.uniform3fv(u.uAmbient,light.ambient);g.uniform3fv(u.uBounce,light.bounce);
   // Reset all scene-specific state, even when a frame reuses the same program.
   g.uniform1f(u.uMountain,f.room?0:1);g.uniform1f(u.uRoomExposure,f.room?1/f.post.exposure:0);g.uniform1f(u.uRoomMaterial,0);
-  g.uniform4fv(u.uRiderLine,f.riderLine||[0,0,0,0]);
+  g.uniform4fv(u.uRiderLine,f.riderLine||[0,0,0,0]);g.uniform4fv(u.uCreek,f.creek||[0,0,0,0]);
   g.uniform1f(u.uShadowStrength,f.shadowStrength);g.uniform2fv(u.uLampPower,f.lampPower);g.uniform1f(u.uCascades,cascades.length>1?1:0);g.uniform1f(u.uAurora,f.aurora);
   g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(.55/near.span,.002,.03),near.depth*f.penumbra/near.span);
   g.uniform1f(u.uShadowDepth,near.depth);g.uniform1f(u.uFresh,f.fresh||0);

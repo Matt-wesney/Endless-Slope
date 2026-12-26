@@ -123,7 +123,7 @@ vec3 atmosphere(vec3 d){
  // The horizon warms toward the light and cools away from it.
  float side=.5+.5*dot(normalize(d.xz+1e-4),normalize(uSun.xz+1e-4));
  vec3 horizon=uHorizon*mix(.80,1.0,side)+uGlow*pow(side,3.0)*.50*clear;
- vec3 sky=mix(uZenith,horizon,pow(1.0-h,4.6));
+ vec3 sky=mix(uZenith,horizon,pow(1.0-h,6.0));
  sky=mix(sky,horizon*.84,smoothstep(0.0,-.30,d.y));
  sky+=uGlow*(pow(mu,7.0)*.26+pow(mu,56.0)*.72)*clear;
  return sky;
@@ -242,6 +242,7 @@ uniform float uRecovery;
 uniform vec4 uFog;
 uniform int uLampCount;
 uniform vec4 uLamps[16];
+uniform vec4 uCreek;
 uniform int uPostCount;
 uniform vec4 uPosts[8];
 uniform sampler2D uTracks;
@@ -264,11 +265,11 @@ float soft(vec2 p,float scale,float f){return mix(noise(p*scale),.5,smoothstep(.
 // snow and the eye line up, so the slope sparkles as it slides past and holds
 // still with the camera. Cells follow the pixel: glints stay sparse and round.
 float sparkle(vec2 p,vec2 foot,vec2 turn){
- vec2 size=exp2(ceil(log2(max(foot,vec2(1e-4))*5.0))),g=p/size;ivec2 c=ivec2(floor(g));
+ vec2 size=exp2(ceil(log2(max(foot,vec2(1e-4))*3.4))),g=p/size;ivec2 c=ivec2(floor(g));
  float a=hash12(c),b=hash12(c+ivec2(57,113)),e=hash12(c+ivec2(19,71));
  vec2 d=(g-floor(g)-(vec2(a,b)*.6+.2))*size/foot,aim=abs(fract(vec2(b,e)*5.7+turn)-.5);
- float flash=1.0-smoothstep(.0,.15,length(aim));e*=e;
- return flash*exp(-dot(d,d)*1.5)*(.10+e*e);
+ float flash=1.0-smoothstep(.0,.14,length(aim));e*=e;
+ return flash*exp(-dot(d,d)*2.2)*(.08+e*e*e);
 }
 // What the riders left in the snow: slope (xy), tone (z: cut below zero, thrown
 // snow above it) and cover (w). The atlas follows the rider and fades at its edge.
@@ -379,16 +380,26 @@ void main(){
   stone=1.0-smoothstep(.58,.85,brightest);
   // The landscape inside the playable width uses the same vertex materials
   // as the near mesh. It must not lose ice or change snow relief at a seam.
+  float line=0.0;
   if(terrainLocal>.001){
    // The mesh only knows ice to the nearest metre or two. Wind and thaw draw
    // the real shore, in lobes and flecks, but never far from where it rides.
    float shore=clamp((blue-.046)/.100,0.0,1.0);
    shore+=((swell.a-.5)*1.5+(wind.a-.5)*2.3+(relief(p*.171+.3).a-.5)*1.1)*4.0*shore*(1.0-shore);
+   if(uMountain>.5){
+    // Follow the same centre line as route() in world.js, and creekDistance()
+    // beside it: a brook two strides wide is finer than the mesh can carry.
+    float phase=uRiderLine.w;
+    line=13.0*sin(p.y*.014+phase)+5.0*sin(p.y*.029+phase*.70)+4.0*sin(p.y*.0062-phase);
+    float bank=abs(p.x-line-17.3-5.2*sin(p.y*.024+uCreek.x)-2.7*sin(p.y*.063+uCreek.y)),aside_=smoothstep(3.4,6.4,bank);
+    float water=(1.0-smoothstep(.6,3.2,bank+(swell.a-.5)*3.4+(wind.a-.5)*4.6))*uCreek.w*(.80+.20*sin(p.y*.055+uCreek.z));
+    shore=mix(water,shore,aside_);albedo=mix(vec3(.80,.835,.86),albedo,max(aside_,stone));blue=mix(.030,blue,aside_);
+   }
    ice=smoothstep(.36,.70,shore)*terrainLocal;
    stone*=mix(1.0,1.0-smoothstep(.02,.07,blue),terrainLocal);
    deep=(1.0-smoothstep(.017,.029,blue))*(1.0-stone)*(1.0-ice)*terrainLocal;
   }
-  vec2 grad=drift*mix(.12,.21,terrainLocal)+ripple*mix(.05,.23,patchy)*(1.0-.5*deep)*mix(.18,1.0,terrainLocal);
+  vec2 grad=drift*mix(.07,.21,terrainLocal)+ripple*mix(.05,.23,patchy)*(1.0-.5*deep)*mix(.10,1.0,terrainLocal);
 #if TIER>0
   vec4 crust=relief(p*VEER*.237);
   grad+=VEER*(crust.rg*2.0-1.0)*mix(.10,.05,deep)*mix(.25,1.0,terrainLocal);
@@ -396,18 +407,17 @@ void main(){
   if(terrainLocal<1.0){
    // Whole mountainsides need ribs and gullies as well as drifts, and they run
    // down to the valley. Wind strips the ribs to rock; the gullies hold snow.
-   const vec2 RIBS=vec2(.0015,.0046),FLUTES=vec2(.0058,.0165);
+   const vec2 RIBS=vec2(.0017,.0036),FLUTES=vec2(.0071,.0108);
    vec4 massif=cragGrad(p*RIBS+.21,across*RIBS,down*RIBS),flank=cragGrad(p*FLUTES+.4,across*FLUTES,down*FLUTES);
-   vec2 lean=(massif.rg*2.0-1.0)*vec2(.45,1.25)+(flank.rg*2.0-1.0)*vec2(.22,.60);grad+=lean*(1.0-terrainLocal);
+   vec2 lean=(massif.rg*2.0-1.0)*vec2(.60,1.15)+(flank.rg*2.0-1.0)*vec2(.18,.26);grad+=lean*(1.0-terrainLocal);
    float bare=massif.b*.62+flank.b*.50+(1.0-smoothstep(.60,.93,n.y))*.40;
    stone=max(stone,smoothstep(.80,1.02,bare)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
   }
   if(terrainLocal>.001&&uMountain>.5){
-   // Follow the same centre line as route() in world.js. The run is three
-   // passes of the snowcat: fine ribs, a loose seam between passes, a windrow
-   // along each side, and stretches that other skiers have worn smooth.
+   // The run is three passes of the snowcat: fine ribs, a loose seam between
+   // passes, a windrow along each side, and stretches that other skiers have
+   // worn smooth.
    float phase=uRiderLine.w;
-   float line=13.0*sin(p.y*.014+phase)+5.0*sin(p.y*.029+phase*.70)+4.0*sin(p.y*.0062-phase);
    float bend=.182*cos(p.y*.014+phase)+.145*cos(p.y*.029+phase*.70)+.0248*cos(p.y*.0062-phase);
    vec2 ahead=normalize(vec2(bend,1.0)),aside=vec2(ahead.y,-ahead.x);
    float off=p.x-line,halfRun=6.8+.65*sin(.033*p.y+phase),lane=abs(off)-halfRun+(wind.a-.5)*1.5;
@@ -537,8 +547,9 @@ void main(){
  float occlusion=vCanopy*(1.0-groove*.22);
  // The sky is brighter toward the sun, which keeps form alive in the shade,
  // and a long shadow opens to more of it the further it falls from its tree.
+ // Weighted by the shadow itself, so nothing steps where one begins.
  vec3 dome=mix(uBounce,uAmbient,.5+.5*n.y)*occlusion*(1.0+.55*dot(n.xz,uSun.xz));
- dome*=mix(1.0,mix(.84,1.12,smoothstep(.6,13.0,sun.y)),snow*ground);
+ dome*=mix(1.0,mix(1.10,mix(.84,1.12,smoothstep(.6,13.0,sun.y)),1.0-sun.x),snow*ground);
  vec3 lit=albedo*(uSunLight*wrapped*ramp*mix(1.0,vCanopy,.55)+dome);
  if(inside>.5){
   // Neutral interior bounce; cool daylight is confined near the rear windows.
@@ -563,7 +574,7 @@ void main(){
 #if TIER>0
   if(ground>.5){
    float flash=sparkle(p,vec2(length(across),length(down)),halfway.xz*1.3+(p-uCamera.xz)*.043);
-   lit+=uSunLight*flash*3.4*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(.5,1.0,terrainLocal);
+   lit+=uSunLight*flash*(.6+4.6*smoothstep(.80,.985,nh))*sunlit*sunlit*snow*(1.0-uCloud*.8)*mix(.4,1.0,terrainLocal);
   }
 #endif
  }
@@ -617,7 +628,7 @@ void main(){
    if(room&&i<6)continue; // keep the hearth off the snow
    // Outdoors a lamp falls off with the square of distance, inside a wide window.
    float radius=room?4.1+strength*1.7:11.0+strength*5.0,rest=reach/radius;
-   float falloff=room?pow(max(1.0-rest,0.0),2.0)/(1.0+reach*reach*.05):pow(max(1.0-rest*rest,0.0),2.0)/(1.0+reach*reach*.30);
+   float falloff=room?pow(max(1.0-rest,0.0),2.0)/(1.0+reach*reach*.05):pow(max(1.0-rest*rest,0.0),2.0)/(2.3+reach*reach*.24);
    lit+=albedo*(room?vec3(1.0,.73,.43):vec3(1.0,.50,.17))*falloff*(.22+diffuse*.78)*strength*uLampPower.x;
   }
  }
@@ -765,14 +776,14 @@ void main(){
   float mask=smoothstep(-pixel*.8,pixel*.8,under);if(mask<=0.0)continue;
   float broad=(skyline(x+.05,salt)-skyline(x-.05,salt))*10.0,depth=clamp(under/max(crest-.085,.02),0.0,1.0);
   // Ribs and gullies hang from the summits and fan out as they fall.
-  vec2 q=vec2(x*.72+fk*.31+under*(r-.4)*.9,under*1.25+fk*.47),dx=vec2(dFdx(azimuth)*pitch*.72,-dFdx(tangent)*1.25),dy=vec2(dFdy(azimuth)*pitch*.72,-dFdy(tangent)*1.25);
-  vec4 face=textureGrad(uCrag,q,dx,dy),fine=textureGrad(uCrag,q*3.1+.4,dx*3.1,dy*3.1);
-  vec2 lean=(face.rg*2.0-1.0)*vec2(1.7,.8)+(fine.rg*2.0-1.0)*vec2(.9,.5);lean.x+=broad*.55*(1.0-depth*.7);
+  vec2 q=vec2(x*.40+fk*.31+under*(r-.4)*.9,under*1.05+fk*.47),dx=vec2(dFdx(azimuth)*pitch*.40,-dFdx(tangent)*1.05),dy=vec2(dFdy(azimuth)*pitch*.40,-dFdy(tangent)*1.05);
+  vec4 face=textureGrad(uCrag,q,dx,dy),fine=textureGrad(uCrag,q*2.7+.4,dx*2.7,dy*2.7);
+  vec2 lean=(face.rg*2.0-1.0)*vec2(1.6,.9)+(fine.rg*2.0-1.0)*vec2(.62,.36);lean.x+=broad*.70*(1.0-depth*.6);
   vec3 n=normalize(vec3(-lean.x,.62-lean.y*.5,.66));
-  float sunny=smoothstep(.10,.72,dot(n,key)),bare=smoothstep(.52,.76,face.b*.52+fine.b*.42+abs(lean.x)*.09+depth*.12-.05);
+  float sunny=smoothstep(.02,.86,dot(n,key)),bare=smoothstep(.54,.80,face.b*.58+fine.b*.36+abs(lean.x)*.08+depth*.10-.05);
   vec3 body=mix(vec3(.88,.92,.97),vec3(.12,.125,.15),bare*.82);
-  vec3 lit=body*(uSunLight*sunny*.66+uAmbient*(.80+.30*n.y));
-  float veil=1.0-exp(-(.34-fk*.08+depth*depth*(1.9-fk*.35))*uVeil);
+  vec3 lit=body*(uSunLight*sunny*.58+uAmbient*(.85+.30*n.y));
+  float veil=1.0-exp(-(.62-fk*.14+depth*depth*(1.8-fk*.35))*uVeil);
   sky=mix(sky,mix(lit,atmosphere(normalize(vec3(ray.x,.035,ray.z))),veil),mask);
  }
  color=vec4(encodeHDR(sky),1.0);
@@ -855,7 +866,7 @@ void main(){
   float body=exp(-r*r*2.2)*(1.0-smoothstep(.70,1.0,r));
   float cover=mix(body,smoothstep(.10,.60,body+(torn-.62)*1.35)*(1.0-smoothstep(.62,1.0,r)),soft);
   // Seen against the light, the thin edge of a cloud is its brightest part.
-  rgb*=uAmbient*.95+uSunLight*vSun*(.24+.60*wrap*wrap+.42*max(-uLightView.z+.25,0.0)*(1.0-cover*.6))+lamp*.9;
+  rgb*=uAmbient*.95+uSunLight*vSun*(.18+.34*wrap*wrap+.18*max(-uLightView.z+.25,0.0)*(1.0-cover*.6))+lamp*.9;
   alpha*=cover*smoothstep(0.0,max(vShape.w*.6,.05),gap);
  }else if(kind<1.5){
   // Snowfall: a soft crystal up close, a lens disc when it drifts out of focus.

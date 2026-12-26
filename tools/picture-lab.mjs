@@ -104,7 +104,7 @@ for(const spec of mine){
     const t=step*dt,left=z-run.z,settle=style==='carve'?1:clamp(left/9,0,1);
     const swing=style==='tuck'?.6:4.3,goal=route(run.z+run.speed*.62,seed)+swing*settle*Math.sin(t*2.05+(spec.phase??.4));
     const want=Math.atan2(goal-run.x,run.speed*.62);
-    let steer=clamp(want*1.35,-1,1),brake=false,jump=false,tuck=style==='tuck';
+    let steer=clamp(want*(spec.photo?3.2:1.35),-1,1),brake=false,jump=false,tuck=style==='tuck';
     if(style==='brake'&&left<7){brake=true;steer=.75}
     if(style==='land'&&left<16.5&&left>14&&!run.air)jump=true;
     return {steer,brake,jump,tuck};
@@ -127,7 +127,7 @@ for(const spec of mine){
    if(spec.lamp===false)renderer.headlamp=()=>({at:[0,0,0],power:0,glow:0,toward:[0,1],posts:[]});
    for(let k=0;k<2400&&run.z<z&&!run.crashed;k++)advance(false);
    // Moments are judged on a loaded edge.
-   if(spec.photo&&style==='carve')for(let k=0;k<220&&!(Math.abs(run.edge)>.62&&run.edge*(spec.lead||1)>0);k++)advance(false);
+   if(style==='carve'&&(spec.photo||spec.posts))for(let k=0,held=0;k<400&&held<16;k++){advance(false);held=Math.abs(run.edge)>.66?held+1:0}
    const images=[],times=[],frames=spec.frames||1;
    if(spec.photo)renderer.photo={zoom:1,panX:run.x-(camera?.x??run.x),panZ:spec.camera==='alpine'?-10:-8.8,...spec.photo};
    for(let i=0;i<frames;i++){

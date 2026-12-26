@@ -2,10 +2,10 @@
  "scenes": [
   "(classic|alpine)-pines-(day|golden)",
   "(classic|alpine)-meadow-(day|night)",
-  "(classic|alpine)-close-carve",
-  "(classic|alpine)-lane-(dusk|night)",
-  "(classic|alpine)-seq-golden",
-  "classic-close-skid"
+  "(classic|alpine)-close-(carve|powder)",
+  "(classic|alpine)-lane-(dusk|night|aurora)",
+  "classic-close-(skid|ice|carve-night)",
+  "(classic|alpine)-bench-(lamp|dark)"
  ],
  "options": {}
 }
