@@ -17,7 +17,7 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const parkUI=new ParkUI($);let parkJournal=normalizeParkJournal(read('endless-slope.park-journal',{}));
 const saved=read('endless-slope.settings',{}),stored=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
 const coarse=matchMedia('(pointer: coarse)').matches;
-const prefs={rider:stored.rider==='female'?'female':'male',cameraRevision:1,camera:stored.cameraRevision===1&&['alpine','classic'].includes(stored.camera)?stored.camera:'classic',quality:['low','medium','high','ultra'].includes(stored.quality)?stored.quality:coarse?'medium':'high',picture:stored.picture==='pixel'?'pixel':'crisp',fx:typeof stored.fx==='boolean'?stored.fx:true,audio:typeof stored.audio==='boolean'?stored.audio:true,reduced:typeof stored.reduced==='boolean'?stored.reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,gear:['ski','board'].includes(stored.gear)?stored.gear:'board',buttons:stored.buttons===true,display:stored.display===true,timeOfDay:TIME_OF_DAY.includes(stored.timeOfDay)?stored.timeOfDay:'auto',weather:WEATHER.includes(stored.weather)?stored.weather:'auto',lens:typeof stored.lens==='number'&&Number.isFinite(stored.lens)?clamp(stored.lens,0,1):.7,musicVolume:typeof stored.musicVolume==='number'&&Number.isFinite(stored.musicVolume)?clamp(stored.musicVolume,0,1):.7,sfxVolume:typeof stored.sfxVolume==='number'&&Number.isFinite(stored.sfxVolume)?clamp(stored.sfxVolume,0,1):.85};
+const prefs={rider:stored.rider==='female'?'female':'male',cameraRevision:1,camera:stored.cameraRevision===1&&['alpine','classic'].includes(stored.camera)?stored.camera:'classic',quality:['low','medium','high','ultra'].includes(stored.quality)?stored.quality:coarse?'medium':'high',picture:stored.picture==='pixel'?'pixel':'crisp',fx:typeof stored.fx==='boolean'?stored.fx:true,audio:typeof stored.audio==='boolean'?stored.audio:true,reduced:typeof stored.reduced==='boolean'?stored.reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,gear:['ski','board'].includes(stored.gear)?stored.gear:'board',buttons:stored.buttons===true,rumble:stored.rumble!==false,display:stored.display===true,timeOfDay:TIME_OF_DAY.includes(stored.timeOfDay)?stored.timeOfDay:'auto',weather:WEATHER.includes(stored.weather)?stored.weather:'auto',lens:typeof stored.lens==='number'&&Number.isFinite(stored.lens)?clamp(stored.lens,0,1):.7,musicVolume:typeof stored.musicVolume==='number'&&Number.isFinite(stored.musicVolume)?clamp(stored.musicVolume,0,1):.7,sfxVolume:typeof stored.sfxVolume==='number'&&Number.isFinite(stored.sfxVolume)?clamp(stored.sfxVolume,0,1):.85};
 const savedRecord=Number(read('endless-slope.best',0));
 const savedPark=Number(read('endless-slope.park',0));let parkBest=Number.isFinite(savedPark)&&savedPark<=Number.MAX_SAFE_INTEGER?Math.max(0,Math.round(savedPark)):0;
 let record=Number.isFinite(savedRecord)&&savedRecord<=Number.MAX_SAFE_INTEGER?Math.max(0,Math.round(savedRecord)):0,gear=prefs.gear,mode='endless',state='loading',previousState='home',renderer,run,seed=1234,markerCount=0,lastTime=0,acc=0,hudClock=0,toastUntil=0,shownError=false,settingsReturnFocus=null,helpReturn='home',helpReturnFocus=null;
@@ -55,7 +55,7 @@ function level(id,value,shown){const e=$(id),low=Number(e.min),high=Number(e.max
 function applyPrefs(){
  const body=document.body,percent=v=>Math.round(v*100);
  body.classList.toggle('reduced',!!prefs.reduced);body.classList.toggle('buttons',!!prefs.buttons);body.classList.toggle('steady-display',!!prefs.display);
- for(const id of ['buttons','display','fx','audio','reduced'])$(id).checked=!!prefs[id];
+ for(const id of ['buttons','display','rumble','fx','audio','reduced'])$(id).checked=!!prefs[id];
  for(const id of ['quality','picture','camera','weather'])$(id).value=prefs[id];$('time-of-day').value=prefs.timeOfDay;
  level('lens',percent(prefs.lens),percent(prefs.lens)+'%');$('lens').disabled=!prefs.fx;
  for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']]){level(id,percent(prefs[key]),percent(prefs[key])+'%');$(id).disabled=!prefs.audio}
@@ -419,8 +419,19 @@ function bonus(points,label=''){
  for(const a of e.getAnimations())a.cancel();
  e.animate(still?[{opacity:1},{opacity:1,offset:.8},{opacity:0}]:[{opacity:0,transform:'translateY(20px) scale(.7)'},{opacity:1,transform:'translateY(-3px) scale(1.06)',offset:.13},{opacity:1,transform:'none',offset:.22},{opacity:1,transform:'translateY(-6px)',offset:.68},{opacity:0,transform:'translateY(-20px)'}],{duration:1050,easing:'ease-out'});
 }
+// What the hands feel: a knock for a landing, a longer one for a fall. A phone only knows how long;
+// a gamepad knows how hard as well, so it also gets the light ticks a phone would turn into a buzz.
+const KNOCKS={pop:[.30,.10,14],trick:[.55,.30,24],flow:[.12,.45,30],stumble:[.85,.45,80],bail:[.85,.45,80],crash:[1,.70,160]},TICKS={snap:[0,.18,24],near:[.05,.32,28],launch:[.25,.10,36],land:[.32,.12,40]};
+let padUsed=-Infinity;
+function knock(e){
+ if(!prefs.rumble)return;
+ const pad=performance.now()-padUsed<4000?gamepad():null,feel=KNOCKS[e]||(pad?TICKS[e]:null);if(!feel)return;
+ const [strongMagnitude,weakMagnitude,duration]=feel;
+ if(pad)pad.vibrationActuator?.playEffect?.('dual-rumble',{duration:duration*2,strongMagnitude,weakMagnitude}).catch(()=>{});
+ else if(coarse)navigator.vibrate?.(duration);
+}
 function events(ev){for(const e of ev){
- audio.cue(e,run);parkUI.event(e,run);
+ audio.cue(e,run);parkUI.event(e,run);knock(e);
  if(['stumble','recovered','bail','finish','crash','trick','pop','flow'].includes(e))peek();
  if(e==='collect'){markerCount++;bonus(run.lastFlag??125,run.line>1?run.line+' in a row':'')}
  else if(e==='trick'){$('toast').classList.remove('visible');if(run.lastTrick>0&&run.lastTrick>=run.bestTrick)trail.best=['trick',run.distance]}
@@ -503,7 +514,7 @@ for(const b of document.querySelectorAll('[data-touch]')){const action=b.dataset
 }
 function gamepad(){try{return [...navigator.getGamepads()].find(x=>x?.connected)}catch{return null}}
 function controls(){const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');let steer=Number(right)-Number(left),brake=keys.has('KeyS')||keys.has('ArrowDown')||touch.brake,tuck=keys.has('KeyW')||keys.has('ArrowUp')||touch.tuck;
- const p=gamepad();if(p){let axis=p.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;brake||=!!p.buttons[6]?.pressed;tuck||=!!p.buttons[7]?.pressed;const j=!!p.buttons[0]?.pressed;if(j&&!padJump)input.jump=true;padJump=j}else padJump=false;
+ const p=gamepad();if(p){let axis=p.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;if(Math.abs(axis)>.12||p.buttons.some(b=>b.pressed))padUsed=performance.now();brake||=!!p.buttons[6]?.pressed;tuck||=!!p.buttons[7]?.pressed;const j=!!p.buttons[0]?.pressed;if(j&&!padJump)input.jump=true;padJump=j}else padJump=false;
  if(touch.left||touch.right)steer=Number(touch.right)-Number(touch.left);
  return {steer:Math.abs(touch.steer)>.03?touch.steer:steer,brake,tuck,jump:input.jump}
 }
@@ -518,7 +529,7 @@ const startsDescent=new Set(['start','zen','park','daily','retry','restart']);
 document.addEventListener('click',e=>{const b=e.target instanceof Element&&e.target.closest('button');if(b&&!b.dataset.touch&&!startsDescent.has(b.id))audio.ui('click')});
 for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']])$(id).oninput=e=>{prefs[key]=clamp(Number(e.target.value)/100,0,1);applyPrefs()};
 for(const id of ['camera','picture'])$(id).onchange=e=>{prefs[id]=e.target.value;applyPrefs()};
-$('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced','buttons','display'])$(id).onchange=e=>{prefs[id]=e.target.checked;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
+$('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced','buttons','display','rumble'])$(id).onchange=e=>{prefs[id]=e.target.checked;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
 $('time-of-day').onchange=e=>{prefs.timeOfDay=e.target.value;applyPrefs()};$('weather').onchange=e=>{prefs.weather=e.target.value;applyPrefs()};$('lens').oninput=e=>{prefs.lens=clamp(Number(e.target.value)/100,0,1);applyPrefs()};
 // The interface is laid out for a 1280 by 720 window and grows with a larger one, so it keeps
 // its place beside the riders in the lodge. It never shrinks: small screens have their own layout.

@@ -55,7 +55,7 @@ Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **boar
 | Photo mode | P, or from the pause board | From the pause board | From the pause board |
 | How to play | H | From the pause board | From the pause board |
 
-A ride keeps the screen clear: distance and chances on the left, speed and score on the right, and one plate over the rider when there is something to say. Settings, photo mode, help and your goals are on the pause board. Settings cover graphics, picture style, camera, light, weather, lens effects, music and effects volume, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; choose lower graphics if your device still struggles.
+A ride keeps the screen clear: distance and chances on the left, speed and score on the right, and one plate over the rider when there is something to say. Settings, photo mode, help and your goals are on the pause board. Settings cover graphics, picture style, camera, light, weather, lens effects, music and effects volume, vibration, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; choose lower graphics if your device still struggles.
 
 Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
