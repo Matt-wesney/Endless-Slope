@@ -13,10 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         camera: [classic, alpine]
-        gpu: [d3d11-warp, metal]
+        gpu: [metal]
         include:
-          - {gpu: d3d11-warp, os: windows-latest, pairs: 7}
-          - {gpu: metal, os: macos-latest, pairs: 80}
+          - {gpu: metal, os: macos-latest, pairs: 240}
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1

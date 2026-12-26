@@ -10,7 +10,7 @@ const server=await createDevServer(resolve('.'),{basePath});await new Promise((d
 const url='http://127.0.0.1:'+server.address().port+basePath,fixture='<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}canvas{display:block;width:100%;height:100%}</style><canvas id="scene"></canvas>';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle='+(process.env.ANGLE||'swiftshader'),'--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const rows=[];
-for(const [quality,timeOfDay,parts] of [['high','day',['nothing','shadow copies','spray']],['high','night',['headlamp']],['medium','day',['shadow copies','upscale']],['low','day',['upscale']]]){
+for(const [quality,timeOfDay,parts] of [['high','day',['nothing','shadow copies','spray']],['high','night',['headlamp']],['medium','day',['nothing','shadow copies','upscale']],['low','day',['nothing','upscale']]]){
  const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1,serviceWorkers:'block'}),page=await context.newPage();page.setDefaultTimeout(900000);
  await page.route(url,route=>route.fulfill({contentType:'text/html',body:fixture}));await page.goto(url,{waitUntil:'load'});
  const result=await page.evaluate(async({quality,camera,timeOfDay,parts,pairs})=>{
@@ -19,7 +19,8 @@ for(const [quality,timeOfDay,parts] of [['high','day',['nothing','shadow copies'
   const renderer=new Renderer(document.querySelector('#scene'),{quality,camera,timeOfDay,weather:'clear',fx:true,lens:.7});renderer.govern=()=>{};renderer.lastSeed=seed;renderer.software=false;renderer.resize(true);
   const g=renderer.gl,use=g.useProgram.bind(g),draw=g.drawArrays.bind(g);let current=null,skipped=null;
   g.useProgram=p=>{current=p;use(p)};g.drawArrays=(...a)=>{if(skipped&&current===skipped)return;draw(...a)};
-  const frame=steps=>{const steer=Math.max(-1,Math.min(1,(route(run.z+10,seed)-run.x)*.2+Math.sin(run.time*2)*.6));for(let i=0;i<steps;i++)run.tick(STEP,{steer});const at=performance.now();renderer.render(run,STEP*steps,true,run.drain());g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));return performance.now()-at};
+  const frame=steps=>{const steer=Math.max(-1,Math.min(1,(route(run.z+10,seed)-run.x)*.2+Math.sin(run.time*2)*.6));for(let i=0;i<steps;i++)run.tick(STEP,{steer});const at=performance.now();renderer.render(run,STEP*steps,true,run.drain());if(skipped&&skipped===renderer.post.enlarge.p)g.bindFramebuffer(g.FRAMEBUFFER,renderer.post.film.fb);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));return performance.now()-at};
+  // Metal only finishes what the read pixel depends on: without the last pass, read the film before it.
   // A plume and a trail need a second or so to build up.
   for(let i=0;i<10;i++)frame(6);
   let plume=null;
