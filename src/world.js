@@ -319,7 +319,7 @@ export function obstacleContact(o,x,z){
   height=5*scale;
  }else{
   distance=Math.hypot(lx,lz)-o.radius;
-  height=(o.type==='rock'?(o.variant%3===2?1.44:1.32):o.type==='stump'?.80:6.4)*scale;
+  height=(o.type==='rock'?1:o.type==='stump'?.80:6.4)*scale;
  }
  const length=Math.hypot(nx,nz);if(length){nx/=length;nz/=length}else{nx=1;nz=0}
  return {distance,nx:c*nx+s*nz,nz:-s*nx+c*nz,height};
