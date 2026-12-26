@@ -135,7 +135,7 @@ def board(w, h, seed, wood='pine', margin=6, picture=None, wobble=1.6, thick=15,
         # Oil paint straight on the wood: gone where hands and weather have been, thin along the grain.
         n = .5 + .5 * fbm(r.X, r.Y, 40, 10, seed + 70, 4); fine = .5 + .5 * noise(r.X, r.Y, 15, 1.1, seed + 71)
         gone = np.clip(step(5.5, 1.6, d + 3.2 * (n - .5)) + step(1 - worn * .62, 1 - worn * .62 + .16, .55 * n + .45 * fine) + 1.2 * c, 0, 1)
-        r.rgb = mix(r.rgb, picture, (1 - gone)[..., None] * (1 - .10 * late[..., None])); r.rough = mix(r.rough, .40, 1 - gone); r.z += .55 * (1 - gone); r.paint = 1 - gone
+        r.rgb = mix(r.rgb, picture, (1 - gone)[..., None] * (1 - .10 * late[..., None])); r.rough = mix(r.rough, .40, 1 - gone); r.z += .55 * (1 - gone); r.paint = 1 - gone; r.emit = picture * (1 - gone)[..., None] * .30
     return r
 
 def picture(name, r, focus=(.5, .4), zoom=1.0, radius=3.4, gain=1.0, sat=1.12, shade=None):
@@ -183,6 +183,8 @@ def material(bpy, r, name='board', coat=.25):
     nt.links.new(tex(image('rgb', np.clip(r.rgb, 0, 1))).outputs['Color'], b.inputs['Base Color'])
     pack = np.stack([np.clip(r.rough, .05, 1), r.metal, ndi.gaussian_filter(r.inside.astype(float), .55)], -1); t = tex(image('pack', pack)); sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t.outputs['Color'], sp.inputs['Color'])
     nt.links.new(sp.outputs['Red'], b.inputs['Roughness']); nt.links.new(sp.outputs['Green'], b.inputs['Metallic']); nt.links.new(sp.outputs['Blue'], b.inputs['Alpha'])
+    if getattr(r, 'emit', None) is not None:    # paint keeps a little of its own colour under the firelight
+        nt.links.new(tex(image('emit', np.clip(r.emit, 0, 1))).outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     b.inputs['Coat Weight'].default_value = coat; b.inputs['Coat Roughness'].default_value = .32; b.inputs['Specular IOR Level'].default_value = .4
     return m
 

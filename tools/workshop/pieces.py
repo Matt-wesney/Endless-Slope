@@ -64,10 +64,10 @@ def make(b):
                 for x in (34, w - 34): eye(bpy, r, x, 2, iron, size=4.6)
             finish(name, r, 'fire', extra=hang)
         P[name] = f
-    trail('trail-endless', 'Endless', 372, 104, 11, 'aurora.jpg', (.60, .20), 1.05, 48, 1.25)
-    trail('trail-daily', 'Daily', 372, 72, 23, 'day.jpg', (.40, .30), 1.25, 34, .95)
-    trail('trail-zen', 'Zen', 372, 72, 31, 'dusk.jpg', (.44, .36), 1.15, 34, 1.05)
-    trail('trail-park', 'Tricks', 372, 72, 47, 'golden.jpg', (.42, .30), 1.35, 34, 1.0)
+    trail('trail-endless', 'Endless', 392, 124, 11, 'endless.jpg', (.49, .50), 1.0, 54, 1.15, 2.2, .34)
+    trail('trail-daily', 'Daily', 392, 84, 23, 'daily.jpg', (.50, .52), 1.0, 38, .95, 2.0, .30)
+    trail('trail-zen', 'Zen', 392, 84, 31, 'zen.jpg', (.50, .42), 1.0, 38, 1.15, 2.0, .42)
+    trail('trail-park', 'Tricks', 392, 84, 47, 'tricks.jpg', (.50, .60), 1.0, 38, 1.0, 2.0, .34)
 
     @piece
     def pegs():
