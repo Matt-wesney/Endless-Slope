@@ -213,7 +213,7 @@ body:not([data-state=home]) .update,body:is([data-state=results],[data-state=pho
 .hang{position:relative;font-size:10px}
 .hang:before{content:"";position:absolute;left:3em;right:3em;top:-20em;height:24.6em;background:var(--rope) 0 100%/1em auto repeat-y,var(--rope) 100% 100%/1em auto repeat-y;filter:var(--hour) brightness(.92)}
 :is(.distance-panel,.score-panel){position:absolute;z-index:1;top:0;padding-top:4em;transform-origin:50% -4em;will-change:transform}
-.distance-panel{left:var(--el);width:25.4em}
+.distance-panel{left:var(--el);width:27em}
 .score-panel{right:calc(var(--er) + 124px);width:22em}
 /* Snow settles on whatever stays outside. */
 .hang>.slab:after,.snowy:after{content:"";position:absolute;left:-.5em;right:-.5em;top:-1.55em;height:3.05em;background:url("./assets/ui/snow.webp") center/100% 100%;filter:var(--hour) drop-shadow(0 2px 2px rgb(var(--fall)/.4))}

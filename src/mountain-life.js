@@ -171,11 +171,11 @@ export function mountainLifeItems(index,seed,existing=[]){
 // A sparse world-space procession, rather than camera-relative spawns. The
 // same guest keeps the same side/colour and moves continuously between chunks.
 // They read the mountain as the rider does: along the way that every set piece leaves free.
-const GUEST_SPACING=106,GUEST_SPEED=6.1,GIVE_WAY=1.7;
+const GUEST_SPACING=106,GUEST_SPEED=6.1,GIVE_WAY=2.6,HEARD=16;
 const lineDown=(z,seed,side,out,phase)=>route(z,seed)+wayOffset(z,seed)+side*(out+.32*Math.sin(phase));
 function guestAt(id,time,seed,ground=false){
  const z=id*GUEST_SPACING+time*GUEST_SPEED+hash(id,2,seed+1301)*20,side=id%2?1:-1,phase=hash(id,3,seed+1301)*TAU,dz=.10;
- const line=t=>lineDown(t,seed,side,1.15,t*.039+phase),x=line(z);
+ const line=t=>lineDown(t,seed,side,1.45,t*.039+phase),x=line(z);
  return {id,x,z,y:ground?scenicGround(x,z,seed)+.09:0,scale:1.05,rot:Math.atan2(line(z+dz)-line(z-dz),2*dz),variant:(id%2+2)%2};
 }
 export function mountainGuests(run,reduced=false){
@@ -183,9 +183,13 @@ export function mountainGuests(run,reduced=false){
  const time=reduced?0:run.time||0,from=Math.floor((run.z-160-time*GUEST_SPEED)/GUEST_SPACING),to=Math.ceil((run.z+80-time*GUEST_SPEED)/GUEST_SPACING),list=[];
  for(let id=from;id<=to;id++){
   const p=guestAt(id,time,run.seed,true);if(id<1||p.z<run.z-150||p.z>run.z+65)continue;
-  // A faster rider coming up behind is heard, and let by.
-  const apart=p.x-run.x,near=Math.max(0,1-((p.z-run.z)/10)**2),aside=Math.max(0,GIVE_WAY-Math.abs(apart))*near*near;
-  if(aside){p.x+=(Math.sign(apart)||1)*aside;p.y=scenicGround(p.x,p.z,run.seed)+.09}
+  // A faster rider coming up behind is heard, and let by, as far as what stands beside the lane allows.
+  const apart=p.x-run.x,near=Math.max(0,1-((p.z-run.z)/HEARD)**2),aside=Math.max(0,GIVE_WAY-Math.abs(apart))*near*near;
+  if(aside){
+   const way=Math.sign(apart)||1;let x=p.x+way*aside;
+   for(const o of run.world?.nearby(x,p.z,3)||[]){const free=(o.radius||0)+.6,dz=p.z-o.z;if(o.radius&&Math.abs(dz)<free){const half=Math.sqrt(free*free-dz*dz);if(Math.abs(x-o.x)<half)x=o.x-way*half}}
+   p.x=way>0?Math.max(p.x,x):Math.min(p.x,x);p.y=scenicGround(p.x,p.z,run.seed)+.09;
+  }
   list.push(p);
  }
  return list;
