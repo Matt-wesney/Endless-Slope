@@ -463,7 +463,7 @@ export function createModels(){
  // levels, everything else has at most a near and a far one.
  map.at=(o,distance,{lod,vista},seed)=>{
   if(o.model)return o.model;
-  if(o.type==='tree')return 'tree'+(distance<(lod-9)*2?'':distance<Math.max(44,lod*2.6)?'Mid':distance<Math.min(vista*1.9,lod?lod*5.4:99)?'LOD':'Vista')+growth(o);
+  if(o.type==='tree')return 'tree'+(distance<(lod-9.5)*2?'':distance<Math.max(44,lod*2.6)?'Mid':distance<Math.min(vista*1.9,lod?lod*5.4:99)?'LOD':'Vista')+growth(o);
   if(o.type==='rock')return 'rock'+(distance<lod*2?'':'LOD')+o.variant+seat(o,seed).twin;
   const far=o.type+'LOD'+o.variant;return distance>=lod*2&&map.has(far)?far:o.type+o.variant;
  };

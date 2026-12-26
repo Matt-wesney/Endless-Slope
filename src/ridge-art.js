@@ -1,7 +1,7 @@
 // Alpine shoulders. All strata continue below the snow so the same outcrop
 // can sit across several terrain triangles. Local +Z faces the trail.
 import {Sculpt,blend,ease,hew,hex} from './sculpt.js';
-import {joints,chipped,snowcap} from './scenery.js';
+import {joints,chipped,snowcap,settled} from './scenery.js';
 
 const snow=hex('f5f9ff'),blueSnow=hex('b9d4ec'),iceShade=hex('93b6d8'),glaze=hex('d7f7ff');
 const ice=['15547d','237ea1','43adbd','67cddd','ace9f0'].map(hex);
@@ -30,7 +30,8 @@ function crags(s,palette,specs){
    const q=ease(-3.3,top*1.05,p[1])*palette.length*.98-.4+f.tone*.9-.45+worn*.35,k=Math.max(0,Math.min(palette.length-1.001,q)),i=Math.floor(k);
    return blend(palette[i],palette[i+1],k-i);
   }});
-  snowcap(s,planes,{seed:phase,thick:.27,bare:-.03,ragged:.035,beside:blocks.filter(b=>b!==planes),around:14,tones:[iceShade,snow]});
+  // However a top leans, its snow is nearly as bright as level ground; the rim shows how thick it is.
+  settled(s,0,()=>snowcap(s,planes,{seed:phase,thick:.27,bare:-.03,ragged:.035,beside:blocks.filter(b=>b!==planes),around:14,tones:[iceShade,snow]}),(x,y,z,up)=>1-.65*ease(.30,.80,up));
  });
 }
 

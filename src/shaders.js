@@ -423,6 +423,11 @@ void main(){
   // Snow in the tone of the ground keeps to it, whatever tint the model was dealt.
   float hue=tint.r/max(tint.b,.01);
   albedo*=mix(1.0,pow(.955/max(brightest,.01),1.45),snow*smoothstep(.972,.980,hue)*(1.0-smoothstep(.990,.998,hue)));
+  // A drift thins out into the slope it lies on. The mesh marks that by a trace of green in the white, and
+  // there the slope shows through, in its own light and with its own ribs.
+  float thin=clamp((tint.g/max(tint.b,.01)-.993)*26.0,0.0,1.0)*snow*smoothstep(.976,.981,hue)*(1.0-smoothstep(.987,.992,hue))*(1.0-vFur)*(1.0-vResort);
+  if(thin>ign(gl_FragCoord.xy))discard;
+  albedo.g*=1.0-.054*thin;
   if(granite>.01){
    // Broken granite is pale: warm in the sun, blue where it faces away, and open there too, for the
    // bright snow all round lights it from below. Frost has mottled it, meltwater has run down its
