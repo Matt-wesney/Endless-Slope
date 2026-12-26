@@ -158,6 +158,7 @@ uniform vec3 uSun;
 uniform vec2 uNormalOffset;
 uniform float uTime;
 uniform float uWind;
+uniform float uKind;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec3 vFace;
@@ -189,7 +190,10 @@ void main(){
  vCanopy=mix(1.0,.55+.45*smoothstep(.2,1.3,p.y),tree);vTree=tree;
  vResort=1.0-step(-1.5,aRotation.w);
  vFur=(1.0-step(-.5,aRotation.w))*(1.0-vResort);vLocal=aPosition;
- vec3 offset=vFace*(1.0-clamp(dot(vFace,uSun),0.0,1.0));
+ float grazing=1.0-clamp(dot(vFace,uSun),0.0,1.0);vec3 offset=vFace*grazing;
+ // Two metres of hill are one flat facet. Where the light only grazes them they
+ // would shade each other in a zigzag, so there the ground is tested higher up.
+ if(uKind<.5||(uKind>2.5&&uKind<3.5))offset+=vFace*smoothstep(.72,1.0,grazing)*.30/max(uNormalOffset.x,.01);
  vShadow0=(uLightVP0*vec4(vWorld+offset*uNormalOffset.x,1.0)).xyz*.5+.5;
  vShadow1=(uLightVP1*vec4(vWorld+offset*uNormalOffset.y,1.0)).xyz*.5+.5;
  gl_Position=uVP*vec4(vWorld,1.0);
@@ -207,10 +211,12 @@ uniform sampler2D uCrag;
 #define relief(uv) texture(uRelief,uv)
 #define reliefGrad(uv,dx,dy) textureGrad(uRelief,uv,dx,dy)
 #define cragGrad(uv,dx,dy) textureGrad(uCrag,uv,dx,dy)
+#define cragSoft(uv,lod) textureLod(uCrag,uv,lod)
 `:RELIEF+`
 #define relief(uv) reliefTexel(uv)
 #define reliefGrad(uv,dx,dy) reliefTexel(uv)
 #define cragGrad(uv,dx,dy) cragTexel(uv)
+#define cragSoft(uv,lod) mix(vec4(.5,.5,.42,.5),cragTexel(uv),.45)
 `)+`
 in vec3 vWorld;
 in vec3 vNormal;
@@ -281,13 +287,24 @@ vec4 trackAt(vec2 p,vec2 across,vec2 down){
  return vec4((t.rgb*255.0-128.0)/127.0,t.a)*inside;
 }
 
+// Tent filters laid on the map's own texel grid and read with bilinear taps. The
+// result is a smooth function of position, so no edge shows steps or a lattice.
+float tent3(highp sampler2DShadow map,float size,vec3 p,vec2 tilt){
+ vec2 at=p.xy*size+.5,base=floor(at),f=at-base,w0=3.0-2.0*f,w1=1.0+2.0*f,a=(base+(2.0-f)/w0-1.5)/size-p.xy,b=(base+f/w1+.5)/size-p.xy;
+ float s=w0.x*w0.y*texture(map,vec3(p.xy+a,p.z+dot(a,tilt)))+w1.x*w0.y*texture(map,vec3(p.xy+vec2(b.x,a.y),p.z+dot(vec2(b.x,a.y),tilt)));
+ return (s+w0.x*w1.y*texture(map,vec3(p.xy+vec2(a.x,b.y),p.z+dot(vec2(a.x,b.y),tilt)))+w1.x*w1.y*texture(map,vec3(p.xy+b,p.z+dot(b,tilt))))/16.0;
+}
+float tent5(highp sampler2DShadow map,float size,vec3 p,vec2 tilt){
+ vec2 at=p.xy*size+.5,base=floor(at),f=at-base;float s=0.0;
+ vec3 wx=vec3(4.0-3.0*f.x,7.0,1.0+3.0*f.x),wy=vec3(4.0-3.0*f.y,7.0,1.0+3.0*f.y);
+ vec3 ox=vec3((3.0-2.0*f.x)/wx.x-2.5,(3.0+f.x)/7.0-.5,f.x/wx.z+1.5),oy=vec3((3.0-2.0*f.y)/wy.x-2.5,(3.0+f.y)/7.0-.5,f.y/wy.z+1.5);
+ for(int j=0;j<3;j++)for(int i=0;i<3;i++){vec2 o=(base+vec2(ox[i],oy[j]))/size-p.xy;s+=wx[i]*wy[j]*texture(map,vec3(p.xy+o,p.z+dot(o,tilt)));}
+ return s/144.0;
+}
 float cascadeFar(vec3 p){
  if(p.x<=0.002||p.x>=.998||p.y<=0.002||p.y>=.998||p.z>=1.0)return 1.0;
- float t=uShadowInfo.y,z=p.z-.0011,s=0.0;
- s+=texture(uShadow1,vec3(p.xy+vec2(-.5,-.5)*t,z));s+=texture(uShadow1,vec3(p.xy+vec2(.5,-.5)*t,z));
- s+=texture(uShadow1,vec3(p.xy+vec2(-.5,.5)*t,z));s+=texture(uShadow1,vec3(p.xy+vec2(.5,.5)*t,z));
  float edge=min(min(p.x,1.0-p.x),min(p.y,1.0-p.y));
- return mix(1.0,s*.25,smoothstep(.002,.05,edge));
+ return mix(1.0,tent3(uShadow1,1.0/max(uShadowInfo.y,1e-5),vec3(p.xy,p.z-.0011),vec2(0.0)),smoothstep(.002,.05,edge));
 }
 // The sunlight that arrives (x) and how many metres off its blocker stands (y).
 // Shadows are crisp where a trunk meets the snow and soften with the distance
@@ -298,33 +315,34 @@ vec2 sunShadow(float ground){
  float edge=min(min(p.x,1.0-p.x),min(p.y,1.0-p.y)),near=p.z<1.0&&p.z>0.0?smoothstep(.002,.04,edge):0.0;
  float beyond=near<1.0&&uCascades>.5?cascadeFar(vShadow1):1.0;
  if(near<=0.0)return vec2(beyond,30.0);
- float texel=uShadowInfo.x,z=p.z-.00022,s=0.0,away=30.0,turn=ax.x*ay.y-ax.y*ay.x;
+ float texel=max(uShadowInfo.x,1e-5),size=1.0/texel,turn=ax.x*ay.y-ax.y*ay.x;
  vec2 tilt=ground*vec2(ay.y*ax.z-ax.y*ay.z,ax.x*ay.z-ay.x*ax.z)/(abs(turn)>1e-14?turn:1e-14);
  tilt*=min(1.0,1.6/max(length(tilt),1e-4));
+ vec3 at=vec3(p.xy,p.z-.00022);
 #if TIER>0
  if(ground>.5){
-  const float SEARCH=TIER>2?12.0:TIER>1?9.0:6.0,TAPS=TIER>2?28.0:TIER>1?16.0:9.0;
-  float reach=uShadowInfo.z,slack=texel*2.0*(abs(tilt.x)+abs(tilt.y))+.00012,sum=0.0,hits=0.0;
-  for(int i=0;i<int(SEARCH);i++){
-   vec2 o=vogel(i,SEARCH,1.1)*reach;
-   float gap=z+dot(o,tilt)-slack-texture(uShadowDepth0,p.xy+o).r,hit=smoothstep(0.0,.0009,gap);
+  // What stands in the light, and how far off? Nine texels of a quarter-size copy
+  // that keeps the nearest blocker, weighted so that none comes or goes abruptly.
+  float lean=(abs(tilt.x)+abs(tilt.y))*texel,coarse=size*.25,sum=0.0,hits=0.0;
+  vec2 grid=p.xy*coarse,cell=floor(grid),f=grid-cell-.5;
+  vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)),wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));
+  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+   vec2 o=(vec2(i,j)-1.0-f)/coarse;
+   float gap=p.z+dot(o,tilt)-lean*1.4-.00012-texelFetch(uShadowDepth0,ivec2(cell)+ivec2(i,j)-1,0).r,hit=wx[i]*wy[j]*smoothstep(0.0,.0009,gap);
    sum+=gap*hit;hits+=hit;
   }
-  for(int i=0;i<4;i++){float a=float(i)*1.5708+.6;vec2 o=vec2(cos(a),sin(a))*reach*.62;s+=texture(uShadowSoft,vec3(p.xy+o,z+dot(o,tilt)-slack));}
-  if(hits<.02&&s>3.99)return vec2(mix(beyond,1.0,near),away);
-  float gap=sum/max(hits,.02),radius=clamp(gap*uShadowInfo.w,texel*1.1,reach),weight=0.0;away=gap*uShadowDepth;
-  if(hits>SEARCH-.02&&s<.01)return vec2(beyond*(1.0-near),away);
-  // Taps count for less toward the rim, so each one enters a shadow unnoticed.
-  bool wide=radius>texel*2.4;s=0.0;
-  for(int i=0;i<int(TAPS);i++){
-   vec2 o=vogel(i,TAPS,.4);float w=1.0-.72*dot(o,o);o*=radius;weight+=w;
-   s+=w*(wide?texture(uShadowSoft,vec3(p.xy+o,z+dot(o,tilt)-slack*.75)):texture(uShadow0,vec3(p.xy+o,z+dot(o,tilt))));
+  if(hits>0.0){
+   float gap=sum/max(hits,.01),away=gap*uShadowDepth,radius=clamp(gap*uShadowInfo.w*size,1.5,5.0);
+   // The half-size copy sees as far as the widest shadow edge reaches. Where it
+   // finds only light, or only shade, there is nothing left to work out.
+   float wide=tent5(uShadowSoft,size*.5,vec3(p.xy,p.z-lean*1.7-.00012),tilt);
+   if(wide<.002||wide>.998)return vec2(mix(beyond,step(.5,wide),near),away);
+   float s=radius<2.5?mix(tent3(uShadow0,size,at,tilt),tent5(uShadow0,size,at,tilt),radius-1.5):mix(tent5(uShadow0,size,at,tilt),wide,log2(radius*.4));
+   return vec2(mix(beyond,s*min(wide*25.0,1.0),near),away);
   }
-  return vec2(mix(beyond,s/weight,near),away);
  }
 #endif
- for(int i=0;i<4;i++){vec2 o=vec2(i<2?-.7:.7,(i&1)==0?-.7:.7)*texel;s+=texture(uShadow0,vec3(p.xy+o,z+dot(o,tilt)));}
- return vec2(mix(beyond,s*.25,near),away);
+ return vec2(mix(beyond,tent3(uShadow0,size,at,tilt),near),30.0);
 }
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
@@ -360,13 +378,12 @@ void main(){
  // walls, rather than guessed by position. No discontinuities across logs.
  float inside=float(room&&uRoomMaterial>.5);
  snow*=1.0-inside;
- float ice=0.0,cracks=0.0,groove=0.0,stone=0.0,deep=0.0;
+ float ice=0.0,cracks=0.0,groove=0.0,stone=0.0,deep=0.0,cliffs=0.0;vec3 cliff=n;
  vec2 p=vWorld.xz,across=dFdx(p),down=dFdy(p);
  float footprint=max(length(across),length(down));
- // Oblique rock joint planes follow the same strike as the terrain relief.
- // Compute derivatives before divergent material branches.
- vec2 plate=vec2(dot(p,vec2(.886,.464)),vWorld.y+.12*dot(p,vec2(-.464,.886)));
- float plateFoot=max(length(dFdx(plate)),length(dFdy(plate)));
+ // Rock is laid out along the walls of the valley and up them, its beds dipping
+ // a little downhill. Compute derivatives before divergent material branches.
+ vec2 plate=vec2(p.y+p.x*.22,vWorld.y+.10*p.y-.05*p.x),plateX=dFdx(plate),plateY=dFdy(plate),plateFoot=abs(plateX)+abs(plateY);
  float terrainLocal=uKind<.5?1.0:(uKind>2.5&&uKind<3.5?1.0-smoothstep(HALF_WIDTH,HALF_WIDTH+48.0,abs(vWorld.x)):0.0);
  // Paint is authored for display; snow keeps a higher, slightly cool albedo.
  vec3 albedo=mix(pow(max(tint,vec3(0.0)),vec3(2.2)),pow(max(tint,vec3(0.0)),vec3(1.45))*vec3(.985,.995,1.0),snow);
@@ -399,19 +416,21 @@ void main(){
    stone*=mix(1.0,1.0-smoothstep(.02,.07,blue),terrainLocal);
    deep=(1.0-smoothstep(.017,.029,blue))*(1.0-stone)*(1.0-ice)*terrainLocal;
   }
-  vec2 grad=drift*mix(.07,.21,terrainLocal)+ripple*mix(.05,.23,patchy)*(1.0-.5*deep)*mix(.10,1.0,terrainLocal);
+  vec2 grad=drift*mix(.03,.21,terrainLocal)+ripple*mix(.05,.23,patchy)*(1.0-.5*deep)*terrainLocal;
 #if TIER>0
   vec4 crust=relief(p*VEER*.237);
-  grad+=VEER*(crust.rg*2.0-1.0)*mix(.10,.05,deep)*mix(.25,1.0,terrainLocal);
+  grad+=VEER*(crust.rg*2.0-1.0)*mix(.10,.05,deep)*terrainLocal;
 #endif
   if(terrainLocal<1.0){
-   // Whole mountainsides need ribs and gullies as well as drifts, and they run
-   // down to the valley. Wind strips the ribs to rock; the gullies hold snow.
-   const vec2 RIBS=vec2(.0017,.0036),FLUTES=vec2(.0071,.0108);
-   vec4 massif=cragGrad(p*RIBS+.21,across*RIBS,down*RIBS),flank=cragGrad(p*FLUTES+.4,across*FLUTES,down*FLUTES);
-   vec2 lean=(massif.rg*2.0-1.0)*vec2(.60,1.15)+(flank.rg*2.0-1.0)*vec2(.18,.26);grad+=lean*(1.0-terrainLocal);
-   float bare=massif.b*.62+flank.b*.50+(1.0-smoothstep(.60,.93,n.y))*.40;
-   stone=max(stone,smoothstep(.80,1.02,bare)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
+   // Whole mountainsides need a few great ribs and hollows, and at their distance
+   // nothing else: read sharp, the creases of the relief would hatch them with
+   // fine lines. Wind strips the steepest ribs to rock.
+   const vec2 RIBS=vec2(.0017,.0031),FLUTES=vec2(.0052,.0074);
+   float blur=log2(max(footprint,1e-3)*5.0);
+   vec4 massif=cragSoft(p*RIBS+.21,max(blur,3.3)),flank=cragSoft(p*FLUTES+.4,max(blur+1.2,4.2));
+   vec2 lean=(massif.rg*2.0-1.0)*vec2(1.0,1.5)+(flank.rg*2.0-1.0)*vec2(.40,.52);grad+=lean*(1.0-terrainLocal);
+   float bare=massif.b*.72+flank.b*.34+(1.0-smoothstep(.62,.93,n.y))*.42;
+   stone=max(stone,smoothstep(.80,1.0,bare)*smoothstep(HALF_WIDTH,HALF_WIDTH+90.0,abs(vWorld.x)));
   }
   if(terrainLocal>.001&&uMountain>.5){
    // The run is three passes of the snowcat: fine ribs, a loose seam between
@@ -450,21 +469,36 @@ void main(){
   }
   if(stone>.004){
    if(uMountain>.5&&!room){
-    // Rock reads as jointed masses, not a carpet of isotropic noise. Snow
-    // stays on shelves and in recesses; broad faces share a coherent tint.
-    float mass=soft(plate,.055,plateFoot);
-    float shelf=soft(plate*vec2(.58,2.1),.18,plateFoot*2.1);
-    float block=soft(p,.22,footprint);
-    float outcrop=smoothstep(.16,.68,stone+(mass-.5)*.27+(shelf-.5)*.15);
-    outcrop*=smoothstep(.02,.30,stone)*(1.0-ice);
-    float joint=(1.0-smoothstep(.04,.14,abs(shelf-.5)))*(1.0-smoothstep(.30,1.05,plateFoot*.38));
-    vec3 rock=mix(vec3(.12,.133,.148),vec3(.28,.269,.252),clamp(mass*.58+block*.42,0.0,1.0));
-    rock*=1.0-joint*.18;
-    float ledge=smoothstep(.04,.42,stone)*(1.0-ice);
+    // Granite stands in slabs some ten metres across, and each leans its own way
+    // and has its own tone. Joints run down the wall between them, ledges follow
+    // the contour and hold the snow, and the rock ends slab by slab.
+    vec2 wall=plate+vec2((swell.a-.5)*9.0+(wind.a-.5)*1.7,(swell.a-.5)*2.0+(wind.a-.5)*.9);
+    float cell=floor(wall.x/9.5);int slab=int(cell);
+    float joint=wall.x-(cell+.22+.56*hash12(ivec2(slab,71)))*9.5;if(joint>0.0)slab++;
+    float own=hash12(ivec2(slab,17)),spacing=1.15+.90*hash12(ivec2(slab,29)),up=wall.y/spacing+own*9.0,step_=floor(up),t=up-step_;
+    ivec2 block=ivec2(slab,int(floor(step_*.25)));
+    float tone=hash12(block+ivec2(5,83)),holds=hash12(ivec2(slab*7+3,int(step_))),blurred=plateFoot.y/spacing;
+    vec2 grainAt=wall*vec2(.071,.052)+own*vec2(3.1,1.7);
+    vec4 chip=cragGrad(grainAt,plateX*vec2(.071,.052),plateY*vec2(.071,.052));
+    // A step of the wall, from the lip of one ledge (0) to the next above it (1).
+    float shelf=clamp(.06+.44*holds+(chip.a-.5)*.75+(wind.a-.5)*.35,0.0,.72),blend=max(blurred,.05);
+    float lying=smoothstep(0.0,blend,t)*(1.0-smoothstep(shelf-blend*.5,shelf+blend,t))*smoothstep(.02,.10,shelf);
+    float merged=smoothstep(.28,.70,blurred);lying=mix(lying,.30,merged);
+    float outcrop=smoothstep(.45,.53,stone+(tone-.5)*.52+(holds-.5)*.26+(wind.a-.5)*.34)*smoothstep(.02,.16,stone)*(1.0-ice);
+    vec3 rock=mix(vec3(.070,.083,.104),vec3(.250,.256,.262),tone)*mix(vec3(1.0),vec3(1.20,1.0,.78),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.7);
+    // Dark in the joints and cracks, under each lip and at the foot of each step.
+    rock*=.58+1.0*chip.b;
+    rock*=1.0-.66*(1.0-smoothstep(.07,.07+max(.15,plateFoot.x),abs(joint)))*(1.0-smoothstep(.6,2.2,plateFoot.x));
+    rock*=1.0-(.48*smoothstep(.72,.97,t)+.26*(1.0-smoothstep(shelf,shelf+.30,t)))*(1.0-merged);
+    float ledge=smoothstep(0.0,.12,stone)*(1.0-ice);
+    cliffs=outcrop;outcrop*=1.0-lying;
     albedo=mix(mix(albedo,vec3(.86,.885,.90),ledge),rock,outcrop);
     snow=max(snow,ledge)*(1.0-outcrop);
-    vec2 rough=vec2(soft(p,.58,footprint),soft(p+vec2(19.0,31.0),.58,footprint))-.5;
-    grad+=rough*outcrop*.78/strength;
+    // Steps rise steeply and face out of the wall, each slab turned a little.
+    vec3 outward=normalize(vec3(face.x,1e-4,face.z)),sideways=vec3(-outward.z,0.0,outward.x);vec2 lean=chip.rg*2.0-1.0;
+    float turned=(hash12(block+ivec2(41,19))-.5)*1.15-lean.x*1.5;
+    vec3 riser=normalize(outward+sideways*turned+vec3(0.0,.46+(tone-.5)*.30-lean.y*.9,0.0));
+    cliff=mix(riser,normalize(vec3(face.x*.45,1.0,face.z*.45)),lying*.8);
    }else{
     // The lodge's authored stone and paving keep their original treatment.
     float local=float(uKind<.5),grain=mix(.045,.33,local);
@@ -475,6 +509,7 @@ void main(){
    }
   }
   n=normalize(n+vec3(-grad.x,0.0,-grad.y)*strength*mix(1.0,.12,ice)*max(snow,.25));
+  n=normalize(mix(n,cliff,cliffs));
   if(ice>.01){
    // Clear ice is deep and dark, so it reads from the top of the run. Wind has
    // left old snow in streaks across it, and pressure lines run beneath.
@@ -541,7 +576,7 @@ void main(){
  // shadow and blue last, so white passes through pale cyan into the blue of the
  // sky. Only a sun close to the horizon warms the drifts it grazes.
  // Everything else is lit softly too, like painted wood and wool.
- float wrap=mix(uKind>.5&&uKind<2.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
+ float wrap=mix((uKind>.5&&uKind<2.5)||uKind>3.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
  vec3 ramp=mix(vec3(shade),pow(vec3(shade),vec3(1.30,1.0,.80)),snow);
  ramp*=mix(vec3(1.0),vec3(1.07,.99,.88),snow*(1.0-smoothstep(.10,.50,nl))*(1.0-smoothstep(.34,.46,uSun.y)));
  float occlusion=vCanopy*(1.0-groove*.22);
@@ -610,6 +645,7 @@ void main(){
   lit+=albedo*vec3(.07,.44,.30)*smoothstep(.17,.44,curtain)*uAurora*(.5+.5*n.y)*luma(uAmbient);
  }
  // Bounded local lights turn windows and trail lanterns into warm pools.
+ vec3 warm=vec3(0.0);
  for(int i=0;i<16;i++){
   if(i>=uLampCount)break;
   vec3 toLamp=uLamps[i].xyz-vWorld;
@@ -629,9 +665,15 @@ void main(){
    // Outdoors a lamp falls off with the square of distance, inside a wide window.
    float radius=room?4.1+strength*1.7:11.0+strength*5.0,rest=reach/radius;
    float falloff=room?pow(max(1.0-rest,0.0),2.0)/(1.0+reach*reach*.05):pow(max(1.0-rest*rest,0.0),2.0)/(2.3+reach*reach*.24);
-   lit+=albedo*(room?vec3(1.0,.73,.43):vec3(1.0,.50,.17))*falloff*(.22+diffuse*.78)*strength*uLampPower.x;
+   warm+=(room?vec3(1.0,.73,.43):vec3(1.0,.56,.17))*falloff*(.22+diffuse*.78)*strength;
   }
  }
+ if(!room){
+  // Lamps that stand together add up as on film, never to white, and close to a
+  // flame the eye no longer sees the blue of the night.
+  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.80,.45),smoothstep(0.0,.17,warm.r)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0));
+ }
+ lit+=albedo*warm*uLampPower.x;
  if(uHeadlamp.w>0.0&&inside<.5){
   vec3 to=vWorld-uHeadlamp.xyz;float pool=beam(to);
   if(pool>.003){
@@ -777,7 +819,7 @@ void main(){
   float broad=(skyline(x+.05,salt)-skyline(x-.05,salt))*10.0,depth=clamp(under/max(crest-.085,.02),0.0,1.0);
   // Ribs and gullies hang from the summits and fan out as they fall.
   vec2 q=vec2(x*.40+fk*.31+under*(r-.4)*.9,under*1.05+fk*.47),dx=vec2(dFdx(azimuth)*pitch*.40,-dFdx(tangent)*1.05),dy=vec2(dFdy(azimuth)*pitch*.40,-dFdy(tangent)*1.05);
-  vec4 face=textureGrad(uCrag,q,dx,dy),fine=textureGrad(uCrag,q*2.7+.4,dx*2.7,dy*2.7);
+  vec4 face=textureGrad(uCrag,q,dx*4.0,dy*4.0),fine=textureGrad(uCrag,q*2.7+.4,dx*9.0,dy*9.0);
   vec2 lean=(face.rg*2.0-1.0)*vec2(1.6,.9)+(fine.rg*2.0-1.0)*vec2(.62,.36);lean.x+=broad*.70*(1.0-depth*.6);
   vec3 n=normalize(vec3(-lean.x,.62-lean.y*.5,.66));
   float sunny=smoothstep(.02,.86,dot(n,key)),bare=smoothstep(.54,.80,face.b*.58+fine.b*.36+abs(lean.x)*.08+depth*.10-.05);
@@ -804,6 +846,7 @@ uniform vec2 uPixel;
 uniform highp sampler2D uShadowDepth0;
 `+LAMP+`
 out float vLamp;
+out float vLit;
 out vec2 vCorner;
 out vec4 vColor;
 out vec4 vShape;
@@ -823,7 +866,11 @@ void main(){
  vCorner=aCorner;vFacing=vec2(aCorner.x*c-aCorner.y*s,aCorner.x*s+aCorner.y*c);
  vColor=vec4(aColor.rgb,aColor.a/(grow.x*grow.y));vShape=aShape;
  vDepth=gl_Position.z/gl_Position.w*.5+.5;
- vLamp=uHeadlamp.w>0.0?uHeadlamp.w*beam(aPosition.xyz-uHeadlamp.xyz):0.0;
+ // Powder carries, in the fraction of its kind, how much sun reaches it through
+ // the rest of its own cloud.
+ vLit=min(aShape.x*2.0408,1.0);
+ // At night the spray also catches the lamp of the rider who throws it.
+ vec3 off=aPosition.xyz-uHeadlamp.xyz;vLamp=uHeadlamp.w>0.0?uHeadlamp.w*max(beam(off),.30*exp(-dot(off,off)*.10)):0.0;
  // Spray hangs in the light: it glows in the sun and goes blue in the shade.
  vec3 l=(uLightVP0*vec4(aPosition.xyz,1.0)).xyz*.5+.5;vSun=1.0;
  if(l.x>.004&&l.x<.996&&l.y>.004&&l.y<.996&&l.z>0.0&&l.z<1.0){
@@ -838,6 +885,7 @@ in vec4 vShape;
 in float vDepth;
 in float vSun;
 in float vLamp;
+in float vLit;
 in vec2 vFacing;
 uniform highp sampler2D uDepth;
 uniform sampler2D uRelief;
@@ -852,22 +900,27 @@ float viewDepth(float d){
  return uDepthRange.z>.5?(2.0*n*f)/(f+n-(d*2.0-1.0)*(f-n)):mix(n,f,d);
 }
 void main(){
- float r=length(vCorner);if(r>1.0)discard;
+ float r=length(vCorner),grainLod=log2(max(length(dFdx(vCorner)),1e-4)*102.4);if(r>1.0)discard;
  float scene=texture(uDepth,gl_FragCoord.xy/uSize).r;
  float gap=viewDepth(scene)-viewDepth(vDepth),kind=vShape.x;
  if(gap<=(kind>3.5?-.6:0.0))discard;
  float alpha=vColor.a,additive=0.0;vec3 rgb=vColor.rgb,lamp=vec3(1.0,.79,.53)*vLamp;
  if(kind<.5){
-  // Powder and smoke: lit like small spheres so plumes read as volume, and worn
-  // away by noise as they thin, so a cloud breaks up instead of fading as a disc.
-  vec3 n=vec3(vFacing,sqrt(max(1.0-r*r,0.0)));
-  float wrap=clamp(dot(n,uLightView)*.5+.5,0.0,1.0),soft=clamp(vShape.w,0.0,1.0);
-  float torn=textureLod(uRelief,vCorner*mix(.05,.17,soft)+vec2(vShape.y*.37,vShape.y*.71),2.0).a;
-  float body=exp(-r*r*2.2)*(1.0-smoothstep(.70,1.0,r));
-  float cover=mix(body,smoothstep(.10,.60,body+(torn-.62)*1.35)*(1.0-smoothstep(.62,1.0,r)),soft);
-  // Seen against the light, the thin edge of a cloud is its brightest part.
-  rgb*=uAmbient*.95+uSunLight*vSun*(.18+.34*wrap*wrap+.18*max(-uLightView.z+.25,0.0)*(1.0-cover*.6))+lamp*.9;
-  alpha*=cover*smoothstep(0.0,max(vShape.w*.6,.05),gap);
+  // Powder and smoke. A puff has no outline of its own: noise eats it from the
+  // rim inward, more as it wears, so overlapping puffs close into one torn plume.
+  float worn=clamp(vShape.w,0.0,1.0),body=max(1.0-r*r,0.0),cover;
+  if(worn<.01)cover=exp(-r*r*2.6)*(1.0-smoothstep(.70,1.0,r));
+  else{
+   vec2 at=vCorner*.10+vec2(vShape.y*.37,vShape.y*.71);
+   float torn=(textureLod(uRelief,at,grainLod).a-.5)*3.2+(textureLod(uRelief,at*2.7+.3,grainLod+1.4).a-.5)*1.8;
+   cover=smoothstep(.04,.96,body*1.4-worn*.55+torn*(.30+.50*worn))*(1.0-smoothstep(.70,1.0,r));
+  }
+  // White toward the light, blue-grey where the cloud stands in its own way, and
+  // brightest of all where a thin edge lets the sun through.
+  float facing=clamp(dot(vec3(vFacing,sqrt(body)),uLightView)*.5+.5,0.0,1.0);
+  float sunny=mix(.16,.62,vLit)*(.74+.52*facing)+.12*vLit*(1.0-cover);
+  rgb*=uAmbient*1.40+uSunLight*vSun*sunny+lamp*.9;
+  alpha*=cover*smoothstep(0.0,max(worn*.25,.04),gap);
  }else if(kind<1.5){
   // Snowfall: a soft crystal up close, a lens disc when it drifts out of focus.
   float bokeh=clamp(vShape.w,0.0,1.0);
@@ -879,7 +932,8 @@ void main(){
   rgb*=(uSunLight*vSun+lamp)*2.6+uAmbient;alpha*=exp(-r*r*11.0)+.10*exp(-r*r*2.6)*(1.0-smoothstep(.7,1.0,r));additive=1.0;
  }else if(kind<3.5){
   // Lamp halo: warm air around a flame, hidden behind anything in front of it.
-  alpha*=exp(-r*r*4.2)*(1.0-smoothstep(.75,1.0,r))*smoothstep(0.0,max(vShape.w,.04),gap);additive=1.0;
+  // It covers like a mist and never adds up, so bright snow cannot burn out.
+  alpha*=exp(-r*r*4.2)*(1.0-smoothstep(.75,1.0,r))*smoothstep(0.0,max(vShape.w,.04),gap);
  }else{
   // The shade a cloud of spray lays on the snow beside it.
   rgb*=uAmbient;alpha*=exp(-r*r*2.4)*(1.0-smoothstep(.70,1.0,r))*vSun*(1.0-smoothstep(.2,.6,abs(gap)));
@@ -935,6 +989,12 @@ float viewDepth(float d){
  return uDepthRange.z>.5?(2.0*n*f)/(f+n-(d*2.0-1.0)*(f-n)):mix(n,f,d);
 }
 vec3 worldAt(vec2 uv,float d){vec4 w=uInverseVP*vec4(uv*2.0-1.0,d*2.0-1.0,1.0);return w.xyz/w.w;}
+// The centre of a pixel in a smaller pass falls exactly between two texels of
+// the depth buffer, where rounding would choose either, in bands. Settle on one,
+// and place the point it stands for at that texel's own centre.
+ivec2 texelAt(vec2 uv){ivec2 full=textureSize(uDepth,0);return clamp(ivec2(floor(uv*vec2(full)-.25)),ivec2(0),full-1);}
+float depthAt(ivec2 c){return texelFetch(uDepth,c,0).r;}
+vec3 pointAt(ivec2 c,float d){return worldAt((vec2(c)+.5)/vec2(textureSize(uDepth,0)),d);}
 `;
 
 // Ambient obscurance from the depth buffer alone, in world units, so trunks,
@@ -947,8 +1007,8 @@ uniform vec3 uToCamera;
 uniform vec3 uEye;
 uniform float uSamples;
 void main(){
- float d=texture(uDepth,vUV).r;
- vec3 p=worldAt(vUV,d);
+ ivec2 at=texelAt(vUV);float d=depthAt(at);
+ vec3 p=pointAt(at,d);
  vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(0.0,1e-6,0.0));
  if(d>=.99999){color=vec4(1.0);return;}
  vec3 toEye=uDepthRange.z>.5?normalize(uEye-p):uToCamera;
@@ -958,9 +1018,8 @@ void main(){
  vec2 reach=RADIUS*.5*uProject/(uDepthRange.z>.5?z:1.0);
  for(int i=0;i<int(uSamples);i++){
   vec2 uv=vUV+vogel(i,uSamples,phi)*reach;
-  float sd=texture(uDepth,uv).r;
-  vec3 v=worldAt(uv,sd)-p;float dd=dot(v,v);
-  sum+=max(dot(n,v)-.045,0.0)/(dd+.06)*(1.0-smoothstep(RADIUS*RADIUS*.6,RADIUS*RADIUS*1.6,dd));
+  ivec2 there=texelAt(uv);vec3 v=pointAt(there,depthAt(there))-p;float dd=dot(v,v);
+  sum+=max(dot(n,v)-.022,0.0)/(dd+.06)*(1.0-smoothstep(RADIUS*RADIUS*.6,RADIUS*RADIUS*1.6,dd));
  }
  float fade=uDepthRange.z>.5?1.0-smoothstep(90.0,220.0,z):1.0;
  color=vec4(vec3(mix(1.0,clamp(1.0-sum*2.3/uSamples,0.0,1.0),fade)),1.0);
@@ -985,8 +1044,8 @@ uniform vec3 uBoundHalf;
 uniform float uSteps;
 uniform float uTime;
 void main(){
- float d=texture(uDepth,vUV).r;
- vec3 end=worldAt(vUV,min(d,.99999)),start=uDepthRange.z>.5?uEye:worldAt(vUV,0.0);
+ ivec2 at=texelAt(vUV);float d=depthAt(at);
+ vec3 end=pointAt(at,min(d,.99999)),start=uDepthRange.z>.5?uEye:worldAt(vUV,0.0);
  vec3 ray=end-start;float len=length(ray);vec3 dir=ray/max(len,1e-3);
  // Only the air near the valley floor holds mist: march just that part.
  float reach=min(len,uMist.z);start=end-dir*reach;
@@ -1019,13 +1078,13 @@ uniform sampler2D uSource;
 uniform vec2 uStep;
 uniform float uSharpness;
 void main(){
- float centre=viewDepth(texture(uDepth,vUV).r);
+ float centre=viewDepth(depthAt(texelAt(vUV)));
  vec4 sum=texture(uSource,vUV)*.30;float weight=.30;
  for(int i=1;i<=3;i++){
   float w=i==1?.24:i==2?.13:.06;
   for(int side=-1;side<=1;side+=2){
    vec2 uv=vUV+uStep*float(i*side);
-   float k=w*exp(-abs(viewDepth(texture(uDepth,uv).r)-centre)*uSharpness);
+   float k=w*exp(-abs(viewDepth(depthAt(texelAt(uv)))-centre)*uSharpness);
    sum+=texture(uSource,uv)*k;weight+=k;
   }
  }

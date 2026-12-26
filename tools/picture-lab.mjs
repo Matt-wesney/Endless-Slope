@@ -33,7 +33,7 @@ for(const camera of ['classic','alpine']){
  add(camera+'-seq-granite',{camera,z:Z.granite,timeOfDay:'day',frames:6});
  add(camera+'-meadow-1080-day',{camera,z:Z.meadow,timeOfDay:'day',viewport:{width:1920,height:1080}});
  // Spray as it is really seen, at the zoom of the ride.
- for(const [kind,extra] of Object.entries({carve:{style:'carve',hold:true},skid:{style:'brake'},land:{style:'land'},powder:{style:'carve',surface:'powder',hold:true},straight:{style:'tuck'}})){
+ for(const [kind,extra] of Object.entries({carve:{style:'carve',hold:true},skid:{style:'brake'},land:{style:'land'},powder:{style:'carve',surface:'powder',hold:true},straight:{style:'tuck'},snap:{style:'snap',hold:true}})){
   add(camera+'-ride-'+kind,{camera,z:Z.meadow,timeOfDay:'day',...extra});
   add(camera+'-ride-'+kind+'-night',{camera,z:Z.meadow,timeOfDay:'night',...extra});
  }
@@ -58,7 +58,7 @@ for(const camera of ['classic','alpine']){
  add(camera+'-tuck-day',{camera,z:Z.meadow,timeOfDay:'day',style:'tuck',flow:1});
  add(camera+'-tuck-golden',{camera,z:Z.meadow,timeOfDay:'golden',style:'tuck',flow:1});
  // Moments: the rider close, on every kind of snow.
- for(const [kind,extra] of Object.entries({carve:{style:'carve'},skid:{style:'brake'},land:{style:'land'},powder:{style:'carve',surface:'powder'},ice:{style:'carve',surface:'ice'}})){
+ for(const [kind,extra] of Object.entries({carve:{style:'carve'},skid:{style:'brake'},land:{style:'land'},snap:{style:'snap'},powder:{style:'carve',surface:'powder'},ice:{style:'carve',surface:'ice'}})){
   add(camera+'-close-'+kind,{camera,z:Z.meadow,timeOfDay:'day',photo:{zoom:1.65},...extra});
  }
  add(camera+'-close-carve-golden',{camera,z:Z.meadow,timeOfDay:'golden',photo:{zoom:1.65},style:'carve'});
@@ -116,7 +116,7 @@ for(const spec of mine){
     const want=Math.atan2(goal-run.x,run.speed*.62);
     let steer=clamp(want*(spec.photo||spec.hold?3.2:1.35),-1,1),brake=false,jump=false,tuck=style==='tuck';
     if(style==='brake'&&left<7){brake=true;steer=.75}
-    if(style==='land'&&left<16.5&&left>14&&!run.air)jump=true;
+    if(style==='land'&&left<16.5&&left>12&&!run.air&&!run.jumped){jump=true;run.jumped=true}
     return {steer,brake,jump,tuck};
    };
    const advance=draw=>{
@@ -130,13 +130,21 @@ for(const spec of mine){
     if(run.z>z-46)renderer.particlesStep(run,dt,true,events,weatherAt(run.z,seed,null,opts));
    };
    // Stand a few firs, a boulder and a marker in the lane, as the course does.
-   if(spec.posts){
+   const stand=z=>{
     const put=(type,dz,dx,scale,variant,radius)=>{const pz=z+dz,px=route(pz,seed)+dx,chunk=run.world.chunks.get(Math.floor(pz/48));run.world.ensure(z);const c=run.world.chunks.get(Math.floor(pz/48));c?.items.push({id:'lab:'+dz,type,x:px,z:pz,y:height(px,pz,seed),scale,variant,rot:dz,radius:0})};
     run.world.ensure(z-10);put('tree',9,1.9,.6,1);put('tree',15,-2.4,.72,3);put('rock',12.5,-.6,1.1,1);put('tree',26,.8,.6,2);if(spec.camera==='alpine')put('tree',40,-1.2,.6,4);put('marker',7,-2.2,1,0);
+   };
+   // A landing is caught a moment after touching down, an edge change just after the flick.
+   if(style==='land'){let down=-1;const drain=run.drain.bind(run);run.drain=()=>{const e=drain();if(e.includes('land')||e.includes('trick'))down=0;return e};for(let k=0;k<2600&&down<(spec.after??7)&&!run.crashed;k++){if(down>=0)down++;advance(false)}}
+   else if(style==='snap'){
+    let was=0,since=-1,hard=0;const drain=run.drain.bind(run);
+    run.drain=()=>{const e=drain(),side=Math.sign(run.edge);if(Math.abs(run.edge)>.6)hard=Math.sign(run.edge);if(hard&&side===-hard&&Math.abs(run.edge)>.22&&since<0&&run.z>z-20){run.side=side;run.lastSnap=.9;since=0;e.push('snap')}return e};
+    for(let k=0;k<2600&&since<(spec.after??6)&&!run.crashed;k++){if(since>=0)since++;advance(false)}
    }
-   for(let k=0;k<2400&&run.z<z&&!run.crashed;k++)advance(false);
+   else for(let k=0;k<2400&&run.z<z&&!run.crashed;k++)advance(false);
    // Moments are judged on a loaded edge.
    if(style==='carve'&&(spec.photo||spec.posts||spec.hold))for(let k=0,held=0;k<400&&held<16;k++){advance(false);held=Math.abs(run.edge)>.66?held+1:0}
+   if(spec.posts)stand(run.z);
    const images=[],times=[],frames=spec.frames||1;
    if(spec.photo)renderer.photo={zoom:1,panX:run.x-(camera?.x??run.x),panZ:spec.camera==='alpine'?-10:-8.8,...spec.photo};
    for(let i=0;i<frames;i++){

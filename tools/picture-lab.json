@@ -4,7 +4,12 @@
   "alpine-basin-day-2x",
   "(classic|alpine)-meadow-1080-day",
   "classic-auto-.*",
-  "(classic|alpine)-ride-(carve|skid|land)"
+  "(classic|alpine)-ride-(carve|skid|land)(-night)?",
+  "classic-ride-(snap|powder)",
+  "classic-close-(carve|skid|land|carve-night)",
+  "alpine-meadow-day",
+  "classic-lane-night",
+  "(classic|alpine)-granite-golden"
  ],
  "options": {}
 }
