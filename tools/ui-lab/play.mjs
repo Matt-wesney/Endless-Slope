@@ -29,9 +29,9 @@ const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.u
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const report=[];
-const VIEW={desktop:{width:1280,height:800},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true}};
+const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true}};
 async function open(view,settings={}){
- const v=VIEW[view],context=await browser.newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.touch?2:1,hasTouch:!!v.touch,isMobile:!!v.touch,serviceWorkers:'block'}),page=await context.newPage();
+ const v=VIEW[view],context=await browser.newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.scale||(v.touch?2:1),hasTouch:!!v.touch,isMobile:!!v.touch,serviceWorkers:'block'}),page=await context.newPage();
  page.setDefaultTimeout(300000);page.on('pageerror',e=>report.push(view+' PAGE ERROR '+(e.stack||e.message).slice(0,900)));page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))report.push(view+' '+m.type()+' '+m.text().slice(0,900))});
  await context.addInitScript(settings=>{
   localStorage.setItem('endless-slope.settings',JSON.stringify({audio:false,cameraRevision:1,camera:'classic',quality:'high',display:true,...settings}));
@@ -72,6 +72,10 @@ const FLOWS={
  // the frames up is shimmer.
  async steady(view){for(const light of ['day','golden','night']){const p=await open(view,{timeOfDay:light,weather:'clear',seed:42,fx:false});await p.click('#zen');await p.pump();await p.ride(light+'-steady-0',at(260),{warm:.4});
   for(let i=1;i<5;i++){await p.pump(1000/60);await p.shot(light+'-steady-'+i)}await p.done()}},
+ // As a screen with fine pixels shows it: for the release pictures, and for faults that only show there.
+ async evening(view){const p=await open(view,{seed:1234,best:2100});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [170,520,1150,1900,2600])if((await p.ride('evening-'+m,at(m))).crashed)break;await p.keyboard.press('Escape');await p.pump(200);await p.click('#end-run');await p.pump();await new Promise(r=>setTimeout(r,2200));await p.shot('results');await p.done()},
+ async daylight(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [240,560,980,1500,2100])if((await p.ride('daylight-'+m,at(m))).crashed)break;await p.done()},
+ async vista(view){const p=await open(view,{camera:'alpine',timeOfDay:'day',weather:'clear',seed:1234});await p.click('#zen');await p.pump();for(const m of [140,760,1420,2100])await p.ride('vista-'+m,at(m));await p.done()},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
 const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);
