@@ -1,0 +1,67 @@
+# Bakes the interface's wood, rope, lanterns and felt (tools/workshop). Pictures come back as artifacts.
+name: Workshop
+on:
+  push:
+    branches: [ui/workshop]
+permissions:
+  contents: read
+concurrency:
+  group: workshop
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      pieces: ${{ steps.p.outputs.pieces }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "pieces=$(cat tools/workshop/order.json)" >> "$GITHUB_OUTPUT"
+  bake:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        pieces: ${{ fromJson(needs.plan.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: bpy-4.2-a
+      - run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libegl1) >/dev/null 2>&1 &
+          pip install -q bpy==4.2.0 "numpy<2" scipy pillow fonttools brotli --extra-index-url https://download.blender.org/pypi/
+          wait
+      - run: bash tools/workshop/fonts.sh $(cat tools/workshop/fonts.txt)
+      - run: PYTHONPATH=tools/workshop python tools/workshop/bake.py ${{ matrix.pieces }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pieces-${{ strategy.job-index }}
+          path: artifacts/workshop/
+          if-no-files-found: ignore
+  type:
+    if: contains(github.event.head_commit.message, '[type]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q fonttools brotli && npm install --no-save --no-audit --no-fund --package-lock=false --silent playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: |
+          bash tools/workshop/fonts.sh londrina-solid:900 ranchers:400 skranji:700 caprasimo:400 eczar:800 vollkorn:900 inknut-antiqua:800 grenze-gotisch:800 sansita-swashed:800 berkshire-swash:400 rum-raisin:400 passion-one:700 carter-one:400 shrikhand:400 bevan:400 rammetto-one:400 national-park:800 averia-serif-libre:700 averia-sans-libre:700 alkatra:700 potta-one:400 dela-gothic-one:400 kiwi-maru:500 overlock:900 alegreya-sans:800 chango:400 bowlby-one:400 galindo:400 grandstander:800 kaisei-decol:700 zen-antique-soft:400 almendra:700 bree-serif:400 chelsea-market:400 sansita:800 germania-one:400 gorditas:700 holtwood-one-sc:400 lilita-one:400 patua-one:400 sniglet:800 mochiy-pop-one:400 fredericka-the-great:400 trade-winds:400 metamorphous:400 amaranth:700 lemon:400 spicy-rice:400
+          node tools/workshop/type.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: type
+          path: artifacts/workshop/
