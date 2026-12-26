@@ -170,8 +170,7 @@ export function chipped(planes,seed,count,size){
 }
 // Snow lies over the faces of a block that look to the sky as one soft sheet. Where the stone falls away
 // it ends in a thick round edge, `bare` metres short of the brink, or up to twice `ragged` more. It runs
-// on up to a neighbouring block. Given a `ground`, it has slid down the back of the rock (-Z, uphill) and
-// banks up there: it runs out over the slope and on below it, so it meets whatever the slope really does.
+// on up to a neighbouring block. Given a `ground`, it hangs down the back of the rock (-Z, uphill) to that.
 export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,ground,beside=[],lod=false,around=lod?9:24,tones=[SHADED,DRIFT]}={}){
  const beds=planes.filter(f=>f.n[1]>HOLDS),walls=planes.filter(f=>f.n[1]<=HOLDS),over=(f,x,z)=>(f.d-f.n[0]*x-f.n[2]*z)/f.n[1];
  const top=(x,z)=>Math.min(...beds.map(f=>over(f,x,z))),soft=(a,b,k)=>Math.max(a,b)+Math.log(1+Math.exp(-k*Math.abs(a-b)))/k,round=(x,z)=>beds.map(f=>over(f,x,z)).reduce((a,b)=>-soft(-a,-b,16));
@@ -200,23 +199,17 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,groun
  for(const q of rays)q.r+=(q.brink-q.r)*q.hang;
  // How far out the wall below the brink stands at a height.
  const wall=(q,y)=>Math.min(...walls.map(({n,d})=>{const out=n[0]*q.x+n[2]*q.z;return out>.01?(d-n[0]*cx-n[1]*y-n[2]*cz)/out:9}));
- const last=lod?2:6,feet=[],lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
+ const last=lod?2:6,lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
  s.surface(around,last,(u,v,i,j)=>{
   const q=rays[i%around],b=Math.min(thick*.75,q.r*.22),on=(r,h)=>{const x=cx+q.x*r,z=cz+q.z*r;return [x,round(x,z)+thick*h,z]};
   let p=on(q.r-(lod?[q.r,q.r*.3,0]:[q.r,q.r*.55,q.r*.28,b,b*.5,b*.17,0])[j],q.end===1?(lod?[1,1,-.25]:[1,1,1,.96,.78,.45,-.25])[j]:1);
   if(q.hang){
-   const run=.36+.07*Math.sin(q.a*2+seed)+.05*Math.sin(q.a*5+seed*1.7),k=(lod?[0,0,1]:[0,0,0,0,.36,.74,1])[j],y0=on(q.r,.9)[1],foot=Math.min(1.1,wall(q,y0-.6)+run);
-   const low=ground(cx+q.x*foot,cz+q.z*foot)-(lod?.24:0),y=y0+(low-y0)*q.hang*k;
-   const r=Math.max(q.r,wall(q,y))+(j===last?(run+(lod?.24:.04))*q.hang**2-.04:thick*(.3+.6*ease(0,.6,q.hang)+(j===5?.6*q.hang**2:0)));
+   const k=(lod?[0,0,1]:[0,0,0,0,.34,.68,1])[j],y0=on(q.r,.9)[1],foot=wall(q,y0-.6),y=y0+(ground(cx+q.x*foot,cz+q.z*foot)-.05-y0)*q.hang*k;
+   const r=Math.max(q.r,wall(q,y))+(j===last?-.04:thick*(.3+.6*ease(0,.6,q.hang)));
    p=blend(p,k?[cx+q.x*r,y,cz+q.z*r]:on(q.r*(lod?[0,.95]:[0,.45,.80,.98])[j],1),ease(0,.3,q.hang));
-   if(j===last)feet[i]=[p,q,ease(.45,.95,q.hang)];
   }
   return {p,out:lean,c:blend(tones[1],tones[0],q.end!==1?0:(1-q.hang)*(lod?j*.3:ease(last-3,last-1,j)))};
  });
- // The foot runs on below the slope, less and less of it where the bank tapers off along the flanks.
- if(!lod)for(let i=0;i<around;i++)if(feet[i]?.[2]&&feet[i+1]||feet[i]&&feet[i+1]?.[2])s.surface(1,1,(u,v)=>{
-  const [p,q,far]=feet[i+u],w=v*far;return {p:[p[0]+q.x*.55*w,p[1]-.32*w,p[2]+q.z*.55*w],out:[0,1,0],c:tones[1]};
- },{wrap:false});
 }
 // Snow that lies along the slope takes the light as the slope does, so it has no outline where it runs
 // out. `own` is the share its own shape keeps in that, by place and by how far it faces up.
@@ -243,6 +236,21 @@ export function boulder(variant,lod=false,{steep=false}={}){
   s.stone(hew([...lod?planes:chipped(planes,811+v*17+i,i?2:4,i?.05:.08),floor]).filter(f=>f.n[1]>-.9),{edge:lod?0:.028,paint:(p,f,worn)=>blend(GRANITE_DARK,GRANITE,f.tone).map(c=>c*(1-.40*ease(.40,-.35,p[1]))*(1+.16*worn))});
   settled(s,fall,()=>snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,ground,beside:blocks.filter(b=>b!==planes),lod,around:lod?i?7:9:i?16:26}),(x,y,z)=>ease(0,.30,y-ground(x,z)));
  });
+ // The wind banks snow up against the uphill side, in a crescent that thins out round both flanks. Its foot
+ // runs on below the slope, so it meets that cleanly whatever its grade really is.
+ const edge=(a,y)=>Math.max(...blocks.map(b=>{
+  let from=0,to=9;
+  for(const {n,d} of b){const out=n[0]*Math.sin(a)-n[2]*Math.cos(a),room=d-n[1]*y;if(out>1e-6)to=Math.min(to,room/out);else if(out<-1e-6)from=Math.max(from,room/out)}
+  return to>from?to:0;
+ }));
+ settled(s,fall,()=>s.surface(lod?6:18,lod?2:3,(u,t,i,j)=>{
+  const e=u*2-1,a=e*2+.3*Math.sin(v*2.3+1),x=Math.sin(a),z=-Math.cos(a),swell=Math.cos(e*Math.PI/2)**2*(1+.16*Math.sin(a*3+v*2.1)),low=r=>ground(x*r,z*r);
+  // It lies across a crevice, not into it.
+  const base=[-.3,-.15,0,.15,.3].map(k=>edge(a+k,low(.8))).reduce((m,r)=>Math.max(m,r)),wide=.34*swell,high=.42*swell;
+  if(!j){const y=low(base)+high;return {p:[x*(edge(a,y)-.05),y,z*(edge(a,y)-.05)],out:[0,1,0],c:DRIFT}}
+  const [far,up]=(lod?[[.6,.14],[1.7,0]]:[[.32,.36],[1,0],[1.9,0]])[j-1],r=base-.04+(wide+.04)*far;
+  return {p:[x*r,low(r)+high*up-(j===(lod?2:3)?.28:0),z*r],out:[0,1,0],c:DRIFT};
+ },{wrap:false}),(x,y,z)=>ease(0,.30,y-ground(x,z)));
  return s.finish();
 }
 
