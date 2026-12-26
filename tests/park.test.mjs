@@ -29,7 +29,10 @@ test('the course is the same for a seed, in order, and stays on the cleared trai
  const park=new Run(7,'board','park'),plain=new Run(7,'board','endless');
  const items=[...park.world.chunks.values()].flatMap(c=>c.items);
  assert.ok(items.some(o=>o.type==='gate'));assert.ok(!items.some(o=>o.type==='marker'));
- assert.ok(![...plain.world.chunks.values()].flatMap(c=>c.items).some(o=>['gate','kicker','rail'].includes(o.type)));
+ // Out on the mountain there are lips and fallen logs of its own, but nothing built.
+ const wild=[...plain.world.chunks.values()].flatMap(c=>c.items);
+ assert.ok(!wild.some(o=>o.type==='gate'));assert.ok(wild.filter(o=>o.type==='kicker'||o.type==='rail').every(o=>o.natural));
+ assert.ok(!items.some(o=>o.natural));
  assert.ok(generateChunk(3,7).items.some(o=>o.type==='marker'),'the shared generator is untouched');
 });
 
@@ -87,7 +90,7 @@ test('a rail carries the rider along the log and pays by the metre',()=>{
  let on=0,off=null;
  const events=ride(r,6,()=>({}),(r,e)=>{if(r.grind){on++;const [lx]=local(o,r.x,r.z);assert.ok(Math.abs(lx)<1e-6,'held to the log');assert.ok(r.lift>.2)}if(e.includes('railoff')&&!off)off=local(o,r.x,r.z)[1];return e.includes('trick')});
  assert.ok(events.includes('grind'));assert.ok(events.includes('railoff'));assert.ok(on>40);assert.ok(off>=RAIL.length/2);
- assert.equal(r.lastTrickName,'Rail slide');assert.ok(r.lastTrick>=30+8*(RAIL.length-1));
+ assert.equal(r.lastTrickName,'Log slide');assert.ok(r.lastTrick>=30+8*(RAIL.length-1));
  // Jumping off early ends the slide and keeps what was earned.
  const early=approach(7,o,-RAIL.length/2-RAIL.ramp-4,19);
  const hop=ride(early,6,r=>({jump:!!r.grind&&local(o,r.x,r.z)[1]>0}),(r,e)=>e.includes('trick'));
@@ -106,7 +109,7 @@ test('the run finishes under the arch, and trees only break the chain',()=>{
 });
 
 test('points and medals',()=>{
- assert.equal(trickName({}),'Clean air');assert.equal(trickName({spins:4,flips:2,grab:.5,rail:9}),'Rail slide · 720 · Double backflip · Grab');
+ assert.equal(trickName({}),'Clean air');assert.equal(trickName({spins:4,flips:2,grab:.5,rail:9}),'Log slide · 720 · Double backflip · Grab');
  assert.ok(trickPoints({spins:4})>trickPoints({spins:2})*2,'bigger spins grow faster than their count');
  assert.ok(trickPoints({spins:2,flips:1})>trickPoints({spins:2})+trickPoints({flips:1}),'combining kinds pays a bonus');
  assert.equal(trickPoints({grab:.2}),0);

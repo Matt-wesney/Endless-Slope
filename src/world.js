@@ -331,8 +331,8 @@ export function obstacleContact(o,x,z){
 // fill: load stored per second at 20 m/s. snap: push of an unloaded and of a fully loaded edge
 // change (m/s). pop: what a full load adds to a jump (m/s).
 export const GEAR=Object.freeze({
- ski:Object.freeze({reach:.92,deep:.18,rate:5.0,bite:30,over:.30,fill:1.18,snap:[.7,2.1],pop:1.1}),
- board:Object.freeze({reach:.94,deep:.26,rate:4.75,bite:23,over:.40,fill:.98,snap:[.8,2.8],pop:1.7})
+ ski:Object.freeze({reach:.92,deep:.18,rate:4.6,bite:80,over:.30,fill:1.18,snap:[.7,2.1],pop:1.1}),
+ board:Object.freeze({reach:.94,deep:.26,rate:4.4,bite:60,over:.40,fill:.98,snap:[.8,2.8],pop:1.7})
 });
 export const SNAP_LOAD=.28;
 // One step on the edge. Held, it bends the gear and stores load, which tightens the arc. Coming off
@@ -363,8 +363,11 @@ export function carve(e,steer,dt,speed,gear='board',ground='packed',brake=false,
  if(!brake)e.skid=Math.max(e.strain>=1?.7:0,e.skid-dt*2.8);
  e.rebound*=Math.exp(-dt*5.5);
  const target=steer*(g.reach+g.deep*e.load)*(brake?.9:1),across=side?clamp(-e.heading*side*1.6,0,1):0;
- const rate=g.rate*grip*(ice?.63:powder?.86:1)*(side?1:.72)*(1-g.over*across+.25*e.load+.12*e.rebound-.25*e.skid);
- e.yaw+=(rate*(target-e.heading)-e.yaw)*(1-Math.exp(-dt*g.bite));
+ // Let go, a loaded edge comes off with weight, but a quick tap ends at once. Any lag here makes a rider
+ // who simply presses toward what they want weave past it, so the edge also lets go faster than it bites.
+ const ease=side?1:Math.max(.7,1.25-.9*e.load);
+ const rate=g.rate*grip*(ice?.63:powder?.86:1)*ease*(1-g.over*across+.25*e.load+.12*e.rebound-.25*e.skid);
+ e.yaw+=(rate*(target-e.heading)-e.yaw)*(1-Math.exp(-dt*g.bite*(side?1:2)));
  e.heading+=e.yaw*dt;
  return snap;
 }
@@ -375,13 +378,18 @@ export const TOP_SPEED=31;
 export const flagPoints=line=>Math.min(200,40+20*(line-1));
 // How near counts: to a flag to take it, and to something solid to be a close pass. Below TOUCH it is a hit.
 const FLAG_REACH=1.75,NEAR=1.4,TOUCH=.36;
+// Turns and flags bring less the more flow there is, so alone they settle at about .6. The last third
+// takes what the mountain offers: lips, logs, tricks and close passes. The same move twice in a row
+// brings half. The amounts are tuned together with tools/ride-sim.mjs, which reports how soon full flow
+// comes and how long it lasts.
+const STEADY=.77,WARM=75;
 
 export class Run{
  constructor(seed=1,gear='board',mode='endless',stream=null){this.seed=seed;this.gear=gear;this.mode=mode;this.park=mode==='park';this.world=new World(seed,stream,this.park,mode!=='zen');this.lift=0;this.flip=0;this.grab=0;this.grind=null;this.railMetres=0;this.airTime=0;this.chain=1;this.tricks=0;this.bails=0;this.bestTrick=0;this.bestTrickName='';this.lastTrickName='';this.bestChain=1;this.finished=false;this.pop=-1;this.feature=null;this.featureZ=0;this.x=route(0,seed);this.z=0;this.heading=0;this.speed=9;this.air=0;this.vy=0;this.time=0;this.distance=0;this.score=0;this.combo=1;this.crashed=false;this.maxLives=MAX_LIVES;this.lives=MAX_LIVES;this.recovery=0;this.recoveryTarget=RECOVERY_DISTANCE;this.cleanDistance=0;this.crashes=0;this.recoverySteer=0;this.contacts=new Set();this.collected=new Set();this.tracks=[];this.trackClock=0;this.land=0;this.turn=0;this.tuck=0;this.edge=0;this.spin=0;this.lastTrick=0;this.nearMisses=new Set();this.events=[];
   this.pendingLanding=false;this.jumpBuffer=0;this.jumpHeld=false;this.popAt=-1;this.launchAt=-10;this.latePop=false;this.spinVelocity=0;this.grabBlend=0;this.grabHeld=false;this.grabStyle='';this.grabCurrent='';this.grabHold=0;this.grabBest=0;this.railBalance=0;this.railStyle='';this.railStyleMetres=0;this.railEntrySpin=0;this.railSlip=false;this.switchRiding=false;this.takeoffSwitch=false;this.takeoffQuality='natural';this.landingQuality='clean';this.chainTime=0;this.comboCount=0;this.trickPreview=null;this.lastTrickDetail=null;this.recentTricks=[];this.trickCatalog=new Set();this.course=this.park?parkFeatures(seed):[];this.featureHint=null;this.parkStats={stomped:0,clean:0,sketchy:0,perfectPops:0,railMetres:0,unique:0,longestCombo:0};
   // The edge (see carve), what it stores, and the flow that good riding builds.
-  this.yaw=0;this.load=0;this.skid=0;this.side=0;this.rest=1;this.strain=0;this.rebound=0;this.kick=0;this.lastSnap=0;this.flow=0;this.inFlow=false;this.flowFor=0;this.topSpeed=0;
-  this.line=0;this.lastFlag=0;this.flagZ=0;this.lastNear=0;this.passing=new Map();this.launched=false;this.lastX=this.x;this.lastZ=0;this.cleanFrom=0;
+  this.yaw=0;this.load=0;this.skid=0;this.side=0;this.rest=1;this.strain=0;this.rebound=0;this.kick=0;this.lastSnap=0;this.flex=0;this.rise=0;this.flow=0;this.inFlow=false;this.flowFor=0;this.warm=0;this.lastMove='';this.topSpeed=0;
+  this.line=0;this.lastFlag=0;this.flagZ=0;this.lastNear=0;this.passing=new Map();this.squeeze=0;this.wedge={time:0,wanted:0,free:1,x:0,z:0};this.launched=false;this.lined=false;this.lastX=this.x;this.lastZ=0;this.cleanFrom=0;
   // The best of this run, for the goals.
   this.feats={snaps:0,flags:0,line:0,nears:0,lips:0,slides:0,pops:0,spin:0,flips:0,grab:0,styled:0,flowTime:0,clean:0};this.world.ensure(0)}
  resolveOverlap(contacts){
@@ -411,6 +419,21 @@ export class Run{
    if(clear(x,z)){this.x=x;this.z=z;return}
   }
  }
+ // Turned away from whatever they ran into, a rider gets clear of it without touching a key.
+ turnAway(contact){
+  this.recoverySteer=Math.abs(contact.nx)>.15?Math.sign(contact.nx):Math.sign(route(this.z+8,this.seed)-this.x)||1;
+  if(Math.abs(this.x+this.recoverySteer*6)>HALF-6)this.recoverySteer=-this.recoverySteer;
+  this.heading=this.recoverySteer*.78;
+ }
+ // Caught in the notch between two trunks, nothing would ever move the rider on. When they make no
+ // headway for a moment while touching something, they squeeze through it, slowly and at no cost.
+ freeWedged(dt,wanted,touching){
+  const w=this.wedge;this.squeeze=Math.max(0,this.squeeze-dt);w.free=touching?0:w.free+dt;
+  if(w.free>.3||this.squeeze){w.time=0;w.wanted=0;w.x=this.x;w.z=this.z;return}
+  w.time+=dt;w.wanted+=wanted;if(w.time<.6)return;
+  if(Math.hypot(this.x-w.x,this.z-w.z)<w.wanted*.33)this.squeeze=.8;
+  w.time=0;w.wanted=0;w.x=this.x;w.z=this.z;
+ }
  // In the air, on a log or after a fall there is no edge: nothing stored and nothing sliding.
  settle(){this.yaw=0;this.load=0;this.skid=0;this.side=0;this.rest=1;this.strain=0;this.rebound=0}
  gainFlow(amount){
@@ -418,10 +441,15 @@ export class Run{
   if(this.flow===1&&!this.inFlow){this.inFlow=true;this.events.push('flow')}
   else if(this.inFlow&&this.flow<.7){this.inFlow=false;this.events.push('flowlost')}
  }
+ keepFlow(amount){this.gainFlow(amount*Math.max(0,1-this.flow/STEADY))}
+ // Moves are worth more the longer the rider has been up, so full flow is built over a ride and never
+ // handed out by the first two jumps. The same move twice in a row counts for half.
+ liftFlow(move,amount){const again=move===this.lastMove;this.lastMove=move;this.gainFlow(amount*(again?.5:1)*(.4+.6*this.warm)*(1-this.flow/3))}
+ dropFlow(amount){this.gainFlow(-amount);this.warm=amount<1?this.warm*.5:0}
  takeFlag(o){
   this.collected.add(o.id);this.line++;this.lastFlag=flagPoints(this.line);this.score+=this.lastFlag;
   this.feats.flags++;this.feats.line=Math.max(this.feats.line,this.line);
-  this.gainFlow(.02+.012*Math.min(this.line,6));this.events.push('collect');
+  this.keepFlow(.025+.008*Math.min(this.line,6));this.events.push('collect');
  }
  // A flag left behind ends the line, however far to the side it stood.
  leaveFlags(){
@@ -435,9 +463,9 @@ export class Run{
  passBy(o,distance,over){
   if(this.recovery||this.speed<13||this.nearMisses.has(o.id))return;
   const gap=TOUCH+Math.hypot(Math.max(0,distance-TOUCH),Math.max(0,over));if(gap>NEAR)return;
-  const pass=this.passing.get(o.id);
-  if(!pass)this.passing.set(o.id,{o,gap,speed:this.speed,seen:this.time});
-  else{pass.seen=this.time;if(gap<pass.gap){pass.gap=gap;pass.speed=this.speed}}
+  const pass=this.passing.get(o.id),hop=distance<TOUCH;
+  if(!pass)this.passing.set(o.id,{o,gap,hop,speed:this.speed,seen:this.time});
+  else{pass.seen=this.time;pass.hop||=hop;if(gap<pass.gap){pass.gap=gap;pass.speed=this.speed}}
  }
  settlePasses(){
   for(const [id,pass] of this.passing){
@@ -445,7 +473,7 @@ export class Run{
    this.passing.delete(id);if(this.recovery||this.nearMisses.has(id))continue;
    const close=clamp((NEAR-pass.gap)/(NEAR-TOUCH),0,1),pace=clamp(pass.speed/22,.6,1.4);
    this.nearMisses.add(id);this.nearObject=pass.o;this.lastNear=Math.round((20+60*close)*pace);this.score+=this.lastNear;this.feats.nears++;
-   this.gainFlow((.03+.08*close)*pace);this.events.push('near');
+   this.liftFlow(pass.hop?'hop':'pass',(.07+.13*close)*pace);this.events.push('near');
   }
  }
  tick(dt,input={}){
@@ -475,13 +503,15 @@ export class Run{
   const flying=this.air>0,keen=smooth(.6,1,this.flow);
   if(flying||this.grind)this.settle();
   else{
-   // The deck of a natural lip guides the gear, so a take-off points where the landing is clear.
-   const deck=this.lift>0&&this.feature?.natural&&this.feature.type==='kicker';
-   const snap=carve(this,steer,dt,this.speed,this.gear,s,!!input.brake,(1+.06*keen)*(deck?.3:1));
+   // The deck of a ramp guides the gear, so a take-off points down the landing and a key held early for
+   // a spin does not throw the rider off to the side. Lined up with a fallen log, letting go of the keys
+   // keeps the line instead of turning down the slope.
+   const deck=this.lift>0&&this.feature?.type==='kicker';
+   const snap=carve(this,steer,dt,this.speed,this.gear,s,!!input.brake,(1+.06*keen)*(deck?.3:this.lined&&Math.abs(steer)<.1?.1:1));
    if(snap){
     // The load comes back as a push along the new line.
     this.lastSnap=snap;this.kick=mix(gear.snap[0],gear.snap[1],snap);this.feats.snaps++;this.events.push('snap');
-    this.gainFlow((.04+.10*snap)*(1-this.flow));
+    this.keepFlow(.024+.032*snap);
    }
   }
   // In flight the same buttons select tricks, not ground braking/tucking.
@@ -535,7 +565,7 @@ export class Run{
   this.x=clamp(this.x+Math.sin(this.heading)*this.speed*dt,-HALF+6,HALF-6);this.z+=Math.cos(this.heading)*this.speed*dt;
   const intendedDistance=Math.hypot(this.x-ox,this.z-oz),contacts=new Set();let impact=null;
   this.world.ensure(this.z);
-  this.ridePark(intendedDistance);
+  this.ridePark(intendedDistance);this.leaveFlags();
   let snow=null;
   for(const o of this.world.nearby(this.x,this.z,4)){
    if(o.type==='marker'){if(!this.collected.has(o.id)&&Math.hypot(o.x-this.x,o.z-this.z)<FLAG_REACH)this.takeFlag(o)}
@@ -547,23 +577,22 @@ export class Run{
     }else this.passBy(o,contact.distance,over);
    }
   }
-  this.settlePasses();this.leaveFlags();
+  this.settlePasses();
   if(contacts.size){
    this.cleanDistance=0;
    if(this.mode==='zen'||this.park){
-    if(impact){this.speed=Math.max(5,this.speed*.9);if(this.park)this.bail('impact');else this.gainFlow(-.5)}
-   }else if(impact&&!this.recovery){
-    this.crashes++;this.lives=Math.max(0,this.lives-1);this.gainFlow(-1);this.settle();this.kick=0;this.cleanFrom=this.distance;
+    // A rider who is still getting up is only pushed clear.
+    if(impact&&!this.recovery&&!this.squeeze){this.speed=Math.max(5,this.speed*.9);if(this.park)this.bail('impact');else this.dropFlow(.5);this.turnAway(impact.contact)}
+   }else if(impact&&!this.recovery&&!this.squeeze){
+    this.crashes++;this.lives=Math.max(0,this.lives-1);this.dropFlow(1);this.settle();this.kick=0;this.cleanFrom=this.distance;
     if(!this.lives){this.crashed=true;this.events.push('crash')}
     else{
      this.recovery=RECOVERY_SECONDS;this.speed=clamp(this.speed*.52,6.5,12);
-     this.recoverySteer=Math.abs(impact.contact.nx)>.15?Math.sign(impact.contact.nx):Math.sign(route(this.z+8,this.seed)-this.x)||1;
-     if(Math.abs(this.x+this.recoverySteer*6)>HALF-6)this.recoverySteer=-this.recoverySteer;
-     this.heading=this.recoverySteer*.78;this.air=0;this.vy=0;this.lift=0;this.grind=null;this.pendingLanding=false;this.beginTrick();this.land=1;
+     this.turnAway(impact.contact);this.air=0;this.vy=0;this.lift=0;this.grind=null;this.pendingLanding=false;this.beginTrick();this.land=1;
      this.events.push('stumble');
     }
    }
-   if(!this.crashed)this.resolveOverlap(contacts);
+   if(this.squeeze>0)this.speed=Math.min(this.speed,6);else if(!this.crashed)this.resolveOverlap(contacts);
    this.world.ensure(this.z);
   }
   // Settle the trick only after this step's collision checks. A rider who
@@ -572,11 +601,12 @@ export class Run{
   this.contacts=contacts;
   // Collision pushes never award distance, score or clean-riding progress.
   const travel=Math.min(intendedDistance,Math.hypot(this.x-ox,this.z-oz));
+  this.freeWedged(dt,intendedDistance,contacts.size>0);
   this.distance+=travel;this.lastX=this.x;this.lastZ=this.z;
   this.feats.clean=Math.max(this.feats.clean,this.distance-this.cleanFrom);
-  // Flow runs down by itself, and faster while the gear is sliding.
-  if(this.flow>0)this.gainFlow(-dt*(.035+.20*Math.max(this.skid,groundBrake?1:0)));
-  this.flowFor=this.inFlow?this.flowFor+dt:0;this.feats.flowTime=Math.max(this.feats.flowTime,this.flowFor);
+  // Flow runs down by itself, slowly when there is little of it, and faster while the gear slides.
+  if(this.flow>0)this.gainFlow(-dt*(.008+.021*this.flow+.20*Math.max(this.skid,groundBrake?1:0)));
+  this.warm=Math.min(1,this.warm+dt/WARM);this.flowFor=this.inFlow?this.flowFor+dt:0;this.feats.flowTime=Math.max(this.feats.flowTime,this.flowFor);
   this.combo=this.park?1:1+3*this.flow;
   if(!contacts.size){
    if(!this.park)this.score+=travel*.6*this.combo;
@@ -594,6 +624,8 @@ export class Run{
   // as steering returns to neutral. None of this feeds the next physics step.
   const braking=groundBrake&&!this.air&&!this.lift&&!this.grind;
   if(braking&&!(this.brakeBlend>.04))this.brakeSide=Math.sign(steer||this.heading)||(ski||this.switchRiding?1:-1);
+  // For the pose: the legs fold as the edge loads and stretch as it lets go.
+  this.flex=mix(this.flex,this.load,1-Math.exp(-dt*11));this.rise=mix(this.rise,this.rebound,1-Math.exp(-dt*15));
   // An edge that breaks loose throws the gear sideways like a brake, and marks the snow the same way.
   if(!braking&&this.skid>.3&&this.side)this.brakeSide=this.side;
   this.brakeBlend=mix(this.brakeBlend||0,braking?1:this.skid*.75,1-Math.exp(-dt*9));
@@ -621,7 +653,7 @@ export class Run{
    else this.lift=featureLift(o,this.x,this.z,this.seed);
    this.feature=o;this.featureZ=along;
   }else{
-   if(this.air===0)this.findLog(travel);
+   this.lined=false;if(this.air===0)this.findLog(travel);
    for(const o of this.world.nearby(this.x,this.z,12)){
     if(o.type!=='kicker'&&o.type!=='rail')continue;
     const [lx,along]=local(o,this.x,this.z);
@@ -639,7 +671,7 @@ export class Run{
       const deck=featureLift(o,this.x,this.z,this.seed);on=o;lz=along;
       // Coming down on a deck is a landing, not a drop through it.
       if(this.air>0&&this.vy<0&&this.air<=deck){this.air=0;this.vy=0;this.land=1;this.lift=deck;this.pendingLanding=true}
-      if(this.air===0){lift=deck;if(o.natural)this.heading=mix(this.heading,o.rot,1-Math.exp(-travel*.35))}
+      if(this.air===0){lift=deck;this.heading=mix(this.heading,o.rot,1-Math.exp(-travel*.35))}
      }
     }else{
      const start=-RAIL.length/2-RAIL.ramp;if(Math.abs(lx)>RAIL.reach||along<start||along>RAIL.length/2-1)continue;
@@ -665,8 +697,8 @@ export class Run{
   for(const o of this.world.logs){
    const [lx,along]=local(o,this.x,this.z),ahead=-RAIL.length/2-along;
    if(ahead<0||ahead>16||Math.abs(lx)>1.7||Math.abs(this.heading-o.rot)>.5)continue;
-   const drift=lx*(1-Math.exp(-travel*.08));this.x-=Math.cos(o.rot)*drift;this.z+=Math.sin(o.rot)*drift;
-   this.heading=mix(this.heading,o.rot,1-Math.exp(-travel*.10));
+   const drift=lx*(1-Math.exp(-travel*.10));this.x-=Math.cos(o.rot)*drift;this.z+=Math.sin(o.rot)*drift;
+   this.heading=mix(this.heading,o.rot,1-Math.exp(-travel*.12));this.lined=true;
   }
  }
  // Start one continuous trick. Rails, their pop-off, and the following air
@@ -678,7 +710,7 @@ export class Run{
  // What the trick would bank if it landed now. The card in the air and the landing share this sum.
  judgeTrick(){
   const trick=this.trickPacket(),quality=landingGrade({spin:this.spin,flip:this.flip,grabHeld:this.grabHeld,railSlip:this.railSlip}),earned=trick.spins||trick.onSpins||trick.flips||trick.grab>=.3||trick.rail>=2;
-  const key=[trick.spins,trick.onSpins,Math.sign(trick.direction),trick.flips,trick.grab>=.3?trick.grabName:'',trick.rail>=2?trick.railStyle||'Rail slide':''].join('|');
+  const key=[trick.spins,trick.onSpins,Math.sign(trick.direction),trick.flips,trick.grab>=.3?trick.grabName:'',trick.rail>=2?trick.railStyle||'Log slide':''].join('|');
   // Freshness spans the last four landed tricks, even after a bail or a
   // timed-out chain, so deliberately crashing cannot erase repetition.
   const repeat=this.recentTricks.includes(key),stale=key===this.recentTricks.at(-1)?.60:repeat?.80:1;
@@ -695,10 +727,14 @@ export class Run{
   this.featureHint=next?{name:featureName(next),distance:Math.max(0,Math.round(next.z-this.z)),type:next.type,chapter:parkChapter(this.z).name}:this.z<PARK.finish?{name:'Finish arch',distance:Math.max(0,Math.round(PARK.finish-this.z)),type:'gate',chapter:parkChapter(this.z).name}:null;
  }
  bail(reason='landing'){
-  this.pendingLanding=false;this.bails++;this.chain=1;this.chainTime=0;this.comboCount=0;this.lastTrick=0;this.lastTrickName='';this.landingQuality='bail';this.lastTrickDetail={name:'Bail',points:0,base:0,quality:'bail',multiplier:1,variety:1,repeat:false,switch:false,takeoff:this.takeoffQuality,reason};this.speed=Math.max(6,this.speed*.55);
+  this.pendingLanding=false;
+  // One fall at a time: until the rider is up again they are set down, not thrown once more.
+  if(this.recovery>0){this.lastTrick=0;this.setDown();return}
+  this.bails++;this.chain=1;this.chainTime=0;this.comboCount=0;this.lastTrick=0;this.lastTrickName='';this.landingQuality='bail';this.lastTrickDetail={name:'Bail',points:0,base:0,quality:'bail',multiplier:1,variety:1,repeat:false,switch:false,takeoff:this.takeoffQuality,reason};this.speed=Math.max(6,this.speed*.55);
   // Protected until the rider is up and steering again. It costs flow, never a chance.
-  this.recovery=Math.max(this.recovery,this.park?1.1:1.6);this.gainFlow(-.5);this.settle();this.kick=0;this.grind=null;this.lift=0;this.air=0;this.vy=0;this.jumpBuffer=0;this.beginTrick();this.events.push('bail');
+  this.recovery=this.park?1.1:1.6;this.dropFlow(.5);this.setDown();this.events.push('bail');
  }
+ setDown(){this.settle();this.kick=0;this.grind=null;this.lift=0;this.air=0;this.vy=0;this.jumpBuffer=0;this.beginTrick()}
  // Landings reward a spotted rotation and released grab. Sideways spins are
  // recoverable; only an incomplete flip makes the rider fall.
  touchDown(){
@@ -707,13 +743,13 @@ export class Run{
   if(quality==='bail'){this.bail();return}
   if(Math.round(this.spin/Math.PI)%2)this.switchRiding=!this.switchRiding;
   this.spin-=Math.round(this.spin/Math.PI)*Math.PI;this.spinVelocity=0;this.flip=0;this.grab=0;this.grabHeld=false;this.grabCurrent='';this.grabHold=0;this.grabBest=0;this.railMetres=0;this.railEntrySpin=0;this.railStyleMetres=0;this.railStyle='';this.railSlip=false;this.airTime=0;this.railBalance=0;
-  if(!earned){this.lastTrick=0;if(airTime>.3){this.events.push('land');if(this.launched)this.gainFlow(.05)}return}
+  if(!earned){this.lastTrick=0;if(airTime>.3){this.events.push('land');if(this.launched)this.liftFlow('lip',.10)}return}
   this.lastTrick=points;this.lastTrickName=name;this.lastLanded=name;this.score+=this.lastTrick;this.tricks++;
   this.parkStats[quality]++;this.trickCatalog.add(key);this.parkStats.unique=this.trickCatalog.size;
   this.recentTricks.push(key);if(this.recentTricks.length>4)this.recentTricks.shift();
   const spun=(trick.spins+trick.onSpins)*180,f=this.feats;
   f.spin=Math.max(f.spin,spun);f.flips=Math.max(f.flips,trick.flips);f.grab=Math.max(f.grab,trick.grab);if(quality==='stomped'&&trick.grab>=.3)f.styled=Math.max(f.styled,spun);
-  this.gainFlow((quality==='stomped'?.26:quality==='sketchy'?.05:.17)*place*(repeat?.6:1));
+  this.liftFlow(key,(quality==='stomped'?.46:quality==='sketchy'?.10:.32)*place*(repeat?.6:1));
   this.lastTrickDetail={name,points:this.lastTrick,base,quality,multiplier,variety,repeat,switch:this.switchRiding,takeoff:this.takeoffQuality};
   if(this.lastTrick>this.bestTrick){this.bestTrick=this.lastTrick;this.bestTrickName=name}
   if(quality==='sketchy')this.speed=Math.max(6,this.speed*.84);

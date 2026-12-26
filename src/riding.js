@@ -13,9 +13,13 @@ export function pressure(run){
  const edge=clamp((run.edge??run.turn??0)*(1-brake)+brake*(run.brakeSide||1)*.74,-1,1)*contact;
  const skid=(run.brakeSide||1)*brake*(ski?.62:.93);
  const speed=clamp((run.speed??17)/26,0,1);
- // Maximum edge angle grows with speed. On a rail the base stays flat.
- const bank=edge*(ski?.78:.72)*(.62+.38*speed);
- return {edge,skid,bank,brake,flight,speed};
+ // What the edge has stored, the stretch as it lets go, and the crouch before a lip.
+ const load=contact*clamp(run.flex||0,0,1),rise=contact*clamp(run.rise||0,0,1);
+ const ramp=!run.air&&run.lift>0&&run.feature?.type==='kicker'?1+run.featureZ/KICKERS[run.feature.variant].length:0;
+ const coil=contact*smooth(.25,.95,ramp);
+ // Maximum edge angle grows with speed and with the load. On a rail the base stays flat.
+ const bank=edge*((ski?.72:.66)+(ski?.20:.22)*load)*(.62+.38*speed);
+ return {edge,skid,bank,brake,flight,speed,load,rise,coil};
 }
 
 // Fit a plane to the snow triangles underneath the running length. Work in

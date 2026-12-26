@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateChunk,route,Run,STEP,height,obstacleContact} from '../src/world.js';
+import {wayOffset} from '../src/features.js';
 test('deterministic chunks and obstacle-free center corridor',()=>{
  for(let seed=1;seed<=8;seed++)for(let i=-2;i<40;i++){
   const c=generateChunk(i,seed);assert.deepEqual(c,generateChunk(i,seed));
@@ -95,11 +96,13 @@ test('long descents stay traversable and bounded across regions and chunk bounda
  for(const gear of ['ski','board'])for(const seed of [1,1234,2147483646]){
   const r=new Run(seed,gear);
   for(let i=0;i<120*240;i++){
-   r.tick(STEP,{steer:Math.max(-.8,Math.min(.8,(route(r.z+12,r.seed)-r.x)*.13))});r.drain();
-   if(r.crashed)assert.fail('center route became impassable: '+gear+' seed '+seed+' at '+r.z);
+   // Things stand in the lane now. The way through them is always there to follow.
+   const z=r.z+r.speed*.55,x=route(z,seed)+wayOffset(z,seed);
+   r.tick(STEP,{steer:Math.max(-1,Math.min(1,Math.atan2(x-r.x,z-r.z)*1.25))});r.drain();
+   if(r.crashes)assert.fail('the way through became impassable: '+gear+' seed '+seed+' at '+r.z);
   }
   assert.ok(r.distance>4000);assert.ok(Number.isFinite(r.score));
-  assert.equal(r.crashes,0,'following the center route must not consume composure');
+  assert.equal(r.crashes,0,'following the way through must not consume composure');
   assert.equal(r.lives,3);
   assert.ok(r.world.chunks.size<=6);assert.ok(r.tracks.length<=720);assert.ok(r.collected.size<=240);
  }
