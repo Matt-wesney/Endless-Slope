@@ -346,7 +346,7 @@ vec2 sunShadow(float ground){
 }
 // One slab of a granite wall at this height: a stair of ledges, no two alike,
 // each with its own load of snow. Returns how bare the rock is, how many metres
-// the snow lies below, how far above the next lip is, and a number for the step.
+// the snow lies below, the shade under the next lip and a number for the step.
 const float STAIR=4.8;
 vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec2 blur){
  float own=hash12(ivec2(slab,17)),up=wall.y/STAIR+own*9.0,k=floor(up),u=up-k,cut=.30+.42*hash12(ivec2(slab*7+3,int(k)));
@@ -354,8 +354,10 @@ vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec2 blur){
  // Some slabs have broken out and left a gully, and snow closes over the rock
  // wherever the wall eases.
  float filled=(1.0-stone)*3.6+smoothstep(.77,.82,own)*2.8,lies=hash12(ivec2(slab*13+5,id))*2.4-.70+filled+drift-over;
- float snow=smoothstep(-blur.x,blur.x,lies)*mix(smoothstep(0.0,blur.x,over),1.0,smoothstep(.7,2.0,filled));
- return vec4(1.0-mix(snow,clamp(.26+filled*.4,0.0,1.0),blur.y),-lies,under,hash12(ivec2(slab*13+11,id)));
+ float snow=smoothstep(-blur.x,blur.x,lies)*mix(smoothstep(0.0,blur.x,min(over,under)),1.0,smoothstep(.7,2.0,filled));
+ // The shade under a lip starts on the lip itself, one pixel wide, so the edge is smooth.
+ float shade=max(1.0-smoothstep(.05,.55,under),1.0-smoothstep(0.0,blur.x*1.5,over));
+ return vec4(1.0-mix(snow,clamp(.26+filled*.4,0.0,1.0),blur.y),-lies,shade,hash12(ivec2(slab*13+11,id)));
 }
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
@@ -494,11 +496,11 @@ void main(){
     // Where two slabs meet inside one pixel, both of them show.
     if(near_<1.0)bare=mix(.5*(bare+slabAt(joint>0.0?slab-1:slab+1,wall,drifted,stone,blur).x),bare,near_);
     float tone=.55*own+.45*rise.w;
-    vec3 rock=mix(vec3(.105,.118,.138),vec3(.335,.338,.340),tone)*mix(vec3(1.0),vec3(1.14,1.0,.84),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.6);
+    vec3 rock=mix(vec3(.100,.118,.145),vec3(.325,.336,.348),tone)*mix(vec3(1.0),vec3(1.14,1.0,.84),smoothstep(.52,.70,swell.a+(own-.5)*.3)*.6);
     // Dark in cracks, along the joints, under each lip and close above the snow.
     rock*=.42+1.35*chip.b;
     rock*=1.0-.62*(1.0-smoothstep(.06,.06+max(.13,plateFoot.x),abs(joint)))*(1.0-smoothstep(.5,2.0,plateFoot.x));
-    rock*=1.0-(.50*(1.0-smoothstep(.05,.55,rise.z))+.22*(1.0-smoothstep(0.0,.5,rise.y)))*(1.0-blur.y);
+    rock*=1.0-(.50*rise.z+.22*(1.0-smoothstep(0.0,.5,rise.y)))*(1.0-blur.y);
     float held=smoothstep(0.0,.12,stone)*(1.0-ice),outcrop=bare*held;
     albedo=mix(mix(albedo,vec3(.86,.885,.90),held),rock,outcrop);
     snow=max(snow,held)*(1.0-outcrop);

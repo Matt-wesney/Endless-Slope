@@ -1,16 +1,26 @@
 {
  "scenes": [
+  "(classic|alpine)-(pines|meadow)-(golden|blue|night)",
+  "(classic|alpine)-(basin|outskirts)-(day|golden|night)",
+  "(classic|alpine)-pines-day",
   "(classic|alpine)-granite-(day|golden)",
-  "alpine-granite-day-2x",
-  "classic-auto-(rose|flurry)"
+  "(classic|alpine)-snow-(day|night|golden)",
+  "(classic|alpine)-flurries-blue",
+  "(classic|alpine)-seq-(granite|night)",
+  "classic-seq-(golden|snow)",
+  "(classic|alpine)-mobile-(day|night)",
+  "(classic|alpine)-pines-day-(low|medium)",
+  "classic-pines-day-ultra",
+  "(classic|alpine)-pixel-day",
+  "classic-pixel-night",
+  "classic-reduced-day",
+  "(classic|alpine)-tuck-(day|golden)",
+  "classic-close-(ski-carve|ice|powder|snap|land|skid|carve-golden)",
+  "(classic|alpine)-lane-(dusk|night|aurora)",
+  "(classic|alpine)-ultrawide-.*",
+  "classic-ride-carve",
+  "alpine-translated",
+  "(classic|alpine)-granite-day-(low|medium)"
  ],
- "options": {},
- "variants": [
-  {"name": "a", "edits": []},
-  {"name": "b", "edits": [
-   ["src/shaders.js", "const float STAIR=4.8;", "const float STAIR=6.6;"],
-   ["src/shaders.js", "*2.4-.70+filled", "*3.2-.9+filled"],
-   ["src/shaders.js", "drifted=(chip.a-.5)*3.0+(wind.a-.5)*1.6", "drifted=(chip.a-.5)*4.6+(wind.a-.5)*2.4"]
-  ]}
- ]
+ "options": {}
 }
