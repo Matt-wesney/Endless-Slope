@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [cautious, rhythmic, idle, search, goals]
+        job: [novice, cautious, rhythmic, idle, search, goals]
         part: [1, 2, 3, 4, 5, 6]
         exclude:
           - {job: idle, part: 2}

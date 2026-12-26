@@ -52,7 +52,7 @@ function role(k,seed){
 const SHAPES=[['island','slalom','alley','logs','glade'],['island','slalom','glade'],['narrows','island','slalom'],['narrows','alley','logs','narrows'],['slalom','alley','island','logs']];
 const LIPS=[[0,1,1],[0,0,0],[1,1,2],[2,2,1],[1,1,2]];
 function shapeKind(k,seed,n=0){
- const list=k<FIRST?['island','slalom','glade','narrows']:SHAPES[biome((k+.5)*STRETCH)],at=j=>Math.floor(roll(j,11+n,seed)*list.length);
+ const list=k<FIRST?['island','slalom','alley','narrows']:SHAPES[biome((k+.5)*STRETCH)],at=j=>Math.floor(roll(j,11+n,seed)*list.length);
  // Two of the same in a row would read as one long one.
  return list[(at(k)+(k>FIRST&&at(k)===at(k-1)||k<FIRST&&k>3&&at(k)===at(2)?1:0))%list.length];
 }
@@ -70,6 +70,9 @@ function sketch(k,seed){
  out.rock=(z,u,scale)=>out.solids.push(rock(seed,z,u,scale));
  // Whatever the region is made of: boulders among the ice and granite, firs elsewhere.
  out.stony=out.region===2||out.region===3;
+ // At first the flags show the easy way past a thing, so following them is never a mistake. Later they
+ // stand on the brave side.
+ out.early=k<FIRST;
  out.flag=(z,u)=>out.flags.push({z,u});
  out.via=(z,u)=>out.way.push([z,u]);
  return out;
@@ -87,7 +90,7 @@ const BUILD={
   if(s.hard>.45)put(long*.72,side*.2,.44);
   const wide=c-side*4.4,tight=c+side*3.5;
   s.via(z-long/2-6,wide*.8);s.via(z,wide);s.via(z+long/2+5,wide*.8);
-  const u=s.k<6?wide:tight;s.flag(z-long/2-9,u*.55);s.flag(z-1,u);s.flag(z+long/2+8,u*.7);
+  const u=s.early?wide:tight;s.flag(z-long/2-9,u*.55);s.flag(z-1,u);s.flag(z+long/2+8,u*.7);
  },
  // Young firs down the middle, a flag beside each on alternate sides. Weave, or run past on one side.
  slalom(s,a,b,r){
@@ -150,7 +153,8 @@ const LIGHT={
   const q=r(1)<.5?-1:1,u=q*mix(.5,1.8,r(2));
   if(s.stony)s.rock(z,u,mix(1.1,1.6,r(3)));else s.fir(z,u,mix(.66,.95,r(3)));
   s.via(z-7,u-q*3.4);s.via(z,u-q*3.8);s.via(z+7,u-q*3.4);
-  s.flag(z-14,u*.3);s.flag(z,u+q*2.4);s.flag(z+14,u-q*1.6);
+  if(s.early){s.flag(z-14,u-q*1.8);s.flag(z,u-q*3.1);s.flag(z+14,u-q*1.6)}
+  else{s.flag(z-14,u*.3);s.flag(z,u+q*2.4);s.flag(z+14,u-q*1.6)}
  },
  // Two boulders, or two firs, to pass between.
  pair(s,z,r){
@@ -158,17 +162,21 @@ const LIGHT={
   for(const q of [-1,1]){const big=mix(.95,1.35,r(4+q)),dz=(r(7+q)-.5)*3;if(s.stony||r(9)<.4)s.rock(z+dz,c+q*(half+.79*big),big);else s.fir(z+dz,c+q*(half+.5),big*.62)}
   s.via(z-5,c);s.via(z+5,c);s.flag(z-14,c*.4);s.flag(z,c);s.flag(z+14,c*.5);
  },
- // One fallen trunk to hop, with flags in line before and behind it. It is short enough to go round.
+ // One fallen trunk to hop, later with flags in line before and behind it. It is short enough to go round.
  trunk(s,z,r){
   const q=r(1)<.5?-1:1,scale=mix(.80,.96,r(2)),half=1.755*scale,u=q*(half+mix(-.5,.5,r(3)));
   s.solid('log',z,u,scale,r(4)<.5?0:1,Math.PI/2+(r(5)-.5)*.4);
-  s.via(z-8,u-q*(half+2.5));s.via(z+4,u-q*(half+2.8));s.flag(z-12,u*.8);s.flag(z+9,u*.9);
+  s.via(z-8,u-q*(half+2.5));s.via(z+4,u-q*(half+2.8));
+  if(s.early){s.flag(z-12,u-q*(half+1.4));s.flag(z+1,u-q*(half+2.2));s.flag(z+14,u-q*half)}
+  else{s.flag(z-12,u*.8);s.flag(z+9,u*.9)}
  },
  // Three young firs close together: a small island.
  trio(s,z,r){
   const q=r(1)<.5?-1:1,c=q*mix(.2,1.3,r(2)),put=(dz,du,scale)=>s.stony?s.rock(z+dz,c+du,scale*1.5):s.fir(z+dz,c+du,scale);
   put(-3.4,0,.46);put(0,-q*.4,mix(.58,.72,r(3)));put(3.4,q*.3,.5);
-  s.via(z-9,c-q*3.3);s.via(z,c-q*3.8);s.via(z+9,c-q*3.3);s.flag(z-14,c*.4);s.flag(z,c+q*3);s.flag(z+14,c-q*1.4);
+  s.via(z-9,c-q*3.3);s.via(z,c-q*3.8);s.via(z+9,c-q*3.3);
+  if(s.early){s.flag(z-14,c-q*2);s.flag(z,c-q*3.5);s.flag(z+14,c-q*1.4)}
+  else{s.flag(z-14,c*.4);s.flag(z,c+q*3);s.flag(z+14,c-q*1.4)}
  }
 };
 function layEasy(s,r){
@@ -294,7 +302,7 @@ function fillGaps(s,way,free){
    if(Math.abs(u)>7.3)continue;
    const o=(s.stony?rock:fir)(s.seed,z,u,scale);if(!free(o))continue;
    s.solids=[...s.solids,o];
-   if(s.flags.every(f=>Math.abs(f.z-z)>10))s.flags=[...s.flags,{z,u:u+side*(scale*.74+1.5)}];
+   if(s.flags.every(f=>Math.abs(f.z-z)>10))s.flags=[...s.flags,{z,u:s.early?way(z)-route(z,s.seed):u+side*(scale*.74+1.5)}];
    break;
   }
  }

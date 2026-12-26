@@ -92,6 +92,16 @@ class Cautious extends Rider{
  }
 }
 
+// The same aim with a beginner's hands: slower to react, and a key once pressed stays down a moment.
+class Novice extends Cautious{
+ constructor(game,run){super(game,run);this.delay=.32;this.last=0;this.since=-1}
+ plan(at){
+  const keys=super.plan(at),now=this.run.time;
+  if(keys.steer!==this.last){if(now-this.since<.16)keys.steer=this.last;else{this.last=keys.steer;this.since=now}}
+  return keys;
+ }
+}
+
 // Links turns while the edge is loaded, follows the flags and takes every lip and log it can, with a
 // trick that fits the air. Tries out short plans on the steering law and rides the best one.
 class Rhythmic extends Rider{
@@ -155,7 +165,7 @@ class Rhythmic extends Rider{
  }
 }
 class Idle{input(){return {}}}
-export const RIDERS={idle:Idle,cautious:Cautious,rhythmic:Rhythmic};
+export const RIDERS={idle:Idle,novice:Novice,cautious:Cautious,rhythmic:Rhythmic};
 
 export function ride(game,kind,seed,{gear='board',mode='endless',km=12,watch=null,look=null}={}){
  const run=new game.Run(seed,gear,mode),bot=new RIDERS[kind](game,run),count={};let speed=0,ticks=0,flow=0,load=0,fullAt=null,full=0;
