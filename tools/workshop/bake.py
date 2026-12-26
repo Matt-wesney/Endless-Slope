@@ -121,8 +121,8 @@ def kuwahara(img, radius, sharp=8.):
         w = 1 / (1 + (np.sqrt(v) * 255) ** (sharp / 2)); num += mean * w[..., None]; den += w
     return num / den[..., None]
 
-def board(w, h, seed, wood='pine', margin=16, picture=None, wobble=1.6, thick=15, bevel=5.5, knots=1, live=0, corner=4, worn=.30, scale=1.0, n_cracks=3):
-    r = Relief(w, h, margin); r.inside = silhouette(r, seed, wobble, corner, live=live)
+def board(w, h, seed, wood='pine', margin=6, picture=None, wobble=1.6, thick=15, bevel=5.5, knots=1, live=0, corner=4, worn=.30, scale=1.0, n_cracks=3, outline=None):
+    r = Relief(w, h, margin); r.inside = outline(r) if outline else silhouette(r, seed, wobble, corner, live=live)
     d = ndi.distance_transform_edt(r.inside) / S; d = np.maximum(d - .2, 0)
     rgb, relief, late, fibre = grain(r, seed, wood, scale, knots); o = np.zeros_like(d)
     # The edge is taken off with a knife, in short strokes of uneven width.
@@ -165,10 +165,10 @@ def scene_for(r, rig, samples=96):
         import mathutils; ob.rotation_euler = (mathutils.Vector(to) - mathutils.Vector(at)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(ob); return ob
     if rig == 'fire':       # the hearth stands to the right and a little below, candles hang above it, and night is at the window
         bg.inputs[0].default_value = (.20, .085, .040, 1); bg.inputs[1].default_value = .85
-        area('fire', (5.2, -1.6, 2.7), 1.7, 430, (1, .47, .17)); area('candles', (2.6, 4.6, 4.2), 1.2, 250, (1, .68, .36)); area('window', (-5.4, 1.4, 2.0), 1.8, 120, (.22, .42, 1))
-    elif rig == 'sky':      # sun low on the left, as on the mountain, and a blue dome over everything
-        bg.inputs[0].default_value = (.50, .66, 1, 1); bg.inputs[1].default_value = .62
-        area('sun', (-5.0, 3.6, 4.6), .9, 720, (1, .93, .82))
+        area('fire', (5.2, -1.6, 2.7), 1.7, 430, (1, .47, .17)); area('candles', (1.4, 4.8, 4.6), 1.2, 330, (1, .68, .36)); area('window', (-5.4, 1.4, 2.0), 1.8, 120, (.22, .42, 1))
+    elif rig == 'sky':      # sun on the left, as on the mountain, under a pale dome: close to white, because the page tints it by the hour
+        k = max(1, r.w / 420); bg.inputs[0].default_value = (.66, .78, 1, 1); bg.inputs[1].default_value = .72
+        area('sun', (-5.0 * k, 3.9 * k, 4.8 * k), .9 * k, 760 * k * k, (1, .95, .87))
     return bpy, sc
 
 def material(bpy, r, name='board', coat=.25):
@@ -203,7 +203,7 @@ def wall(bpy, r, back=14, strength=.5):
 def shoot(bpy, sc, name):
     os.makedirs(OUT, exist_ok=True); sc.render.filepath = os.path.abspath(OUT + '/' + name + '.png'); t = time.time(); bpy.ops.render.render(write_still=True); print(name, sc.render.resolution_x, 'x', sc.render.resolution_y, '%.0f s' % (time.time() - t), flush=True)
 
-def finish(name, r, rig, samples=96, coat=.25, shadow=True, extra=None):
+def finish(name, r, rig, samples=96, coat=.25, shadow=False, extra=None):
     bpy, sc = scene_for(r, rig, samples); solid(bpy, r, material(bpy, r, coat=coat))
     if extra: extra(bpy, sc, r)
     if shadow: wall(bpy, r)
@@ -233,26 +233,6 @@ def nail(bpy, r, x, y, iron, z=15.2, size=2.6):
 
 FONT = lambda name: os.path.join('fonts', name + '.ttf')
 CREAM, SNOW, BURN = '#ffe9c4', '#fff8ee', '#2a0c04'
-
-# ---- pieces ----------------------------------------------------------------------------------------
-def trail(name, title, w, h, seed, pic, focus, zoom, size, font, gain=1.0):
-    def make():
-        r = board(w, h, seed, 'log', knots=1, worn=.28); left = .42 + .58 * step(.10, .62, r.X / w); r = board(w, h, seed, 'log', knots=1, worn=.28, picture=picture(pic, r, focus, zoom, shade=left, gain=gain))
-        carve(r, lettering(r, title, FONT(font), size, 22, h / 2 + size * .345), depth=2.6, paint=SNOW, worn=.16, seed=seed)
-        def hang(bpy, sc, r):
-            iron = simple(bpy, 'iron', '#4a4038', .38, .9); hemp = simple(bpy, 'hemp', '#b98a58', .85)
-            for x in (34, w - 34): eye(bpy, r, x, 1.5, iron); rope(bpy, at(r, x, -11, 8), at(r, x, -r.m - 6, 8), hemp)
-        finish(name, r, 'fire', extra=hang)
-    return make
-def plank(name, w, h, seed, rig, wood='pine', word=None, font='display', size=22):
-    def make():
-        r = board(w, h, seed, wood, knots=1)
-        if word: carve(r, lettering(r, word, FONT(font), size, 24, h / 2 + size * .345), depth=2.4, paint=BURN if wood == 'pine' else CREAM, worn=.10, seed=seed)
-        def iron(bpy, sc, r):
-            m = simple(bpy, 'iron', '#4a4038', .42, .9)
-            for x in (10, w - 10): nail(bpy, r, x, h / 2, m)
-        finish(name, r, rig, extra=iron)
-    return make
 
 PIECES = {}
 if __name__ == '__main__':
