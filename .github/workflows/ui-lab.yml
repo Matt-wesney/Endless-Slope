@@ -1,0 +1,32 @@
+name: UI lab
+on:
+  push:
+    branches: [ui/trail-signs]
+permissions:
+  contents: read
+concurrency:
+  group: ui-lab
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: >-
+          npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.56.1
+          @fontsource-variable/signika @fontsource-variable/overpass @fontsource/barlow-semi-condensed @fontsource-variable/rubik
+          @fontsource-variable/sofia-sans-semi-condensed @fontsource-variable/jost @fontsource-variable/familjen-grotesk
+          @fontsource-variable/afacad @fontsource-variable/asap @fontsource-variable/gabarito
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: node tools/ui-lab/render.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-lab
+          path: artifacts/ui-lab/
+          if-no-files-found: ignore
