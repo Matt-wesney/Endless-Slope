@@ -639,6 +639,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .trail-map text{display:none}
 }
 @container (aspect-ratio>11/10) and (max-height:640px){.colophon{display:none}}
+/* Here the keys are wider than the gap between the two boards, so they hang below them. */
+@container (aspect-ratio>11/10) and (max-width:820px){.keys{margin-top:26px}}
 /* No room for a third column: the goals go under the map. */
 @container (aspect-ratio>11/10) and (max-width:1000px){
  .results,.pause-screen{--em:min(1.55cqh,1.03cqw)}

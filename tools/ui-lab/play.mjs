@@ -29,7 +29,7 @@ const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.u
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const report=[];
-const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true},mini:{width:320,height:568,touch:true},compact:{width:1000,height:650},low:{width:1280,height:560},figure:{width:720,height:720,scale:1.5}};
+const VIEW={desktop:{width:1280,height:800},sharp:{width:1280,height:800,scale:2},phone:{width:390,height:844,touch:true},landscape:{width:844,height:390,touch:true},mini:{width:320,height:568,touch:true},compact:{width:1000,height:650},small:{width:375,height:667,touch:true},side:{width:667,height:375,touch:true},low:{width:1280,height:560},figure:{width:720,height:720,scale:1.5}};
 async function open(view,settings={}){
  const v=VIEW[view],context=await browser.newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.scale||(v.touch?2:1),hasTouch:!!v.touch,isMobile:!!v.touch,serviceWorkers:'block'}),page=await context.newPage();
  page.setDefaultTimeout(300000);page.on('pageerror',e=>report.push(view+' PAGE ERROR '+(e.stack||e.message).slice(0,900)));page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))report.push(view+' '+m.type()+' '+m.text().slice(0,900))});
@@ -144,6 +144,10 @@ const FLOWS={
   const things=await p.evaluate(()=>{const run=window.__lab.run,all=run.world.nearby(run.x,run.z+10,46),alone=o=>all.every(q=>q===o||Math.hypot(q.x-o.x,q.z-o.z)>4.2),pick=(t,n)=>all.filter(o=>o.type===t).sort((a,b)=>alone(b)-alone(a)).slice(0,n).map(o=>({type:t,x:o.x,y:o.y,z:o.z,scale:o.scale||1}));return [...pick('tree',4),...pick('marker',1),...pick('kicker',1)]});
   for(const [i,o] of things.entries())for(const pitch of [34]){const tall=o.type==='tree'?7.4*o.scale:o.type==='marker'?3.2:7;await p.evaluate(s=>window.__still(s),{yaw:0,pitch,vh:tall*1.25,aim:[o.x,o.y+tall*.45*(o.type==='kicker'?0:1),o.z],models:true,deep:3.2,clear:o.type==='marker'?[0,.10,0]:[.10,0,.10]});await p.shot('studio-'+o.type+i+'-'+pitch,o)}
   await p.done()},
+ // The tricks course on small screens: is the rider in sight behind his banners?
+ async course(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('course-start',at(14),{warm:.05});
+  await p.ride('course-kick','r=>r.air>1.4',{warm:.12,style:'{seek:"kicker",act:r=>({tuck:r.air>.5&&r.vy>1})}'});await p.ride('course-landed','(r,t)=>t>.3&&!(r.air>0)',{warm:.35,style:'{seek:"kicker"}'});
+  await p.ride('course-log','r=>!!r.grind',{warm:.45,style:'{seek:"rail",act:r=>({tuck:!!r.grind})}'});await p.done()},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
 const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);

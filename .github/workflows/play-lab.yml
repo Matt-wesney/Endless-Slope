@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: ['sharp/yard']
+        only: ['phone/course,mini/course', 'small/course,side/course', 'landscape/course,low/course', 'compact/course,desktop/course']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
