@@ -10,7 +10,7 @@
  <meta property="og:type" content="website">
  <title>Endless Slope</title>
  <link rel="icon" href="./favicon.ico" type="image/x-icon" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
- <link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">
+ <link rel="icon" href="./assets/icons/icon-192.png" type="image/png" sizes="192x192">
  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" sizes="180x180">
  <link rel="manifest" href="./manifest.webmanifest">
  <link rel="preload" as="font" href="./assets/ui/lodge-sign.woff2" type="font/woff2" crossorigin>
@@ -278,8 +278,8 @@
      </div>
      <div class="steps touch-steps gesture-steps" role="group" aria-label="Touch controls">
       <div class="tuck"><i aria-hidden="true"><svg><use href="#i-tuck"/></svg></i><span>Push up to tuck</span></div>
-      <div class="left"><i aria-hidden="true"><svg><use href="#i-left"/></svg></i><span>Drag to carve</span></div>
-      <div class="right"><i aria-hidden="true"><svg><use href="#i-right"/></svg></i><span>Drag to carve</span></div>
+      <div class="left"><i aria-hidden="true"><svg><use href="#i-left"/></svg></i><span>Drag left</span></div>
+      <div class="right"><i aria-hidden="true"><svg><use href="#i-right"/></svg></i><span>Drag right</span></div>
       <div class="jump"><i aria-hidden="true"><svg><use href="#i-jump"/></svg></i><span>Tap to jump</span></div>
       <div class="brake"><i aria-hidden="true"><svg><use href="#i-brake"/></svg></i><span>Pull down to brake</span></div>
      </div>
@@ -291,6 +291,7 @@
       <div class="brake"><i aria-hidden="true"><svg><use href="#i-brake"/></svg></i><span>Brake</span></div>
      </div>
     </div>
+    <div class="poster-text scroll" tabindex="-1">
     <h3>On the snow</h3>
     <ul class="rules">
      <li><svg aria-hidden="true"><use href="#i-turn"/></svg><p><b>Turns</b> Lean on an edge, then change to the other: it springs you down the hill. Hold it too long and it slips.</p></li>
@@ -312,6 +313,7 @@
     <p>On the tricks course, different clean tricks build a chain up to ×3.</p>
     <h3>With a controller</h3>
     <p>Left stick steers, right trigger tucks, left trigger brakes. The bottom button jumps and the top one enters a cabin.</p>
+    </div>
    </div>
    <footer class="poster-foot"><button class="plank" id="done-help"><span class="name">Got it</span></button></footer>
   </section>

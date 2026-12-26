@@ -73,7 +73,7 @@ def make(b):
             # A far ridge, then the peak with its light and its shaded side.
             far = np.interp(x, [-20, 22, 50, 84, 210, 236, 262, 290, 330], [196, 150, 172, 146, 160, 134, 156, 140, 170]) + 3 * noise(x, o, 9, 1, 802); lay(y > far, 11, mix(lin('#a88fb8'), lin('#5b5aa6'), step(0, 40, y - far)[..., None]), 802)
             k = 1.22 if small else 1.; px = 139 + (x - (139 if small else 153)) / k; py = 44 + (y - (30 if small else 44)) / k; top = np.interp(px, [-30, 20, 52, 74, 96, 118, 134, 141, 160, 178, 196, 214, 232, 262, 330], [262, 208, 168, 150, 112, 76, 46, 44, 74, 96, 104, 136, 152, 190, 250]) + 2.6 * noise(px, o, 8, 1, 803) + 1.4 * noise(px, o, 3.4, 1, 804); m = py > top; depth = py - top
-            spine = 139 + (py - 46) * .10 + 11 * noise(py, o, 24, 1, 805) + 5 * noise(py, o, 8, 1, 806) + 3 * noise(px, py, 7, 7, 807); lit = step(-1.5, 1.5, px - spine); rib = step(.12, .5, noise(px * .8 + py * .55, py * .35 - px * .3, 17, 26, 808)); shade = mix(lin('#33408c'), lin('#7a7cc6'), step(10, 130, depth)[..., None]); sun = mix(lin('#fbe3cc'), lin('#e78f80'), step(10, 125, depth)[..., None])
+            spine = 139 + (py - 46) * .10 + 11 * noise(py, o, 24, 1, 805) + 5 * noise(py, o, 8, 1, 806) + 3 * noise(px, py, 7, 7, 807); lit = step(-1.5, 1.5, px - spine); rib = step(.12, .5, noise(px * .8 + py * .55, py * .35 - px * .3, 17, 26, 808)); shade = mix(lin('#33408c'), lin('#7a7cc6'), step(10, 130, depth)[..., None]); sun = mix(lin('#f6d9bf'), lin('#dd8478'), step(6, 118, depth)[..., None])
             lay(m, 17, mix(shade * (1 - .22 * rib[..., None]), sun * (1 - .16 * rib[..., None] * np.array([.5, 1, 1.])), lit[..., None]), 803, .12)
             rock = m * step(.44, .60, .5 + .5 * noise(px * 1.1 + py * .5, py * .30, 13, 15, 809)) * step(34, 80, depth) * step(210, 150, py); r.rgb = mix(r.rgb, wood * .72, (rock * .85)[..., None]); r.z += 5 * m * np.clip(1 - np.abs(px - spine) / 46, 0, 1) * step(4, 30, depth) - 1.6 * rock
             # The run, in the colours of the last light.
@@ -102,7 +102,7 @@ def make(b):
             if frame:                                   # the box itself: its rim is bare wood, cut with a knife
                 rw = 15 if small else 10.5; e = d + .9 * noise(x, y, 12, 12, 812); rim = step(rw + .5, rw - .5, e); r.z = mix(r.z, 47 + 7 * round_(np.minimum(d, np.maximum(rw - e, 0) + .5) / (rw * .5)) + 1.4 * cut, rim); r.rgb = mix(r.rgb * mix(.45, 1, step(rw - .5, rw + 7, e))[..., None], wood * 1.5, rim[..., None]); r.rough = mix(r.rough, .5, rim); on_top(rim)
             r.emit = r.rgb * (.30 + (.16 * face if not small else 0 * x))[..., None] * (1 - np.clip(glow, 0, 1)[..., None]) + warm * .9; return r
-        P[name] = lambda: finish(name, f(), rig, 192); P[name].relief = f
+        P[name] = lambda: finish(name, f(), rig, 192, coat=.06); P[name].relief = f
     icon('icon'); icon('icon-small', small=True); icon('icon-full', 340, False)
 
     # Trail boards. The place is painted on them; a glaze of its own colour keeps the name in the clear, and the

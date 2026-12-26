@@ -167,7 +167,7 @@ def scene_for(r, rig, samples=96):
         bg.inputs[0].default_value = (.20, .085, .040, 1); bg.inputs[1].default_value = .85
         area('fire', (5.2, -1.6, 2.7), 1.7, 430, (1, .47, .17)); area('candles', (1.4, 4.8, 4.6), 1.2, 330, (1, .68, .36)); area('window', (-5.4, 1.4, 2.0), 1.8, 120, (.22, .42, 1))
     elif rig == 'icon':     # last light from the upper right, and a blue dusk everywhere else
-        bg.inputs[0].default_value = (.56, .62, .96, 1); bg.inputs[1].default_value = .60
+        bg.inputs[0].default_value = (.50, .58, .98, 1); bg.inputs[1].default_value = .46
         area('sun', (4.4, 4.0, 5.2), .9, 560, (1, .84, .64)); area('window', (-5.4, .6, 2.6), 2.0, 110, (.32, .48, 1))
     elif rig == 'sky':      # sun on the left, as on the mountain, under a pale dome: close to white, because the page tints it by the hour
         k = max(1, r.w / 420, r.h / 300); bg.inputs[0].default_value = (.78, .85, 1, 1); bg.inputs[1].default_value = .74
