@@ -550,12 +550,13 @@ window.addEventListener('blur',()=>{clearInput();stopWalkInput();if(state==='pla
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();audio.setHidden(document.hidden)});
 window.addEventListener('resize',()=>{photoDirty=true});
 el.canvas.addEventListener('pointerdown',e=>{if(state==='home'||state==='lodge'){touchRoom(e);return}if(state==='photo'){photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,panX:photoOpts.panX,panZ:photoOpts.panZ};el.canvas.setPointerCapture(e.pointerId);return}if(state!=='playing')return;if(e.pointerType==='mouse'&&e.button!==0)return;
+ // A touch on the top edge of the screen brings the signs and buttons back; it is not a ride input, not even
+ // from a second finger while the first is steering.
+ if(e.pointerType!=='mouse'&&!prefs.display&&e.clientY<TOP_EDGE*uiZoom){peek(true);return}
  // A finger on the snow is the whole controller: sideways carves, up tucks, down brakes, a tap jumps.
  // With one thumb already steering, a touch from the other jumps at once.
  const gesture=e.pointerType!=='mouse'&&!prefs.buttons;
  if(gesture&&pointer?.gesture){input.jump=true;return}
- // A touch on the top edge of the screen brings the signs and buttons back; it is not a ride input.
- if(e.pointerType!=='mouse'&&!prefs.display&&e.clientY<TOP_EDGE*uiZoom){peek(true);return}
  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false,gesture};el.canvas.setPointerCapture(e.pointerId);touch.steer=0;if(gesture)showStick()});
 // The little compass under the thumb: it appears where the finger lands and shows what a push or a pull will do.
 function showStick(){const s=$('touch-stick'),z=uiZoom;s.style.left=pointer.x/z+'px';s.style.top=pointer.y/z+'px';s.dataset.act=touch.tuck?'tuck':touch.brake?'brake':'';s.hidden=false}
