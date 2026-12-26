@@ -95,18 +95,19 @@ export function distantTrees(index,seed){
  return new Float32Array(instances);
 }
 
-// Five skirts of six long and short boughs in the proportions of one kind of
-// conifer: snow on their outer halves, needles at the tips and shade beneath
-// the skirt above. The shader cuts the snow as it does on the sculpted trees.
+// Eight skirts of four boughs in the proportions of one kind of conifer, each
+// turned against the last: snow on their outer halves, needles at the tips and
+// shade beneath the skirt above. The shader cuts the snow as it does on the
+// sculpted trees, so this is what they become a few dozen pixels tall.
 export function distantPine(kind=0){
- const out=[],{h,r,foot,taper,load}=CONIFERS[kind],tiers=5,sides=6,deep=Math.min(1,.55+.42*load);
+ const out=[],{h,r,foot,taper,load}=CONIFERS[kind],tiers=8,sides=4,deep=Math.min(1,.52+.40*load);
  for(let tier=0;tier<tiers;tier++){
-  const q=tier/tiers,low=foot+(h-foot)*(q+.02),top=foot+(h-foot)*Math.min(1,q+.38),radius=r*Math.pow(1-q*.92,taper);
-  const rim=i=>{const a=(i+tier*.5+.18*Math.sin(i*2.1+tier*3.7))/sides*Math.PI*2,long=i%2,reach=radius*(long?1.08:.70);return {x:Math.cos(a)*reach,y:low+(long?-.01:.055)*h,z:Math.sin(a)*reach,a,c:blend(NEEDLE,SNOW,long?deep*.62:deep)}};
+  const q=tier/tiers,low=foot+(h-foot)*(q+.01),top=foot+(h-foot)*Math.min(1,q+.27),radius=r*Math.pow(1-q*.94,taper);
+  const rim=i=>{const a=(i+tier*.5+.20*Math.sin(i*2.1+tier*3.7))/sides*Math.PI*2,reach=radius*(1.04+.16*Math.sin(i*2.7+tier*1.9+kind));return {x:Math.cos(a)*reach,y:low-.012*h*Math.sin(i*3.1+tier),z:Math.sin(a)*reach,a}};
   for(let i=0;i<sides;i++){
    const a=rim(i),b=rim((i+1)%sides),up=radius*1.5,rise=top-low,m=(a.a+b.a+(b.a<a.a?Math.PI*2:0))/2;
    const put=(x,y,z,angle,c)=>out.push(x,y,z,...norm([Math.cos(angle)*rise,up,Math.sin(angle)*rise]),...c);
-   put(a.x,a.y,a.z,a.a,a.c);put(0,top,0,m,tier===tiers-1?SNOW:NEEDLE_DEEP);put(b.x,b.y,b.z,b.a,b.c);
+   put(a.x,a.y,a.z,a.a,blend(NEEDLE,SNOW,deep*(i%2?.55:.95)));put(0,top,0,m,tier===tiers-1?blend(NEEDLE,SNOW,.7):NEEDLE_DEEP);put(b.x,b.y,b.z,b.a,blend(NEEDLE,SNOW,deep*(i%2?.95:.55)));
   }
  }
  return new Float32Array(out);

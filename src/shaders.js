@@ -401,7 +401,7 @@ void main(){
    n=normalize(n-slope*lies*(1.0-smoothstep(.55,.95,depth))*.16*(1.0-smoothstep(.05,.14,pixel)));
    // Each stand has its own cast, from blue spruce to a warmer fir.
    float comb=noise(vec2(atan(vLocal.z,vLocal.x)*26.0,length(vLocal.xz)*5.0+vLocal.y*4.0))-.5;
-   vec3 needle=pow(mix(tint,vec3(.080,.128,.112),smoothstep(.05,.45,depth)),vec3(2.2))*(1.0-.45*smoothstep(.20,.5,depth))*(1.0-.40*under)*(1.0+comb*close*.8);
+   vec3 needle=pow(mix(tint,vec3(.150,.236,.184),smoothstep(.05,.45,depth)),vec3(2.2))*(1.0-.35*smoothstep(.30,.5,depth))*(1.0-.40*under)*(1.0+comb*close*.8);
    needle*=mix(vec3(.88,.99,1.10),vec3(1.12,1.03,.84),noise(p*.045+7.0));
    vec3 trunk=albedo*(.72+.50*noise(vec2(atan(vLocal.z,vLocal.x)*7.0,vLocal.y*2.6)));
    albedo=mix(mix(needle,trunk,bark),mix(vec3(.70,.80,.94),vec3(.893,.930,.964),smoothstep(.48,.80,depth)),lies);
