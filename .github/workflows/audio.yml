@@ -1,0 +1,17 @@
+name: Sound library
+on:
+  push:
+    branches: [sound-library-render]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install numpy soundfile lameenc
+      - run: python render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpine-foley
+          path: output/
