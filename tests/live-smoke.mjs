@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 
-const app='https://dovvnloading.github.io/Endless-Slope/';
+const app='https://matt-wesney.github.io/Endless-Slope/';
 const expectedCommit=process.env.EXPECTED_RELEASE_COMMIT;
 assert.match(expectedCommit||'',/^[a-f0-9]{40}$/i,'EXPECTED_RELEASE_COMMIT must be a full Git SHA');
 const expectedVersion=JSON.parse(await readFile('package.json','utf8')).version;

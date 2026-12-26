@@ -491,6 +491,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  body[data-state=playing] .topbar{padding:calc(var(--et) - 13px) calc(var(--er) + 86px) 0 0}
  body[data-state=playing] #sound{display:none}
  .hud-centre{top:calc(var(--et) + 78px)}
+ body[data-mode=park] .hud-centre{top:calc(var(--et) + 88px)}
  .board{top:auto;max-height:100%;box-shadow:0 0 50px rgb(3 12 15/.6);animation-name:rise}
  .settings-board{max-height:64%}
  .help-board{max-height:calc(100% - 40px)}
@@ -520,6 +521,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .kit button svg{width:21px;height:21px}
  .trail-map{height:150px}
  .hud-centre{top:calc(var(--et) + 68px)}
+ body[data-mode=park] .hud-centre{top:calc(var(--et) + 78px)}
  .park-foot,.park-guide .tracks,.trick-card>small{display:none}
  .trick-card>strong{font-size:22px}
  .bonus{margin-top:12px}

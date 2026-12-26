@@ -52,6 +52,7 @@
   <symbol id="i-grab" viewBox="0 0 24 24"><path d="M12 2.5V13M8.2 9.4 12 13.2l3.8-3.8M2.5 15.5c1.2 2.9 3.2 4.3 6 4.3h7c2.8 0 4.8-1.4 6-4.3"/></symbol>
   <symbol id="i-rail" viewBox="0 0 24 24"><path d="M2.5 14.5h19M6.5 14.5V21m11-6.5V21M5.5 7c.9 1.9 2.2 2.8 4 2.8h5c1.8 0 3.1-.9 4-2.8"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21.5V3h12.5l-3.5 4.7 3.5 4.8H6"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M5 3c-1.2 7.2 2.3 11.8 8.6 11.8h7M16.6 10.8l4 4-4 4"/></symbol>
   <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 3c0 5 12.5 4.5 12.5 9.5S4 16.5 4 21.5M8 3c0 4 12.5 3.5 12.5 9.5S8 17.5 8 21.5"/></symbol>
   <symbol id="i-done" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="m-medal" viewBox="0 0 44 56"><path d="M4 0h12l9 19-9 6z" fill="#f0801a"/><path d="M40 0H28l-9 19 9 6z" fill="#c4600d"/><circle cx="22" cy="37" r="18.5"/><circle cx="22" cy="37" r="14.5" fill="none" stroke="#0e2326" stroke-opacity=".28" stroke-width="1.6"/><path d="M17.2 27c0 5 5.6 5 5.6 10s-5.6 5-5.6 10M21.2 27c0 5 5.6 5 5.6 10s-5.6 5-5.6 10" fill="none" stroke="#0e2326" stroke-width="1.9"/></symbol>
@@ -138,7 +139,7 @@
      <button id="camp-view"><svg aria-hidden="true"><use href="#i-cabin"/></svg><span>Walk around</span></button>
     </div>
    </div>
-   <p class="colophon"><span class="version">Version 0.17.0</span> <a href="https://github.com/dovvnloading/Endless-Slope" target="_blank" rel="noopener noreferrer">Source code</a></p>
+   <p class="colophon"><span class="version">Version 0.17.0</span> <a href="https://github.com/Matt-wesney/Endless-Slope" target="_blank" rel="noopener noreferrer">Source code</a></p>
   </section>
 
   <section id="hud" class="hud" hidden aria-label="Your run">
@@ -285,12 +286,13 @@
      <div class="tap"><svg aria-hidden="true"><use href="#i-jump"/></svg><span>Tap to jump</span></div>
     </div>
     <ul class="rules">
-     <li><svg class="stroke" aria-hidden="true"><use href="#i-flow"/></svg><p><b>Flow.</b> Link turns in a steady rhythm, skim past trees and land tricks. Flow multiplies your score, up to ×4. Braking, skidding and falling lose it.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-turn"/></svg><p><b>Turns.</b> Lean on an edge, then change to the other: it springs you down the hill. Hold it too long and it slips.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-flow"/></svg><p><b>Flow.</b> Link turns, take flags, skim past trees and land tricks. A mix fills it best. Flow multiplies your score, up to ×4. Braking, skidding and falling lose it.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-flag"/></svg><p><b>Flags.</b> Each one you take in a row is worth more than the last.</p></li>
      <li><svg class="trail" aria-hidden="true"><use href="#t-endless"/></svg><p><b>Three chances.</b> Endless and Daily end on your last one. Ride 300 m without a hit to win one back.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-cabin"/></svg><p><b>Cabins.</b> Glide up slowly<span class="for-keys"> or press <kbd>E</kbd></span> to step inside. The fire gives a chance back.</p></li>
      <li class="for-keys"><svg class="stroke" aria-hidden="true"><use href="#i-pause"/></svg><p><kbd>Esc</kbd> pauses. <kbd>P</kbd> opens photo mode. Arrow keys steer too.</p></li>
-     <li class="for-touch"><svg class="stroke" aria-hidden="true"><use href="#i-pause"/></svg><p>Touch the top of the screen for pause and photo mode.</p></li>
+     <li class="for-touch"><svg class="stroke" aria-hidden="true"><use href="#i-pause"/></svg><p>Touch the top of the screen for the pause button. Photo mode is on the pause board.</p></li>
     </ul>
     <h3>In the air</h3>
     <ul class="moves">
@@ -298,7 +300,7 @@
      <li><svg class="stroke" aria-hidden="true"><use href="#i-spin"/></svg><p><b>Spin</b> Steer while you are in the air.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-flip"/></svg><p><b>Flip</b> Brake in the air. Come all the way round.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-grab"/></svg><p><b>Grab</b> Tuck, with a direction or without. Let go to land.</p></li>
-     <li><svg class="stroke" aria-hidden="true"><use href="#i-rail"/></svg><p><b>Rail</b> Ride onto a log, balance with small turns, jump off.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-rail"/></svg><p><b>Slide</b> Ride onto a log, balance with small turns, jump off.</p></li>
     </ul>
     <p class="board-note">On the tricks course, different clean tricks build a chain up to ×3.</p>
     <h3>With a controller</h3>

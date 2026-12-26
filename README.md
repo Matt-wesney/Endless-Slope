@@ -6,7 +6,7 @@
 Pick a trail by the fire, link your turns through the pines, throw a trick off a wind lip,<br>
 and stop in at a cabin when you need to warm up.
 
-### [Play Endless Slope](https://dovvnloading.github.io/Endless-Slope/)
+### [Play Endless Slope](https://matt-wesney.github.io/Endless-Slope/)
 
 No account, no install, no runtime libraries. Plays offline.
 
@@ -119,13 +119,13 @@ Endless Slope has an original instrumental score and a full layer of recorded so
 
 On the slope, wind and air rush build with speed and tuck. Your edge sounds different on packed snow, fresh powder, and ice. Jumps, landings, spins, close calls, flags, stumbles, braking, new regions, and photographs each have their own sounds. Flags in a row climb a small scale. Most sounds have several takes, so they vary from one moment to the next.
 
-Choose **Sound** in the settings to switch everything on or off, then set **Music** and **Effects** volumes separately. The sound button at the top of the screen mutes everything. Browsers start audio only after you interact with the page, so the score begins on your first tap, click, or key press.
+Choose **Sound** in the settings to switch everything on or off, then set **Music** and **Effects** volumes separately. The sound button at the top of the screen mutes everything; on a phone, use the settings on the pause board while riding. Browsers start audio only after you interact with the page, so the score begins on your first tap, click, or key press.
 
 ## Photo mode and shared mountains
 
 Press **P** during a run or open photo mode from the pause board. The mountain holds still while you compose. Choose either camera, adjust framing, exposure, regional palette, time of day, weather and lens strength, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving restores your riding conditions.
 
-Share a particular world with a URL such as [this seeded mountain](https://dovvnloading.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
+Share a particular world with a URL such as [this seeded mountain](https://matt-wesney.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
 
 The **Share this mountain** action on the results screen copies a link to the same terrain. It shares the seed, not your local records.
 
@@ -171,7 +171,7 @@ The upgrade test exercises a release transition with a deliberately fresh HTTP c
 
 ## Publishing to GitHub Pages
 
-The repository's established Pages address is **https://dovvnloading.github.io/Endless-Slope/**.
+The repository's established Pages address is **https://matt-wesney.github.io/Endless-Slope/**.
 
 The **Verify and publish** workflow runs Node tests, JavaScript syntax checks, and a production build on pull requests targeting `main` and pushes to `main`. Only a passing `main` revision deploys. The same build job uploads `dist/` for Pages, and main deployments are serialized. Feature-branch pushes do not trigger a duplicate verification run.
 

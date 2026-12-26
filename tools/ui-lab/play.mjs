@@ -16,7 +16,7 @@ window.__lab={
    const c=bot(run);run.tick(STEP,c);const ev=run.drain();window.__clock+=STEP*1000;events(ev);seen.push(...ev);trail.sample(run);n++;
    if(left<Infinity){left--;camera=window.__plan(camera,run,STEP,renderer.w/renderer.h,null,{view:renderer.cameraMode,reduced:renderer.reduced});if(renderer.particlesStep)renderer.particlesStep(run,STEP,true,ev,renderer.currentWeather||undefined)}
    if(run.crashed||run.finished)break;
-   if(n%30===0)updateHUD();
+   if(n%6===0){if(toastUntil&&window.__clock>toastUntil){$('toast').classList.remove('visible');toastUntil=0}if(regionUntil&&window.__clock>regionUntil){$('region-sign').classList.remove('visible');regionUntil=0}updateHUD();tellNews();const b=biome(run.z);if(b!==lastRegion&&!run.park&&!toastUntil){announceRegion(REGIONS[b]);lastRegion=b}}
   }
   updateHUD();lastTime=window.__clock;renderer.cameraState=camera;const count={};for(const e of seen)count[e]=(count[e]||0)+1;
   return {metres:Math.round(run.distance),seconds:Math.round(run.time),score:Math.round(run.score),speed:+run.speed.toFixed(1),lives:run.lives,crashed:run.crashed,air:+run.air.toFixed(2),flow:run.flow,line:run.line,trick:run.trickPreview?.name,events:count};
@@ -68,6 +68,10 @@ const FLOWS={
  async tricks(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:1234}),ahead=(type,m)=>`r=>r.world.nearby(r.x,r.z+20,50).some(o=>o.natural&&o.type==='${type}'&&o.z-r.z>4&&o.z-r.z<${m})`;await p.click('#start');await p.pump();
   await p.ride('lip-ahead',ahead('kicker',24),{warm:.05,style:'{seek:"kicker"}'});await p.ride('lip-air','r=>r.feats.lips>0&&r.air>1',{warm:.12,style:'{seek:"kicker",act:r=>({tuck:r.air>.5&&r.vy>1})}'});
   await p.ride('log-ahead',ahead('rail',24),{warm:.05,style:'{seek:"rail"}'});await p.ride('log-slide','r=>!!r.grind',{warm:.3,style:'{seek:"rail"}'});await p.ride('course','r=>r.distance>1200',{warm:.1});await p.done()},
+// Consecutive frames of a real ride. The overhead camera only slides over the snow, so whatever is left after lining
+ // the frames up is shimmer.
+ async steady(view){for(const light of ['day','golden','night']){const p=await open(view,{timeOfDay:light,weather:'clear',seed:42,fx:false});await p.click('#zen');await p.pump();await p.ride(light+'-steady-0',at(260),{warm:.4});
+  for(let i=1;i<5;i++){await p.pump(1000/60);await p.shot(light+'-steady-'+i)}await p.done()}},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
 const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);
