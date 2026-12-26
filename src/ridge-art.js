@@ -8,28 +8,34 @@ const ice=['15547d','237ea1','43adbd','67cddd','ace9f0'].map(hex);
 const granite=['555b6a','6a6e79','83807e','8d8a88','a29c94'].map(hex);
 
 // A standing block between the joints of the rock or the crevasses of the ice: upright sides that lean
-// together, a top tilted to one side with a shoulder broken off it, and what snow those can hold.
-function crag(s,stone,x,z,rx,rz,top,lean,slope,phase){
- const palette=stone?granite:ice,n=6,planes=[],rnd=k=>.5+.5*Math.sin(phase*7.3+k*2.9);
- const side=(azimuth,upright,reach,tone)=>planes.push(...joints([x,z,[azimuth,upright,reach,tone]]));
+// together, and a top tilted to one side with a shoulder broken off it.
+function crag(x,z,rx,rz,top,lean,slope,phase){
+ const n=6,planes=[],rnd=k=>.5+.5*Math.sin(phase*7.3+k*2.9),side=(...plane)=>planes.push(...joints([x,z,plane]));
  for(let i=0;i<n;i++){
   const azimuth=(i+.42*Math.sin(i*7+phase))*360/n,a=azimuth*Math.PI/180,sway=Math.atan(lean*Math.sin(a)/top)*180/Math.PI;
   side(azimuth,2+6*rnd(i)-sway,(.92+.10*Math.sin(phase+i*2.8))/Math.hypot(Math.sin(a)/rx,Math.cos(a)/rz),rnd(i+9));
  }
  const tilt=Math.atan(Math.abs(slope)*.9)*180/Math.PI,fall=slope>0?-90:90,shift=lean*(slope>0?-1:1)*Math.sin(tilt*Math.PI/180);
  side(fall+34*(rnd(20)-.5),90-tilt,top+shift,.9);
- // The shoulder: a facet that takes the uppermost corner off, level enough to hold snow of its own.
  const a=(fall+180+50*(rnd(21)-.5))*Math.PI/180,e=(44+12*rnd(22))*Math.PI/180,c=Math.cos(e),reach=.52/Math.hypot(Math.sin(a)/rx,Math.cos(a)/rz);
  planes.push({n:[Math.sin(a)*c,Math.sin(e),Math.cos(a)*c],d:(x+lean+Math.sin(a)*reach)*Math.sin(a)*c+(top+Math.abs(slope)*rx*.35)*Math.sin(e)+(z+Math.cos(a)*reach)*Math.cos(a)*c,tone:.7});
- s.stone(hew([...chipped(planes,400+phase,3,.34),{n:[0,-1,0],d:3.3}]).filter(f=>f.n[1]>-.9),{edge:.09,paint:(p,f,worn)=>{
-  const q=ease(-3.3,top*1.05,p[1])*palette.length*.98-.4+f.tone*.9-.45+worn*.35,k=Math.max(0,Math.min(palette.length-1.001,q)),i=Math.floor(k);
-  return blend(palette[i],palette[i+1],k-i);
- }});
- snowcap(s,planes,{seed:phase,thick:.27,bare:.05,around:18,tones:[blueSnow,snow]});
+ return planes;
+}
+// A group of them, with what snow each can hold.
+function crags(s,palette,specs){
+ const blocks=specs.map(spec=>crag(...spec));
+ specs.forEach(([,,,,top,,,phase],k)=>{
+  const planes=blocks[k];
+  s.stone(hew([...chipped(planes,400+phase,3,.34),{n:[0,-1,0],d:3.3}]).filter(f=>f.n[1]>-.9),{edge:.09,paint:(p,f,worn)=>{
+   const q=ease(-3.3,top*1.05,p[1])*palette.length*.98-.4+f.tone*.9-.45+worn*.35,k=Math.max(0,Math.min(palette.length-1.001,q)),i=Math.floor(k);
+   return blend(palette[i],palette[i+1],k-i);
+  }});
+  snowcap(s,planes,{seed:phase,thick:.27,bare:.05,beside:blocks.filter(b=>b!==planes),around:14,tones:[blueSnow,snow]});
+ });
 }
 
 function drift(s,x,y,z,w,d,h){
- s.ball([x,y,z],[w,h,d],snow,{around:9,up:4,
+ s.ball([x,y,z],[w,h,d],snow,{around:15,up:6,
   warp:([u,v,t],p)=>[u,v+.10*p[0]+.043*Math.sin(4*p[2]),t],
   paint:(p,n)=>blend(blueSnow,snow,.35+.74*n[1])});
 }
@@ -38,7 +44,7 @@ function serac(){
  const s=new Sculpt();
  // A transverse break in the ice, splitting the tilted upper slab into
  // narrow fins. Lower blocks bridge the roots but leave the crevasses open.
- for(const spec of [
+ crags(s,ice,[
   [-3.65,-.46,1.47,1.69,4.82,-.36,.51,4],
   [-1.57,-.82,1.42,1.61,7.96,-.72,-.44,3],
   [.18,-.65,1.23,1.71,6.11,.29,.71,7],
@@ -48,7 +54,7 @@ function serac(){
   [-.49,1.04,1.35,1.26,4.04,-.42,.56,5],
   [1.64,1.33,1.09,.98,2.08,.27,.39,11],
   [3.03,1.10,.83,.91,3.23,.35,-.45,6]
- ])crag(s,false,...spec);
+ ]);
  drift(s,-1.83,.33,1.70,1.75,.89,.86);
  drift(s,2.54,.15,1.80,1.54,.81,.57);
  return s.finish();
@@ -57,7 +63,7 @@ function serac(){
 function buttress(){
  const s=new Sculpt();
  // An inset gully between the two needles feeds a frozen spillway.
- for(const spec of [
+ crags(s,granite,[
   [-3.76,-.22,1.49,1.94,5.32,-.24,.68,2],
   [-1.91,-.77,1.85,1.70,9.85,.41,.48,8],
   [.38,-.72,1.91,1.58,6.25,-.23,-.06,6],
@@ -65,9 +71,13 @@ function buttress(){
   [3.84,.18,1.35,1.39,4.86,.15,-.25,4],
   [-2.56,.89,1.46,1.31,4.32,.52,-.35,10],
   [2.14,1.23,1.17,1.19,3.39,.23,.54,3]
- ])crag(s,true,...spec);
+ ]);
  // Fluted blue ice runs from a snowy lip to the talus. A second, broken
  // row hangs free of the wall, exposing the dark rock behind the points.
+ s.surface(14,7,(u,t)=>{
+  const w=2*u-1;
+  return {p:[.17+1.42*w,6.12-8.9*t,.80+1.34*t*t-.62*w**6+.05*Math.sin(u*31+t*3)],out:[w*.4,0,1],c:blend(ice[0],ice[1],.45+.4*Math.sin(u*31+t*3)**2)};
+ },{wrap:false});
  for(let i=0;i<11;i++){
   const x=-1.08+i*.25,free=i%2===1||i===0||i===10;
   const length=free?1.27+1.56*Math.sin(i*1.19)**2:8.9;

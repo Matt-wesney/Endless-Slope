@@ -420,13 +420,17 @@ void main(){
   float granite=grey*(1.0-vFur)*(1.0-vResort)*smoothstep(.26,.34,brightest);
   albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm*(1.0-vFur));
   albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),(grey-granite)*(1.0-vFur));
+  // Snow in the tone of the ground keeps to it, whatever tint the model was dealt.
+  float cast=tint.r/max(tint.b,.01);
+  albedo*=mix(1.0,pow(.955/max(brightest,.01),1.45),snow*smoothstep(.972,.980,cast)*(1.0-smoothstep(.990,.998,cast)));
   if(granite>.01){
-   // Broken granite is pale. Frost has mottled it, meltwater has run down its steep faces and a little
-   // lichen has taken hold. The sun warms it, the sky cools it. Its planes and edges are modelled.
+   // Broken granite is pale: warm in the sun, blue where it faces away, and open there too, for the
+   // bright snow all round lights it from below. Frost has mottled it, meltwater has run down its
+   // steep faces and a little lichen has taken hold. Its planes and edges are modelled.
    vec3 facing=abs(vNormal);vec2 q=facing.y>.72*length(vNormal)?vWorld.xz:facing.x>facing.z?vWorld.zy:vWorld.xy;
-   float mottle=noise(q*3.1+5.0)*.6+noise(q*11.0)*.4,run=noise(vec2(q.x*6.0,q.y*.9)+20.0),lichen=smoothstep(.62,.70,noise(q*7.0+40.0)*.45+noise(q*1.4+70.0)*.55);
-   vec3 pale=albedo*1.6*(.80+.40*mottle)*(.88+.24*run)*mix(vec3(.94,1.0,1.08),vec3(1.06,1.0,.92),smoothstep(-.1,.5,dot(n,uSun)));
-   albedo=mix(albedo,mix(pale,vec3(.34,.335,.215),lichen*.35),granite);
+   float mottle=noise(q*3.1+5.0)*.6+noise(q*11.0)*.4,run=noise(vec2(q.x*6.0,q.y*.9)+20.0),lichen=smoothstep(.62,.70,noise(q*7.0+40.0)*.45+noise(q*1.4+70.0)*.55),sunny=smoothstep(-.12,.42,dot(n,uSun));
+   vec3 pale=albedo*(.78+.44*mottle)*(.86+.28*run)*mix(vec3(2.75,3.05,3.45)*(1.0-.30*uNight),vec3(1.84,1.74,1.60),sunny);
+   albedo=mix(albedo,min(mix(pale,vec3(.34,.335,.215)*mix(1.7,1.0,sunny),lichen*.30),vec3(.85)),granite);
   }
   // Fur has longitudinal guard hairs in model space; never timber bands or
   // the snow sparkle response, even on the palest parts of a winter hare.

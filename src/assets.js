@@ -453,7 +453,8 @@ export function createModels(){
   let s=seats.get(o);
   if(!s){
    const x=height(o.x+.7,o.z,seed)-height(o.x-.7,o.z,seed),z=height(o.x,o.z+.7,seed)-height(o.x,o.z-.7,seed),r=hash(Math.floor(o.x*10),Math.floor(o.z*10),91);
-   seats.set(o,s={turn:Math.atan2(-x,-z)+(r*17%1-.5)*1.5,twin:(r<.5?'m':'')+(Math.hypot(x,z)>.46?'s':'')});
+   const steep=Math.hypot(x,z)>.46;
+   seats.set(o,s={turn:Math.atan2(-x,-z)+(r*17%1-.5)*(steep?.7:1.5),twin:(r<.5?'m':'')+(steep?'s':'')});
   }
   return s;
  };
@@ -462,7 +463,7 @@ export function createModels(){
  // levels, everything else has at most a near and a far one.
  map.at=(o,distance,{lod,vista},seed)=>{
   if(o.model)return o.model;
-  if(o.type==='tree')return 'tree'+(distance<lod*1.3?'':distance<Math.max(44,lod*2.6)?'Mid':distance<vista*1.9?'LOD':'Vista')+growth(o);
+  if(o.type==='tree')return 'tree'+(distance<(lod-9)*2?'':distance<Math.max(44,lod*2.6)?'Mid':distance<Math.min(vista*1.9,lod?lod*5.4:99)?'LOD':'Vista')+growth(o);
   if(o.type==='rock')return 'rock'+(distance<lod*2?'':'LOD')+o.variant+seat(o,seed).twin;
   const far=o.type+'LOD'+o.variant;return distance>=lod*2&&map.has(far)?far:o.type+o.variant;
  };
