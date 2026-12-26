@@ -74,8 +74,8 @@ const flows={
  async touch(v){if(!v[3])return;const p=await open(v,best,{buttons:true,display:true});await p.ready();await p.click('#start');await p.pass(1200);await p.shot('buttons',900);await p.done()}
 };
 async function icons(){
- const page=await browser.newPage({viewport:{width:1180,height:900},deviceScaleFactor:1});await page.goto(url);
- await page.evaluate(async()=>{await document.fonts.load('600 16px Signika');const ids=[...document.querySelectorAll('.sprite symbol')].map(s=>s.id);document.body.innerHTML=document.querySelector('.sprite').outerHTML+'<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;padding:16px;background:#0f292c;height:900px;align-content:start">'+ids.map(id=>'<div style="display:flex;align-items:end;gap:8px;font-size:12px"><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'" style="width:72px;height:72px"><use href="#'+id+'"/></svg><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'"><use href="#'+id+'"/></svg></div>').join('')+'</div>'});
+ const page=await browser.newPage({viewport:{width:1180,height:400},deviceScaleFactor:1});await page.goto(url);
+ await page.evaluate(async()=>{await document.fonts.load('600 16px Signika');const ids=[...document.querySelectorAll('.sprite symbol')].map(s=>s.id);document.body.innerHTML=document.querySelector('.sprite').outerHTML+'<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;padding:16px;background:#0f292c;height:400px;align-content:start">'+ids.map(id=>'<div style="display:flex;align-items:end;gap:8px;font-size:12px"><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'" style="width:72px;height:72px"><use href="#'+id+'"/></svg><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'"><use href="#'+id+'"/></svg></div>').join('')+'</div>'});
  await page.screenshot({path:out+'/icons.png'});await page.close();
 }
 const jobs=[];if(!only.length||only.includes('desktop'))jobs.push(['icons',icons]);for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);

@@ -67,7 +67,7 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .signs.post:before{content:"";position:absolute;z-index:-1;left:calc(27px - var(--gauge)/2);top:-18px;height:1600px;width:var(--gauge);border:solid var(--snow);border-width:0 calc(var(--gauge)*.327)}
 
 /* Signs. The trail's own colour is the band across the point, as on an alpine trail marker. */
-.sign{--h:var(--small);--c:var(--black);--face:var(--snow);position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;height:var(--h);padding:0 calc(var(--h)/2 + 23px) 0 16px;color:var(--ink);font:600 19px/1.1 var(--type);text-align:left;pointer-events:auto;filter:drop-shadow(0 3px 0 rgb(0 0 0/.4));transition:transform .18s var(--ease),--band .18s var(--ease)}
+.sign{--h:var(--small);--c:var(--black);--face:var(--snow);position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;height:var(--h);padding:0 calc(var(--h)/2 + 29px) 0 16px;color:var(--ink);font:600 19px/1.1 var(--type);text-align:left;pointer-events:auto;filter:drop-shadow(0 3px 0 rgb(0 0 0/.4));transition:transform .18s var(--ease),--band .18s var(--ease)}
 .sign:before,.sign:after{content:"";position:absolute;z-index:-1;inset:0}
 .sign:before{border-radius:5px 0 0 5px;background:var(--face);clip-path:polygon(0 0,calc(100% - var(--h)/2) 0,100% 50%,calc(100% - var(--h)/2) 100%,0 100%)}
 .sign:after{--tip:calc(100% - 7px);--edge-x:calc(var(--tip) - var(--h)/2);background:var(--c);clip-path:polygon(calc(var(--edge-x) - var(--band)) 0,var(--edge-x) 0,var(--tip) 50%,var(--edge-x) 100%,calc(var(--edge-x) - var(--band)) 100%,calc(var(--tip) - var(--band)) 50%)}
@@ -88,9 +88,9 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .sign.back{padding:0 22px 0 50px}
 .sign.back:before,.sign.back:after{transform:scaleX(-1)}
 .sign:active{transform:translate(3px,2px)!important}
-@media(hover:hover){.sign:hover{transform:translateX(7px);--band:22px}.sign.back:hover{transform:translateX(-7px)}}
+@media(hover:hover){.sign:hover{transform:translateX(7px);--band:19px}.sign.back:hover{transform:translateX(-7px)}}
 /* The ring follows the point. The outline stays for browsers in forced colours, which drop filters. */
-.sign:focus-visible{--band:22px;outline:2px solid transparent;box-shadow:none;filter:drop-shadow(3px 0 var(--deep)) drop-shadow(-3px 0 var(--deep)) drop-shadow(0 3px var(--deep)) drop-shadow(0 -3px var(--deep)) drop-shadow(2.5px 0 var(--snow)) drop-shadow(-2.5px 0 var(--snow)) drop-shadow(0 2.5px var(--snow)) drop-shadow(0 -2.5px var(--snow))}
+.sign:focus-visible{--band:19px;outline:2px solid transparent;box-shadow:none;filter:drop-shadow(3px 0 var(--deep)) drop-shadow(-3px 0 var(--deep)) drop-shadow(0 3px var(--deep)) drop-shadow(0 -3px var(--deep)) drop-shadow(2.5px 0 var(--snow)) drop-shadow(-2.5px 0 var(--snow)) drop-shadow(0 2.5px var(--snow)) drop-shadow(0 -2.5px var(--snow))}
 .sign kbd{background:var(--ink);color:var(--snow);box-shadow:none}
 .signs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
 /* Trail markings are printed on white, as on the mountain, wherever the board behind them is dark. */
@@ -116,7 +116,7 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .loading h1{color:var(--soft);font-weight:500}
 .loading p{margin:8px 0 22px;color:var(--soft)}
 .loading.error h1{color:var(--snow);font:600 26px/1.2 var(--type)}
-.loading .sign{margin-left:calc(-1*(var(--gauge)*1.5 + 27px) + 13px)}
+.loading .sign{margin-left:calc(-1*(var(--gauge)*1.5 + 27px) + 13px);font-size:22px}
 .no-script{position:fixed;inset:0;z-index:100;display:grid;align-content:center;gap:8px;padding:32px;background:var(--deep)}
 .no-script h1{font-size:28px;font-weight:600}
 
@@ -204,7 +204,7 @@ body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 /* It keeps its place while the keys are listed under it, so they do not jump. */
 :is(.settled,[data-mode=park]) .region-sign:not(.visible),.trick-card:not([hidden])~.region-sign,.recovery-banner:not([hidden])~.region-sign{display:none}
 /* Small rewards rise from the rider, where the eyes already are. */
-.bonus{position:absolute;left:50%;top:33%;display:grid;justify-items:center;gap:2px;width:max-content;margin-top:-122px;translate:-50% 0;opacity:0;font:700 31px/1 var(--type);text-shadow:0 0 2px rgb(var(--haze)),0 0 3px rgb(var(--haze)),0 0 5px rgb(var(--haze)),0 0 14px rgb(var(--haze))}
+.bonus{position:absolute;left:calc(50% + 44px);top:33%;display:grid;align-content:center;gap:2px;width:max-content;height:52px;margin-top:-34px;opacity:0;font:700 31px/1 var(--type);text-shadow:0 0 2px rgb(var(--haze)),0 0 3px rgb(var(--haze)),0 0 5px rgb(var(--haze)),0 0 14px rgb(var(--haze))}
 [data-camera=alpine] .bonus{top:50%}
 .bonus span{font-size:18px;font-weight:600}
 .keys{display:flex;gap:16px;width:max-content;padding:9px 14px;border-radius:5px;background:var(--plate);color:var(--on-plate);font-weight:500;transition:opacity 1s}
@@ -426,7 +426,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .photo-mode.preview :is(.photo-board,.photo-frame){display:none}
 
 /* Smaller windows. The rider stands a third of the way across the lodge, so the menu stops short of that. */
-@container (aspect-ratio>11/10) and (max-width:1160px){.ui>*{--left:46px;--logo:266px;--big:66px;--small:48px;--gap:7px}.home .sign{font-size:18px}.home .sign.big{font-size:25px}.home .extra,.kit svg{display:none}}
+@container (aspect-ratio>11/10) and (max-width:1160px){.ui>*{--left:46px;--logo:266px;--big:66px;--small:48px;--gap:7px}.home .sign{font-size:18px}.home .sign.big{font-size:25px}.home .extra,.kit svg{display:none}.home .sign{padding-right:calc(var(--h)/2 + 25px)}.kit button{gap:5px}.face{width:28px;height:28px}.home-menu .links{gap:0 10px;font-size:15px}.home-menu .links button{gap:6px}}
 @container (aspect-ratio>11/10) and (max-width:940px){.ui>*{--left:30px;--logo:206px;--big:58px;--small:46px;--edge:18px;--board:390px}
  .home .sign{gap:10px;padding-left:16px;font-size:17px}.home .sign.big{font-size:22px}.home .sign .note{display:none}
  .home .kit{grid-template-columns:1fr}.colophon{display:none}}
@@ -456,6 +456,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .face{width:32px;height:32px}
  .colophon{display:none}
  .refuge h2{margin:0 0 24px 4px;font-size:28px}
+ #lodge-place{display:inline}
+ .home .sign{padding-right:calc(var(--h)/2 + 24px)}
  .loading{left:var(--left);top:calc(var(--top) + var(--logo)*.482 + 22px);padding-left:0}
  .loading .sign{margin-left:0}
  .distance-value{font-size:44px}
@@ -494,6 +496,9 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .home .sign:is(#zen,#park) .note,.home #park .extra{display:none}
  .kit button svg{width:21px;height:21px}
  .trail-map{height:150px}
+ .hud-centre{top:calc(var(--et) + 68px)}
+ .park-foot,.park-guide .tracks,.trick-card>small{display:none}
+ .trick-card>strong{font-size:22px}
 }
 @container (max-width:350px){
  .kit button{gap:5px;font-size:14px}.kit button svg{display:none}.face{width:28px;height:28px}
@@ -504,6 +509,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .home-menu .links{gap:0 12px}.home-menu .links button{font-size:15px;gap:6px}
  .pause-board .links{gap:0 12px;font-size:15px}
  .toggle small{padding-right:8px}
+ .walk-top .chip{padding:0 11px;font-size:15px}
+ .loading .sign{padding-right:calc(var(--h)/2 + 20px)}
  .pause-board .board-body,.result-board .board-body{padding-left:26px}
 }
 /* Phones on their side. */
@@ -522,6 +529,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hud:before{height:110px}
  .hud-centre{top:calc(var(--et) - 4px);width:286px}
  .park-guide>small,.trick-card>small{display:none}
+ .trick-card>strong{font-size:21px}
+ .home .sign{padding-right:calc(var(--h)/2 + 22px)}
  .board h2{font-size:28px}
  .pause-board h2{font-size:34px}
  .pause-board .board-note{display:none}
