@@ -24,9 +24,19 @@ for(const camera of ['classic','alpine']){
  add(camera+'-snow-golden',{camera,z:Z.meadow,timeOfDay:'golden',weather:'snow'});
  add(camera+'-flurries-blue',{camera,z:Z.meadow,timeOfDay:'blue',weather:'flurries'});
  // The descent as a new player meets it: automatic light and weather.
- for(const [k,z] of [['dusk',110],['moon',760],['aurora',1420],['rose',2100],['first',2760],['morning',3400],['clear',4040],['glacial',4700],['flurry',5330],['amber',5990]])add(camera+'-auto-'+k,{camera,z,timeOfDay:'auto',weather:'auto'});
+ for(const [k,z] of [['dusk',110],['moon',760],['aurora',1420],['rose',2100],['first',2760],['morning',3400],['clear',4040],['glacial',4700],['flurry',5330],['amber',5990]])add(camera+'-auto-'+k,{camera,z,timeOfDay:'auto',weather:'auto',posts:true});
  add(camera+'-pines-day-2x',{camera,z:Z.pines,timeOfDay:'day',dsf:2});
  add(camera+'-pines-golden-2x',{camera,z:Z.pines,timeOfDay:'golden',dsf:2});
+ for(const region of ['meadow','basin','granite'])add(camera+'-'+region+'-day-2x',{camera,z:Z[region],timeOfDay:'day',dsf:2});
+ add(camera+'-granite-golden-2x',{camera,z:Z.granite,timeOfDay:'golden',dsf:2});
+ for(const quality of ['low','medium'])add(camera+'-granite-day-'+quality,{camera,z:Z.granite,timeOfDay:'day',quality});
+ add(camera+'-seq-granite',{camera,z:Z.granite,timeOfDay:'day',frames:6});
+ add(camera+'-meadow-1080-day',{camera,z:Z.meadow,timeOfDay:'day',viewport:{width:1920,height:1080}});
+ // Spray as it is really seen, at the zoom of the ride.
+ for(const [kind,extra] of Object.entries({carve:{style:'carve',hold:true},skid:{style:'brake'},land:{style:'land'},powder:{style:'carve',surface:'powder',hold:true},straight:{style:'tuck'}})){
+  add(camera+'-ride-'+kind,{camera,z:Z.meadow,timeOfDay:'day',...extra});
+  add(camera+'-ride-'+kind+'-night',{camera,z:Z.meadow,timeOfDay:'night',...extra});
+ }
  add(camera+'-meadow-night-2x',{camera,z:Z.meadow,timeOfDay:'night',dsf:2});
  add(camera+'-mobile-day',{camera,z:Z.pines,timeOfDay:'day',viewport:M,dsf:2,quality:'medium'});
  add(camera+'-mobile-night',{camera,z:Z.pines,timeOfDay:'night',viewport:M,dsf:2,quality:'medium'});
@@ -38,8 +48,8 @@ for(const camera of ['classic','alpine']){
  add(camera+'-lane-dusk',{camera,z:Z.pines,timeOfDay:'auto',weather:'auto',posts:true});
  add(camera+'-lane-night',{camera,z:Z.meadow,timeOfDay:'night',posts:true});
  add(camera+'-lane-aurora',{camera,z:Z.basin,timeOfDay:'auto',weather:'auto',posts:true});
- add(camera+'-bench-lamp',{camera,z:Z.meadow,timeOfDay:'night',bench:6});
- add(camera+'-bench-dark',{camera,z:Z.meadow,timeOfDay:'night',bench:6,lamp:false});
+ add(camera+'-bench-lamp',{camera,z:Z.meadow,timeOfDay:'night',bench:8,toggle:'lamp'});
+ add(camera+'-bench-spray',{camera,z:Z.meadow,timeOfDay:'day',bench:8,toggle:'spray',hold:true});
  add(camera+'-bench-day',{camera,z:Z.pines,timeOfDay:'day',bench:6});
  add(camera+'-seq-snow',{camera,z:Z.meadow,timeOfDay:'day',weather:'snow',frames:5});
  add(camera+'-pixel-day',{camera,z:Z.pines,timeOfDay:'day',picture:'pixel'});
@@ -104,7 +114,7 @@ for(const spec of mine){
     const t=step*dt,left=z-run.z,settle=style==='carve'?1:clamp(left/9,0,1);
     const swing=style==='tuck'?.6:4.3,goal=route(run.z+run.speed*.62,seed)+swing*settle*Math.sin(t*2.05+(spec.phase??.4));
     const want=Math.atan2(goal-run.x,run.speed*.62);
-    let steer=clamp(want*(spec.photo?3.2:1.35),-1,1),brake=false,jump=false,tuck=style==='tuck';
+    let steer=clamp(want*(spec.photo||spec.hold?3.2:1.35),-1,1),brake=false,jump=false,tuck=style==='tuck';
     if(style==='brake'&&left<7){brake=true;steer=.75}
     if(style==='land'&&left<16.5&&left>14&&!run.air)jump=true;
     return {steer,brake,jump,tuck};
@@ -122,12 +132,11 @@ for(const spec of mine){
    // Stand a few firs, a boulder and a marker in the lane, as the course does.
    if(spec.posts){
     const put=(type,dz,dx,scale,variant,radius)=>{const pz=z+dz,px=route(pz,seed)+dx,chunk=run.world.chunks.get(Math.floor(pz/48));run.world.ensure(z);const c=run.world.chunks.get(Math.floor(pz/48));c?.items.push({id:'lab:'+dz,type,x:px,z:pz,y:height(px,pz,seed),scale,variant,rot:dz,radius:0})};
-    run.world.ensure(z-10);put('tree',9,1.9,.6,1);put('tree',15,-2.4,.72,3);put('rock',12.5,-.6,1.1,1);put('tree',26,.8,.6,2);put('marker',7,-2.2,1,0);
+    run.world.ensure(z-10);put('tree',9,1.9,.6,1);put('tree',15,-2.4,.72,3);put('rock',12.5,-.6,1.1,1);put('tree',26,.8,.6,2);if(spec.camera==='alpine')put('tree',40,-1.2,.6,4);put('marker',7,-2.2,1,0);
    }
-   if(spec.lamp===false)renderer.headlamp=()=>({at:[0,0,0],power:0,glow:0,toward:[0,1],posts:[]});
    for(let k=0;k<2400&&run.z<z&&!run.crashed;k++)advance(false);
    // Moments are judged on a loaded edge.
-   if(style==='carve'&&(spec.photo||spec.posts))for(let k=0,held=0;k<400&&held<16;k++){advance(false);held=Math.abs(run.edge)>.66?held+1:0}
+   if(style==='carve'&&(spec.photo||spec.posts||spec.hold))for(let k=0,held=0;k<400&&held<16;k++){advance(false);held=Math.abs(run.edge)>.66?held+1:0}
    const images=[],times=[],frames=spec.frames||1;
    if(spec.photo)renderer.photo={zoom:1,panX:run.x-(camera?.x??run.x),panZ:spec.camera==='alpine'?-10:-8.8,...spec.photo};
    for(let i=0;i<frames;i++){
@@ -138,7 +147,13 @@ for(const spec of mine){
    }
    const info=g.getExtension('WEBGL_debug_renderer_info');
    let steady=null;
-   if(spec.bench){const n=spec.bench;const at=performance.now();for(let i=0;i<n;i++){advance(true);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))}steady=(performance.now()-at)/n}
+   // The same frames with one part switched on and off in turn, in one page.
+   if(spec.bench){
+    const parts={lamp:['headlamp',()=>({at:[0,0,0],power:0,glow:0,toward:[0,1],posts:[]})],spray:['particlesStep',()=>{renderer.particles.length=0}]},[name,stub]=parts[spec.toggle],real=renderer[name].bind(renderer),cost=[[],[]];
+    advance(true);
+    for(let i=0;i<spec.bench*2;i++){renderer[name]=i%2?stub:real;const at=performance.now();advance(true);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));cost[i%2].push(performance.now()-at)}
+    renderer[name]=real;const middle=a=>Math.round(a.sort((p,q)=>p-q)[a.length>>1]);steady={with:middle(cost[0]),without:middle(cost[1])};
+   }
    return {images,times,steady,compile:Math.round(compile),error:g.getError(),lost:g.isContextLost(),internal:[renderer.w,renderer.h],canvas:[canvas.width,canvas.height],samples:renderer.samples,hdr:renderer.hdr,gpu:info?g.getParameter(info.UNMASKED_RENDERER_WEBGL):'',
     x:run.x,z:run.z,speed:run.speed,edge:run.edge,particles:renderer.particles.length,lib:renderer.stats||null};
   },{spec,defaults:plan.options||{}});
