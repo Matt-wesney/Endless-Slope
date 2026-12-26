@@ -706,7 +706,7 @@ void main(){
    // rises to face it is lit far more fully than the ground it stands on.
    float catches=ground>.5?clamp(.92+dot(n-face,dir)*2.4,.22,1.9):.34+1.75*max(dot(n,dir),0.0);
    // Where the moon is shut out the lamp looks white, or shadows in it turn brown.
-   lit+=albedo*mix(vec3(.80,.77,.66),LAMPLIGHT,ground>.5?shade:1.0)*uHeadlamp.w*pool*catches;
+   lit+=albedo*mix(vec3(.74,.68,.66),LAMPLIGHT,ground>.5?shade:1.0)*uHeadlamp.w*pool*catches;
 #if TIER>0
    if(ground>.5)lit+=LAMPLIGHT*uHeadlamp.w*pool*snow*sparkle(p,vec2(length(across),length(down)),(dir+view).xz*1.7+(p-uCamera.xz)*.043)*4.5;
 #endif

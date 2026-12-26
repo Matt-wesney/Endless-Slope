@@ -61,7 +61,7 @@ test('each crisp step removes about a quarter of the pixels, down to a fifth of 
 
 test('a collapsed frame rate reaches a playable crisp size within a few frames',()=>{
  const g=crisp();let frames=0;while(g.scale>CRISP_STEPS.at(-1)&&frames<100){g.tick(400);frames++}
- assert.ok(frames<=9,frames+' frames');
+ assert.ok(frames<=6,frames+' frames');
  for(let i=0;i<20;i++)assert.equal(g.tick(4000),CRISP_STEPS.at(-1));
 });
 

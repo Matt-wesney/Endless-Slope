@@ -19,7 +19,7 @@ for(const quality of qualities)for(const camera of (process.env.LAB_CAMERAS||'cl
   await page.evaluate(async({quality,camera})=>{
    const [{Renderer},{Run,STEP,route}]=await Promise.all([import('./src/renderer.js'),import('./src/world.js')]);
    const seed=1234,run=new Run(seed,'board','zen');run.z=40;run.x=route(run.z,seed);run.distance=run.z;run.time=37;run.speed=17;run.world.ensure(run.z);
-   const began=performance.now(),renderer=new Renderer(document.querySelector('#scene'),{quality,camera,timeOfDay:'day',weather:'clear',fx:true,lens:.7}),compile=Math.round(performance.now()-began);renderer.govern=()=>{};renderer.lastSeed=seed;
+   const began=performance.now(),renderer=new Renderer(document.querySelector('#scene'),{quality,camera,timeOfDay:'day',weather:'clear',fx:true,lens:.7}),compile=Math.round(performance.now()-began);renderer.govern=()=>{};renderer.lastSeed=seed;renderer.software=false;renderer.resize(true);
    const g=renderer.gl;
    window.frame=()=>{const steer=Math.max(-1,Math.min(1,(route(run.z+10,seed)-run.x)*.2+Math.sin(run.time*2)*.6));run.tick(STEP,{steer});run.tick(STEP,{steer});const at=performance.now();renderer.render(run,STEP*2,true,run.drain());g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));return performance.now()-at};
    const info=g.getExtension('WEBGL_debug_renderer_info');window.shape=()=>({internal:[renderer.w,renderer.h],samples:renderer.samples,compile,gpu:info?g.getParameter(info.UNMASKED_RENDERER_WEBGL):''});

@@ -43,8 +43,8 @@ export function resolutionScale(pace,scale,steps,elapsed,eligible=true){
  pace.steady=elapsed>19?0:pace.steady+elapsed/1000;
  if(pace.slow>=45&&at<ladder.length-1){
   pace.slow=0;pace.steady=0;pace.hold=Math.min(pace.hold*2,600);
-  // The fine steps are small, so a frame rate that has collapsed takes two.
-  return ladder[Math.min(ladder.length-1,at+(fine&&elapsed>50?2:1))];
+  // The fine steps are small, so a low frame rate takes two and a collapsed one four.
+  return ladder[Math.min(ladder.length-1,at+(!fine?1:elapsed>250?4:elapsed>50?2:1))];
  }
  if(pace.steady>pace.hold&&at>0){pace.steady=0;pace.slow=0;return ladder[at-1]}
  return scale;
@@ -142,7 +142,9 @@ export class Renderer{
   this.quality=QUALITY[options.quality]?options.quality:'high';this.picture=options.picture==='pixel'?'pixel':'crisp';
   // Some browsers name the driver outright, others only through an extension.
   const named=g.getParameter(g.RENDERER),driver=/ANGLE/.test(named)?null:g.getExtension('WEBGL_debug_renderer_info');
-  this.direct=/Direct3D/.test(driver?g.getParameter(driver.UNMASKED_RENDERER_WEBGL):named);
+  const gpu=driver?g.getParameter(driver.UNMASKED_RENDERER_WEBGL):named;this.direct=/Direct3D/.test(gpu);
+  // Some machines have no GPU to draw with: there the processor pays for every pixel and sample.
+  this.software=/SwiftShader|llvmpipe|softpipe|Basic Render/i.test(gpu);
   this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier,{baked:true,direct:this.direct}));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.shade=program(g,screenVert,shadeFrag);this.sprites=program(g,spriteVert,spriteFrag);
   this.post=new PostChain(g,program,makeTexture,this.hdr);
   this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);
@@ -232,7 +234,7 @@ export class Renderer{
   this.canvas.width=w;this.canvas.height=h;this.canvasWidth=w;this.canvasHeight=h;
   // The interface sizes itself by this step whichever picture is chosen.
   this.pixel=Math.max(1,Math.round(h/LINES));
-  const grid=this.picture==='pixel',full=this.photo?1:this.scale;
+  const grid=this.picture==='pixel',full=this.photo?1:this.scale,spare=this.software&&!q.tier&&!this.photo;
   if(grid){
    // Art pixels are whole screen pixels. Two spare rows and columns let the
    // picture slide a fraction of a pixel without showing its edge.
@@ -242,7 +244,7 @@ export class Renderer{
    this.w=this.artWidth*this.sampling;this.h=this.artHeight*this.sampling;
   }else{
    // Budget pixels, not rows, so an upright phone and an ultrawide cost the same.
-   const rows=this.photo?Math.max(q.rows,1440):q.rows,fit=Math.min(1,rows*Math.sqrt(16/9/(w*h)))*full;
+   const rows=this.photo?Math.max(q.rows,1440):spare?360:q.rows,fit=Math.min(1,rows*Math.sqrt(16/9/(w*h)))*full;
    this.sampling=1;this.w=Math.max(2,Math.round(w*fit));this.h=Math.max(2,Math.round(h*fit));
   }
   this.photoSized=!!this.photo;
@@ -253,7 +255,7 @@ export class Renderer{
   complete('Scene');
   // Sprites blend over the resolved colour and test depth in the shader.
   this.overlay=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.overlay);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.sceneTex,0);complete('Sprite');
-  this.samples=Math.min(grid?q.multisample:q.edges,g.getParameter(g.MAX_SAMPLES));this.multisample=null;
+  this.samples=Math.min(grid?q.multisample:spare?1:q.edges,g.getParameter(g.MAX_SAMPLES));this.multisample=null;
   if(this.samples>1){
    this.multisample=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.multisample);
    this.sampleColor=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,this.sampleColor);g.renderbufferStorageMultisample(g.RENDERBUFFER,this.samples,g.RGB10_A2,this.w,this.h);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.RENDERBUFFER,this.sampleColor);
@@ -554,17 +556,21 @@ export class Renderer{
   const slope=slopeFrame(run),pose=placeOnSlope(poseRider(run,{reduced:this.reduced}),slope);
   const riderInstance=new Float32Array([run.x,slope.y,run.z,RIDER_SCALE,slope.c,slope.s,1,0]);
   for(const m of riderMeshes.values())m.instances(riderInstance);
+  // Near things come first, so the costly snow and mountains behind them are never
+  // shaded. LESS keeps the slope from painting over whatever lies flush with it.
   const scene=(prog,shadow=0)=>{
-   if(alpine&&shadow!==1){
-    // Mountains receive the far shadows but are too large to cast into them.
-    if(!shadow){g.uniform1f(prog.u.uKind,3);this.landscapeMesh?.draw()}
-    if(prog.u.uKind)g.uniform1f(prog.u.uKind,4);this.forestMesh?.draw();
-   }
-   if(prog.u.uKind)g.uniform1f(prog.u.uKind,0);for(const m of this.chunkMeshes.values())m.draw();
+   const kind=k=>{if(prog.u.uKind)g.uniform1f(prog.u.uKind,k)};
    // A cable is far thinner than the light's blur on the snow below it.
-   if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const [key,m] of this.modelMeshes)if(!shadow||!key.startsWith('cable:'))m.draw();
-   if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
-   for(const m of [...this.carMeshes.values(),...this.guestMeshes.values()])m.draw();
+   kind(1);for(const [key,m] of this.modelMeshes)if(!shadow||!key.startsWith('cable:'))m.draw();
+   kind(2);for(const m of [...this.carMeshes.values(),...this.guestMeshes.values()])m.draw();
+   g.depthFunc(g.LESS);
+   kind(0);for(const m of this.chunkMeshes.values())m.draw();
+   if(alpine&&shadow!==1){
+    kind(4);this.forestMesh?.draw();
+    // Mountains receive the far shadows but are too large to cast into them.
+    if(!shadow){kind(3);this.landscapeMesh?.draw()}
+   }
+   g.depthFunc(g.LEQUAL);kind(2);
    for(const part of pose){
     g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);
     const mesh=riderMeshes.get(part.key);

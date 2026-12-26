@@ -42,6 +42,7 @@ for(const camera of ['classic','alpine']){
  add(camera+'-mobile-night',{camera,z:Z.pines,timeOfDay:'night',viewport:M,dsf:2,quality:'medium'});
  for(const quality of ['low','medium','ultra'])add(camera+'-pines-day-'+quality,{camera,z:Z.pines,timeOfDay:'day',quality,...(quality==='ultra'?{dsf:2}:{})});
  add(camera+'-pines-golden-low',{camera,z:Z.pines,timeOfDay:'golden',quality:'low'});
+ add(camera+'-pines-day-soft',{camera,z:Z.pines,timeOfDay:'day',quality:'low',soft:true});
  add(camera+'-seq-day',{camera,z:Z.pines,timeOfDay:'day',frames:7});
  add(camera+'-seq-night',{camera,z:Z.meadow,timeOfDay:'night',frames:7});
  add(camera+'-seq-golden',{camera,z:Z.pines,timeOfDay:'golden',frames:7});
@@ -120,7 +121,7 @@ for(const spec of mine){
    run.z=z-back;run.x=route(run.z,seed);run.distance=run.z;run.time=spec.runTime??37;run.speed=17;run.world.ensure(run.z);
    const opts={quality:'high',camera:spec.camera,timeOfDay:spec.timeOfDay||'auto',weather:spec.weather||(spec.timeOfDay&&spec.timeOfDay!=='auto'?'clear':'auto'),fx:true,lens:.7,reduced:!!spec.reduced,...defaults,...(spec.quality?{quality:spec.quality}:{}),...(spec.picture?{picture:spec.picture}:{})};
    const t0=performance.now(),renderer=new Renderer(canvas,opts),compile=performance.now()-t0;
-   renderer.govern=()=>{};renderer.lastSeed=seed;
+   renderer.govern=()=>{};renderer.lastSeed=seed;if(!spec.soft){renderer.software=false;renderer.resize(true)}
    const g=renderer.gl,dt=STEP*2,style=spec.style||'carve';let camera=null,ev=[],step=0;
    const drive=()=>{
     const t=step*dt,left=z-run.z,settle=style==='carve'?1:clamp(left/9,0,1);

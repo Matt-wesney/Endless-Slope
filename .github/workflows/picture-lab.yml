@@ -46,7 +46,7 @@ jobs:
           path: artifacts/picture-lab/
           if-no-files-found: ignore
   shots:
-    if: "!contains(github.event.head_commit.message, '[slow]')"
+    if: "!contains(github.event.head_commit.message, '[no shots]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
