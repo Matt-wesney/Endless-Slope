@@ -41,8 +41,11 @@ async function open(view,settings={}){
   // A tidy rider: swings down the trail, looks thirty metres ahead and steers round what is there.
   window.__bot=run=>{let hold=0,plan=0,t=0;
    return r=>{t+=1/60;const w=window.__world,x0=w.route(r.z+r.speed*.7,r.seed),swing=window.__style?.swing??4.2,want=swing*Math.sin(t*1.9);
-    if(hold<=0){hold=6;let best=1e9;const items=r.world.nearby(r.x,r.z+18,30).filter(o=>w.solid(o)&&o.z>r.z+1&&o.z<r.z+34);
-     for(let k=-12;k<=12;k+=1){const x=x0+k;let cost=Math.abs(k-want)*.5+Math.abs(x-r.x)*.12;for(const o of items){const f=Math.min(1,(o.z-r.z)/(r.speed*.9)),px=r.x+(x-r.x)*f,gap=Math.abs(px-o.x)-(w.reach(o)+.9);if(gap<0)cost+=60*(1-(o.z-r.z)/40)-gap*6}if(cost<best){best=cost;plan=x}}}hold--;
+    if(hold<=0){hold=6;let best=1e9;const near=r.world.nearby(r.x,r.z+22,44),items=near.filter(o=>w.solid(o)&&o.z>r.z+1&&o.z<r.z+34);
+     // The next flag, or the lip or log it was told to look for, taken along its own line.
+     const seek=window.__style?.seek,ride=seek&&near.filter(o=>o.type===seek&&o.z>r.z-1&&o.z<r.z+44).sort((a,b)=>a.z-b.z)[0],flag=near.filter(o=>o.type==='marker'&&!r.collected?.has(o.id)&&o.z>r.z+3&&o.z<r.z+26).sort((a,b)=>a.z-b.z)[0];
+     const aim=ride?ride.x-Math.sin(ride.rot)*Math.max(0,ride.z-r.z-r.speed*.5):flag?flag.x:null;
+     for(let k=-12;k<=12;k+=1){const x=x0+k;let cost=(aim===null?Math.abs(k-want)*.5:Math.min(9,Math.abs(x-aim))*(ride?2.4:1.1))+Math.abs(x-r.x)*.12;for(const o of items){const f=Math.min(1,(o.z-r.z)/(r.speed*.9)),px=r.x+(x-r.x)*f,gap=Math.abs(px-o.x)-(w.reach(o)+.9);if(gap<0)cost+=60*(1-(o.z-r.z)/40)-gap*6}if(cost<best){best=cost;plan=x}}}hold--;
     const error=plan-r.x,steer=Math.max(-1,Math.min(1,error*.55-(r.vx||0)*.12));let jump=false,tuck=!!window.__style?.tuck,brake=false;
     if(window.__style?.act)({jump=jump,tuck=tuck,brake=brake}=window.__style.act(r,t)||{});
     return {steer,jump,tuck,brake}}};
@@ -62,6 +65,9 @@ const FLOWS={
  async day(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [90,300,640,1100,1700])if((await p.ride('day-'+m,at(m))).crashed)break;await p.ride('air','(r,t)=>r.air>1.1&&t>2',{warm:.25,style:HOP});await p.done()},
  async golden(view){const p=await open(view,{timeOfDay:'golden',weather:'clear',seed:42});await p.click('#zen');await p.pump();for(const m of [120,900,1600,2300])await p.ride('golden-'+m,at(m),{style:m>1000?'{tuck:true,swing:2}':'null'});await p.done()},
  async panorama(view){const p=await open(view,{camera:'alpine',seed:1234});await p.click('#start');await p.pump();for(const m of [80,760,1420,2100])if((await p.ride('panorama-'+m,at(m))).crashed)break;await p.done()},
+ async tricks(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:1234}),ahead=(type,m)=>`r=>r.world.nearby(r.x,r.z+20,50).some(o=>o.natural&&o.type==='${type}'&&o.z-r.z>4&&o.z-r.z<${m})`;await p.click('#start');await p.pump();
+  await p.ride('lip-ahead',ahead('kicker',24),{warm:.05,style:'{seek:"kicker"}'});await p.ride('lip-air','r=>r.feats.lips>0&&r.air>1',{warm:.12,style:'{seek:"kicker",act:r=>({tuck:r.air>.5&&r.vy>1})}'});
+  await p.ride('log-ahead',ahead('rail',24),{warm:.05,style:'{seek:"rail"}'});await p.ride('log-slide','r=>!!r.grind',{warm:.3,style:'{seek:"rail"}'});await p.ride('course','r=>r.distance>1200',{warm:.1});await p.done()},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
 const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);
