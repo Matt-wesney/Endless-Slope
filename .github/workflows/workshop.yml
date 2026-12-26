@@ -19,6 +19,7 @@ jobs:
         run: echo "pieces=$(cat tools/workshop/order.json)" >> "$GITHUB_OUTPUT"
   bake:
     needs: plan
+    if: needs.plan.outputs.pieces != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -55,12 +56,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -q fonttools brotli && npm install --no-save --no-audit --no-fund --package-lock=false --silent playwright@1.56.1
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: pip install -q fonttools brotli
       - run: |
           bash tools/workshop/fonts.sh londrina-solid:900 ranchers:400 skranji:700 caprasimo:400 eczar:800 vollkorn:900 inknut-antiqua:800 grenze-gotisch:800 sansita-swashed:800 berkshire-swash:400 rum-raisin:400 passion-one:700 carter-one:400 shrikhand:400 bevan:400 rammetto-one:400 national-park:800 averia-serif-libre:700 averia-sans-libre:700 alkatra:700 potta-one:400 dela-gothic-one:400 kiwi-maru:500 overlock:900 alegreya-sans:800 chango:400 bowlby-one:400 galindo:400 grandstander:800 kaisei-decol:700 zen-antique-soft:400 almendra:700 bree-serif:400 chelsea-market:400 sansita:800 germania-one:400 gorditas:700 holtwood-one-sc:400 lilita-one:400 patua-one:400 sniglet:800 mochiy-pop-one:400 fredericka-the-great:400 trade-winds:400 metamorphous:400 amaranth:700 lemon:400 spicy-rice:400
+          npm install --no-save --no-audit --no-fund --package-lock=false --silent playwright@1.56.1
           node tools/workshop/type.mjs
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - uses: actions/upload-artifact@v4
         with:
           name: type
