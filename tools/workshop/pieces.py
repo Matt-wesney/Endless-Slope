@@ -107,7 +107,7 @@ def make(b):
 
     # Trail boards. The place is painted on them; a glaze of its own colour keeps the name in the clear, and the
     # name is cut in, filled with white and given a sign-writer's shade.
-    PLACE = {'endless': ('endless.jpg', (.49, .50), '#0c2f3a', 1.20), 'daily': ('daily.jpg', (.50, .36), '#1c4179', .92), 'zen': ('zen.jpg', (.50, .42), '#4b3767', 1.20), 'park': ('tricks.jpg', (.50, .60), '#8c2f12', .98)}
+    PLACE = {'endless': ('endless.jpg', (.49, .50), '#0c2f3a', 1.20), 'daily': ('daily.jpg', (.50, .36), '#1c4179', .92), 'zen': ('zen.jpg', (.50, .42), '#4b3767', 1.20), 'park': ('tricks.jpg', (.50, .53), '#8c2f12', .98)}
     def scenic(name, place, w, h, seed, title=None, size=40, x=20, reach=(.16, .64), zoom=1.0, focus=None, rig='fire', radius=2.1, eyes=True):
         pic, at_, glaze, gain = PLACE[place]
         def f():
@@ -124,7 +124,7 @@ def make(b):
         P[name] = f
     scenic('trail-endless', 'endless', 392, 112, 11, 'Endless', 56); scenic('trail-daily', 'daily', 392, 76, 23, 'Daily', 41); scenic('trail-zen', 'zen', 392, 76, 31, 'Zen', 41); scenic('trail-park', 'park', 392, 76, 47, 'Tricks', 41)
     # Phones: two by two.
-    near = dict(size=30, x=13, reach=(.12, .80), radius=1.7); scenic('small-endless', 'endless', 174, 84, 12, 'Endless', focus=(.44, .46), zoom=1.5, **near); scenic('small-daily', 'daily', 174, 84, 24, 'Daily', focus=(.72, .42), zoom=1.7, **near); scenic('small-zen', 'zen', 174, 84, 32, 'Zen', focus=(.56, .40), zoom=1.6, **near); scenic('small-park', 'park', 174, 84, 48, 'Tricks', focus=(.70, .52), zoom=1.7, **near)
+    near = dict(size=30, x=13, reach=(.12, .80), radius=1.7); scenic('small-endless', 'endless', 174, 84, 12, 'Endless', focus=(.44, .46), zoom=1.5, **near); scenic('small-daily', 'daily', 174, 84, 24, 'Daily', focus=(.72, .42), zoom=1.7, **near); scenic('small-zen', 'zen', 174, 84, 32, 'Zen', focus=(.56, .40), zoom=1.6, **near); scenic('small-park', 'park', 174, 84, 48, 'Tricks', focus=(.61, .50), zoom=1.62, **near)
     # Out on the mountain: the same places without a name, in white light, for the page to write on.
     for i, q in enumerate(PLACE): scenic('ride-' + q, q, 340, 72, 140 + i * 9, rig='sky', reach=(.30, .80), eyes=False)
 
