@@ -190,8 +190,8 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,groun
   for(let k=0;k<6;k++){const m=(near+far)/2;if(at(m))far=m;else near=m}
   return {x,z,a,r:near,end:at(far)};
  });
- const at=(list,i)=>list[(i+around)%around],back=rays.map(q=>ground&&q.end===1?ease(0,.6,-q.z)*ease(-.02,-.35,cz+q.z*q.r):0);
- rays.forEach((q,i)=>{q.brink=q.r;q.hang=q.end===1?at(back,i)/2+(at(back,i-1)+at(back,i+1))/4:0});
+ const at=(list,i)=>list[(i+around)%around],spread=list=>list.map((k,i)=>k/2+(at(list,i-1)+at(list,i+1))/4);
+ spread(spread(rays.map(q=>ground&&q.end===1?ease(0,.6,-q.z)*ease(-.02,-.35,cz+q.z*q.r):0))).forEach((k,i)=>{const q=rays[i];q.brink=q.r;q.hang=q.end===1?k:0});
  for(const q of rays)if(q.end===1)q.r-=Math.min(q.r*.5,bare+ragged*(1+.6*Math.sin(q.a*3+seed)+.4*Math.sin(q.a*5+seed*2.1)));
  // No tongues: a stretch reaches little further than the ones beside it.
  for(let pass=0;pass<2;pass++)rays.map((q,i)=>1.35*Math.min(at(rays,i-1).r,at(rays,i+1).r)+.04).forEach((most,i)=>{const q=rays[i];if(q.r>most){q.r=most;q.end=1}});
@@ -205,7 +205,7 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,groun
   let p=on(q.r-(lod?[q.r,q.r*.3,0]:[q.r,q.r*.55,q.r*.28,b,b*.5,b*.17,0])[j],q.end===1?(lod?[1,1,-.25]:[1,1,1,.96,.78,.45,-.25])[j]:1);
   if(q.hang){
    const k=(lod?[0,0,1]:[0,0,0,0,.34,.68,1])[j],y0=on(q.r,.9)[1],foot=Math.min(1,wall(q,y0-.6)+.28),low=ground(cx+q.x*foot,cz+q.z*foot)-.05,y=y0+(low-y0)*q.hang*k;
-   const r=Math.max(q.r,wall(q,y))+(j===last?.32*q.hang**2-.04:thick*.9);
+   const r=Math.max(q.r,wall(q,y))+(j===last?.32*q.hang**2-.04:thick*(.3+.6*ease(0,.6,q.hang)));
    p=blend(p,k?[cx+q.x*r,y,cz+q.z*r]:on(q.r*(lod?[0,.95]:[0,.45,.80,.98])[j],1),ease(0,.3,q.hang));
   }
   return {p,out:lean,c:blend(tones[1],tones[0],q.end!==1?0:(1-q.hang)*(lod?j*.3:ease(last-3,last-1,j)))};
@@ -217,16 +217,16 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,groun
 // holds no snow below the rock.
 const drifted=(fall,seed)=>(x,z)=>{
  const r=Math.hypot(x,z)||.01,a=Math.atan2(x,-z),back=ease(-.45,.9,Math.cos(a-.3)),ripple=Math.sin(a*3+seed)+.8*Math.sin(a*5+seed*2.3);
- const crest=(fall<.3?.03:-.12)*(1-back)+.20*back+.018*ripple,deep=.5-.35*back,wide=.78-(.32-.11*Math.sin(a*2+seed*1.3))*back;
+ const crest=(fall<.3?.03:-.12)*(1-back)+.10*back+.014*ripple,deep=.5-.40*back,wide=.78-(.28-.11*Math.sin(a*2+seed*1.3))*back;
  return -z*(fall<.3?fall:fall+.9*ease(-.2,.5,z))+(crest+deep)*Math.exp(-((Math.max(0,r-.55)/wide)**2))-deep-.6*ease(1.25,1.55,r);
 };
 // Four boulders, each one block or a few that split from it: a slab with a broken front, a stone frost
 // has parted in two, a ridge with a shoulder, and a cluster. At the ground they fill the circle that
 // stops a rider, and they stand about as high as each other.
 const BOULDERS=[
- [[0,0,[12,6,.74,.40],[-36,9,.66,.62],[62,9,.77,.85],[110,19,.78,.22],[150,33,.86,.50],[-84,12,.77,.95],[-128,27,.80,.45],[6,37,1.30,.75],[186,65,.71,.60]],[-.34,.32,[-20,10,.38,.70],[-64,13,.37,.35],[-108,18,.40,.50],[60,12,.44,.50],[150,10,.40,.50],[-46,68,.37,.60]]],
- [[-.20,0,[-6,6,.74,.35],[80,3,.28,.10],[-50,10,.66,.70],[-86,14,.59,.92],[-138,28,.69,.40],[176,44,.90,.65],[-158,67,.69,.60]],[.40,.04,[-100,2,.20,.10],[94,15,.40,.30],[52,11,.47,.85],[10,8,.68,.55],[126,26,.52,.65],[162,38,.82,.45],[24,35,1.04,.60],[128,68,.60,.70]]],
- [[0,0,[34,23,.70,.55],[-14,8,.80,.35],[-62,13,.78,.92],[-104,24,.82,.60],[84,17,.79,.25],[126,20,.82,.55],[168,34,.86,.40],[-146,50,.83,.65]],[.34,.34,[20,7,.42,.72],[64,10,.40,.30],[-30,6,.36,.50],[110,14,.40,.50],[200,10,.40,.50],[58,72,.46,.65]]],
+ [[0,0,[12,6,.74,.40],[-36,9,.66,.62],[62,9,.77,.85],[110,19,.78,.22],[150,33,.86,.50],[-84,12,.77,.95],[-128,27,.80,.45],[6,37,1.30,.75],[-169,30,.80,.55],[186,65,.71,.60]],[-.34,.32,[-20,10,.38,.70],[-64,13,.37,.35],[-108,18,.40,.50],[60,12,.44,.50],[150,10,.40,.50],[-46,68,.37,.60]]],
+ [[-.20,0,[-6,6,.74,.35],[80,3,.28,.10],[-50,10,.66,.70],[-86,14,.59,.92],[-138,28,.69,.40],[176,44,.90,.65],[-158,67,.69,.60]],[.40,.04,[-100,2,.20,.10],[94,15,.40,.30],[52,11,.42,.85],[10,8,.68,.55],[126,26,.52,.65],[162,38,.82,.45],[24,35,1.04,.60],[128,68,.60,.70]]],
+ [[0,0,[34,23,.70,.55],[-14,8,.80,.35],[-62,13,.78,.92],[-104,24,.82,.60],[84,17,.79,.25],[126,20,.82,.55],[168,34,.86,.40],[-146,50,.83,.65]],[.34,.34,[14,7,.42,.72],[42,9,.37,.85],[74,10,.40,.30],[-30,6,.36,.50],[110,14,.40,.50],[200,10,.40,.50],[58,72,.46,.65]]],
  [[-.22,-.12,[-14,7,.70,.40],[-54,11,.62,.78],[74,13,.42,.85],[134,27,.66,.30],[-172,45,.80,.65],[-130,27,.63,.50],[-92,13,.58,.95],[-18,36,1.24,.70],[168,67,.74,.60]],[.40,.02,[22,9,.47,.75],[88,16,.40,.25],[126,26,.52,.80],[160,38,.78,.55],[-85,8,.36,.40],[112,68,.56,.65]],[.04,.47,[8,11,.32,.90],[-36,15,.38,.55],[-78,17,.41,.35],[60,13,.39,.60],[180,20,.30,.50],[-62,70,.38,.70]]]
 ];
 const GRANITE=[.550,.538,.516],GRANITE_DARK=[.405,.412,.430],FOOT=[.80,.86,.935];

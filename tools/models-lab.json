@@ -1,12 +1,13 @@
 {
  "shots": [
   "stats",
-  "merged-sheet-(rocks|rocks-b|rocks-far)",
-  "merged-classic-(rocks|rocksb|rocksc)-day",
+  "merged-sheet-(rocks|rocks-b|rocks-far|props|cabins|deadfall)",
+  "merged-classic-(rocks|rocksb)-(day|night)",
   "merged-classic-rocks-golden",
-  "merged-alpine-rocksc-(day|night)",
-  "merged-alpine-basin-day",
-  "merged-classic-(basin|granite)-day",
-  "merged-classic-mobile-rocksb-day"
+  "merged-classic-mobile-rocks-(day|night)",
+  "merged-alpine-(rocks|rocksb)-(day|night)",
+  "merged-alpine-rocks-golden",
+  "merged-(classic|alpine)-(pines|meadow|basin|granite|outskirts)-day",
+  "merged-alpine-(pines|granite)-night"
  ]
 }
