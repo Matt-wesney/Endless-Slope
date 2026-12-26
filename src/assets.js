@@ -342,7 +342,8 @@ export function createModels(){
  // The park is sculpted only when a rider first comes to it, one piece for each size and grade met.
  const built=map.get.bind(map);
  map.get=key=>{
-  if(!map.has(key)){const m=/^(kicker|rail|gate)(\d)(?:g(\d))?$/.exec(key);if(m)map.set(key,m[1]==='kicker'?kicker(+m[2],GRADES[+m[3]]):m[1]==='rail'?rail(marker(),GRADES[+m[3]]):gate(m[2]==='1'))}
+  // Wind lips and fallen logs borrow the park's shapes until they have their own.
+  if(!map.has(key)){const m=/^(kicker|rail|gate)(\d)(?:g(\d))?$/.exec(key?.replace?.(/^lip/,'kicker').replace(/^logslide/,'rail'));if(m)map.set(key,m[1]==='kicker'?kicker(+m[2],GRADES[+m[3]]):m[1]==='rail'?rail(marker(),GRADES[+m[3]]):gate(m[2]==='1'))}
   return built(key);
  };
  return map;
