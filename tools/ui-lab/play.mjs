@@ -82,6 +82,10 @@ const FLOWS={
  async evening(view){const p=await open(view,{seed:1234,best:2100});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [170,520,1150,1900,2600])if((await p.ride('evening-'+m,at(m))).crashed)break;await p.finish();await p.done()},
  async daylight(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [240,560,980,1500,2100])if((await p.ride('daylight-'+m,at(m))).crashed)break;await p.done()},
  async vista(view){const p=await open(view,{camera:'alpine',timeOfDay:'day',weather:'clear',seed:1234});await p.click('#zen');await p.pump();for(const m of [140,760,1420,2100])await p.ride('vista-'+m,at(m));await p.done()},
+ // For the ski-school poster: daylight from above, the interface out of the way, linked turns behind the rider.
+ async poster(view){for(const [seed,places] of [[77,[240,460,760,1180]],[42,[180,420,980,1500]],[7,[260,620,1120]]]){const p=await open(view,{timeOfDay:'day',weather:'clear',seed});await p.click('#zen');await p.pump();
+  await p.evaluate(()=>{document.querySelector('.ui').style.visibility='hidden';window.__lab.renderer.photo={camera:'classic',zoom:1.55,panX:0,panZ:-3,exposure:.05,atmosphere:null,timeOfDay:'day',weather:'clear',lens:.2}});
+  for(const m of places)if((await p.ride('poster-'+seed+'-'+m,at(m),{style:'{swing:6.4}'})).crashed)break;await p.done()}},
  async park(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:7});await p.click('#park');await p.pump();await p.ride('park-start',at(60));await p.ride('park-air','(r,t)=>r.air>2&&t>1',{warm:.2,style:HOP});await p.ride('park-later',at(700),{style:HOP});await p.done()}
 };
 const only=(process.env.ONLY||'').split(',').filter(Boolean),jobs=[];for(const view of Object.keys(VIEW))for(const flow of Object.keys(FLOWS))if(!only.length||only.includes(view+'/'+flow))jobs.push([view,flow]);

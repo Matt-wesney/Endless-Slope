@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: ['desktop/tricks', 'phone/tricks', 'desktop/endless', 'desktop/day', 'desktop/golden', 'desktop/steady', 'sharp/evening', 'sharp/daylight', 'sharp/vista', 'desktop/panorama,desktop/park', 'phone/endless,phone/day', 'phone/park,landscape/endless']
+        only: ['sharp/poster', 'desktop/tricks', 'phone/tricks', 'desktop/endless', 'desktop/day', 'desktop/golden', 'desktop/steady', 'sharp/evening', 'sharp/daylight', 'sharp/vista', 'desktop/panorama,desktop/park', 'phone/endless,phone/day', 'phone/park,landscape/endless']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

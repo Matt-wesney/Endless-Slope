@@ -193,7 +193,7 @@ body:is([data-from=settings],[data-from=help],[data-from=photo]) :is(.logo,.trai
 .refuge .ropes{height:52em}
 #lodge-place{display:block}
 .refuge-actions{display:grid;grid-template-columns:1fr 1fr;gap:1.5em 1em;width:37em}
-.refuge-actions .plank{--h:6.2em;gap:1em;justify-content:flex-start;padding:0 1em 0 2.1em;text-align:left}
+.refuge-actions .plank{--h:max(42px,6.2em);gap:1em;justify-content:flex-start;padding:0 1em 0 2.1em;text-align:left}
 .refuge-actions .plank svg{width:3em;height:3em;margin:0}
 .refuge-actions .plank .name{font-size:max(15px,2em)}
 .refuge-actions .plank .name small{font-size:max(12px,.62em)}
@@ -372,8 +372,8 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .pause-screen .ladder>.plank{--h:5.1em;width:35.4em}
 .pause-screen .ladder>.plank .name{font-size:max(17px,2.4em)}
 .pause-screen .shelf{margin-top:.6em}
-.pause-screen .shelf .plank{--h:max(40px,4.3em);flex:1 1 0;min-width:0;padding:0 .4em}
-.pause-screen .shelf .name{font-size:max(14.5px,1.75em)}
+.pause-screen .shelf .plank{--h:max(40px,4.3em);flex:1 1 auto;min-width:0;padding:0 .9em}
+.pause-screen .shelf .name{font-size:max(13.5px,1.66em)}
 .pause-screen .shelf .disc{--d:max(42px,5em);flex-shrink:0}
 .goals{padding:22px 28px 18px;font-size:15.5px;font-weight:650}
 /* The goals come down beside it, like a poster on a slat. */
@@ -616,7 +616,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hang{font-size:8.2px}
  .hud-line>#surface-label{display:none}
  body[data-state=playing] .topbar{top:128px}
- .hud-centre{width:max(216px,min(360px,calc(100cqw - 424px)))}
+ .hud-centre{width:max(216px,min(360px,calc(100cqw - 484px)))}
+ .park-guide{padding:12px 24px 14px}
  .keys{gap:11px;padding:7px 20px;font-size:14px}.keys kbd{--k:25px}
  .trick-card{padding:11px 34px 12px 30px}.trick-card>strong{font-size:22px}
  .rack{width:420px}
@@ -633,6 +634,11 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .kiosk{width:92em}
  .wall{grid-template-columns:33em minmax(0,1fr)}
  .wall>.sheet{grid-column:1/-1;margin-top:30px}
+}
+
+@container (aspect-ratio>11/10) and (max-width:760px){
+ .park-guide{padding:10px 20px 12px}
+ .park-feature-row{font-size:19px}
 }
 
 /* Tall screens: the name hangs over the hearth, the lodge keeps the middle, and the boards hang from a beam below it. */
@@ -723,11 +729,18 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 }
 @container (max-width:350px){
  .home .tag{height:22px;padding:0 6px 1px 14px;font-size:11px}
+ .resolve{gap:.6em;padding-left:.8em}
+ #resolve-meter{gap:.5em}
+ #resolve-next{height:22px;padding:0 7px 1px 14px;font-size:12px}
+ .region-sign{margin-right:44px;font-size:8.2px}
+ .trick-card{padding-left:26px}
+ .trick-top{gap:8px;white-space:nowrap}
+ .photo-rack .words .round{width:36px;height:36px}
  .refuge-actions .plank svg{display:none}
  .row.range{grid-template-columns:86px 1fr 44px}
  .words button{padding:0 9px}
  .toggle small{padding-right:6px}
- .walk-top{gap:8px}
+ .walk-top{flex-direction:column;align-items:flex-start;gap:8px}
 }
 /* Phones on their side, and any window as low as that: the boards hang two by two. */
 @container (aspect-ratio>11/10) and (max-height:545px){
@@ -779,6 +792,14 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .poster{top:14px;bottom:10px}
  .poster-head{padding:12px 20px 2px 32px}.poster-head h2{font-size:32px}
  .poster-foot{padding-bottom:14px}
+}
+@container (aspect-ratio>11/10) and (max-height:545px) and (max-width:1000px){
+ .result-main{grid-column:1/-1;grid-template-columns:minmax(0,1fr) max(210px,28em);column-gap:3.6em}
+ .result-main>:not(.result-actions){grid-column:1}
+ .result-actions{grid-area:1/2/span 4;grid-template-columns:minmax(0,1fr);align-content:start;gap:1.5em;margin-top:.4em}
+ .trail-map{order:1;margin-top:3em}
+ .wall>.sheet{order:2;grid-column:2;margin-top:3em}
+ .buttons .play-hint{top:calc(100cqh - 160px)}
 }
 body.reduced *,body.reduced *:before,body.reduced *:after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:.001ms!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:.001ms!important}}

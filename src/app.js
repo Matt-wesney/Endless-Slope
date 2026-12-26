@@ -490,7 +490,7 @@ function openPhoto(){
  el.photo.classList.remove('preview');label('photo-preview','Hide panel');$('photo-preview').setAttribute('aria-pressed','false');
  $('photo-location').textContent=REGIONS[biome(run.z)]+', '+format(run.distance)+' m';$('photo-status').textContent=PHOTO_HINT;syncPhotoControls();show('photo',true);audio.update(run,false);
 }
-const PHOTO_HINT='Drag the picture to frame it.';
+const PHOTO_HINT='Drag the picture to frame it';
 function syncPhotoControls(){
  const o=photoOpts,ev=o.exposure;$('photo-camera').value=o.camera;$('photo-atmosphere').value=o.atmosphere===null?'auto':String(o.atmosphere);$('photo-time-of-day').value=o.timeOfDay;$('photo-weather').value=o.weather;
  level('photo-zoom',o.zoom,o.zoom.toFixed(2)+'×');level('photo-exposure',ev,(ev>0?'+':ev<0?'−':'')+Math.abs(ev).toFixed(2));level('photo-lens',Math.round(o.lens*100),Math.round(o.lens*100)+'%');$('photo-lens').disabled=!prefs.fx;for(const show of shown)show();

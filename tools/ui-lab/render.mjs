@@ -74,7 +74,7 @@ async function icons(){
  await page.screenshot({path:out+'/icons.png'});await page.close();
 }
 const jobs=[];if(!only.length||only.includes('desktop'))jobs.push(['icons',icons]);for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);
-const workers=Array.from({length:6},async()=>{while(jobs.length){const [name,run]=jobs.shift();try{await run()}catch(e){report.push('FLOW '+name+': '+String(e.message).split('\n').slice(0,6).join(' | '))}}});await Promise.all(workers);
+const workers=Array.from({length:6},async()=>{while(jobs.length){const [name,run]=jobs.shift();try{await run()}catch(e){report.push('FLOW '+name+': '+String(e.message).split('\n').slice(0,24).join(' | '))}}});await Promise.all(workers);
 // Phones side by side, so one picture shows a whole flow.
 const sheet=await browser.newPage();
 for(const [view,width,height,touch] of VIEWS.filter(v=>v[3])){const names=shots.filter(s=>s[0]===view).map(s=>s[1]).sort(),per=Math.max(1,Math.floor(1560/width));
