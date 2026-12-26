@@ -91,7 +91,7 @@ for(const spec of mine){
    run.z=z-back;run.x=route(run.z,seed);run.distance=run.z;run.time=spec.runTime??37;run.speed=17;run.world.ensure(run.z);
    const opts={quality:'high',camera:spec.camera,timeOfDay:spec.timeOfDay||'auto',weather:spec.weather||(spec.timeOfDay&&spec.timeOfDay!=='auto'?'clear':'auto'),fx:true,lens:.7,reduced:!!spec.reduced,...defaults,...(spec.quality?{quality:spec.quality}:{}),...(spec.picture?{picture:spec.picture}:{})};
    const t0=performance.now(),renderer=new Renderer(canvas,opts),compile=performance.now()-t0;
-   renderer.govern=()=>{};
+   renderer.govern=()=>{};renderer.lastSeed=seed;
    const g=renderer.gl,dt=STEP*2,style=spec.style||'carve';let camera=null,ev=[],step=0;
    const drive=()=>{
     const t=step*dt,left=z-run.z,settle=style==='carve'?1:clamp(left/9,0,1);

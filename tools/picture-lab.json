@@ -1,13 +1,12 @@
 {
  "scenes":[
-  "(classic|alpine)-(pines|meadow|basin|granite|outskirts)-day",
-  "(classic|alpine)-pines-(golden|blue|night)",
-  "(classic|alpine)-snow-day",
-  "(classic|alpine)-auto-(dusk|moon|aurora)",
-  "(classic|alpine)-pines-day-2x",
-  "classic-mobile-day","alpine-mobile-night",
-  "classic-seq-day",
-  "(classic|alpine)-close-(carve|powder|skid)"
+  "(classic|alpine)-pines-(day|golden|night|blue)",
+  "(classic|alpine)-meadow-(day|golden|night)",
+  "(classic|alpine)-close-(carve|skid|land|powder|ice|ski-carve)",
+  "(classic|alpine)-tuck-day",
+  "(classic|alpine)-auto-(dusk|rose|first|morning|glacial|flurry|amber)",
+  "(classic|alpine)-seq-(day|night)",
+  "(classic|alpine)-basin-(day|night)"
  ],
  "options":{}
 }
