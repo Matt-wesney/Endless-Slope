@@ -641,12 +641,13 @@ void main(){
   lit+=albedo*uAmbient*pow(1.0-nv,3.0)*.55;
  }
  if(ice>.01){
-  // Polished ice mirrors the sky at grazing angles and holds a hard sun glint.
+  // Polished ice mirrors the sky at grazing angles. The sun or the moon lies on
+  // it as a hard core in a broken glade.
   float fresnel=.11+.89*pow(1.0-nv,5.0);
   vec3 mirror=atmosphere(reflect(-view,n));
   float clearIce=smoothstep(.75,1.0,ice)*(1.0-snow);
   lit=mix(lit,mirror,clearIce*fresnel*(1.0-cracks*.5)*.85);
-  lit+=uSunLight*pow(max(dot(normalize(vNormal),halfway),0.0),420.0)*1.5*sunlit*clearIce;
+  lit+=uSunLight*(pow(nh,1600.0)*2.4+pow(nh,180.0)*.20)*sunlit*clearIce;
   lit+=albedo*uAmbient*cracks*.35*ice;
  }
  if(uKind>1.5&&uKind<2.5&&inside<.5){
@@ -693,9 +694,10 @@ void main(){
  if(!room){
   // Lamps that stand together add up as on film, never to white, and close to a
   // flame the eye no longer sees the blue of the night. By day they only add.
-  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*smoothstep(.08,.40,uNight)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0));
+  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*smoothstep(.08,.40,uNight)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0)*(1.0-ice));
  }
- lit+=albedo*warm*uLampPower.x;
+ // Amber on blue ice would turn green: ice throws lamplight back as it comes.
+ lit+=mix(albedo,vec3(luma(albedo)),ice)*warm*uLampPower.x;
  if(uHeadlamp.w>0.0&&inside<.5){
   vec3 to=vWorld-uHeadlamp.xyz;float pool=beam(to);
   if(pool>.003){
@@ -703,7 +705,8 @@ void main(){
    // From so low a lamp every rib and track in the snow stands out; whatever
    // rises to face it is lit far more fully than the ground it stands on.
    float catches=ground>.5?clamp(.92+dot(n-face,dir)*2.4,.22,1.9):.34+1.75*max(dot(n,dir),0.0);
-   lit+=albedo*LAMPLIGHT*uHeadlamp.w*pool*catches;
+   // Where the moon is shut out the lamp looks white, or shadows in it turn brown.
+   lit+=albedo*mix(vec3(.80,.77,.66),LAMPLIGHT,ground>.5?shade:1.0)*uHeadlamp.w*pool*catches;
 #if TIER>0
    if(ground>.5)lit+=LAMPLIGHT*uHeadlamp.w*pool*snow*sparkle(p,vec2(length(across),length(down)),(dir+view).xz*1.7+(p-uCamera.xz)*.043)*4.5;
 #endif
@@ -1239,7 +1242,8 @@ void main(){
   // Warm halation gathers around the brightest light, as it does on film.
   c+=bloom*vec3(1.0,.42,.20)*.022*uLens;
   vec2 aspect=vec2(uSize.x/uSize.y,1.0),light=(vUV-uLightUV)*aspect,axis=vec2(.5)-uLightUV;
-  float veil=exp(-dot(light,light)*2.6)*.085,streak=exp(-abs(light.y)*90.0-abs(light.x)*3.2)*.020;
+  // The veil toward the sun lifts what is bright already; shade stays deep and blue.
+  float veil=exp(-dot(light,light)*2.6)*.085*smoothstep(.04,.90,luma(c)),streak=exp(-abs(light.y)*90.0-abs(light.x)*3.2)*.020;
   float ghost1=aperture((vUV-(vec2(.5)+axis*.37))*aspect),ghost2=aperture((vUV-(vec2(.5)-axis*.20))*aspect);
   float ghosts=(1.0-smoothstep(.055,.11,ghost1))*.008+(1.0-smoothstep(.018,.045,abs(ghost2-.10)))*.005;
   c+=uLightTint*(veil+streak+ghosts)*uFlare*uLens;
