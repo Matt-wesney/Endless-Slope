@@ -115,7 +115,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: ['npm test && npm run build', 'node tests/material-smoke.mjs', 'npm run build && node tests/lodge-visual.mjs', 'node tests/scenic-smoke.mjs']
+        task:
+          - npm test && npm run build
+          - node tests/material-smoke.mjs
+          - npm run build && node tests/lodge-visual.mjs
+          - node tests/scenic-smoke.mjs
+          - npm run build && STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ node tests/riding-visual.mjs
+          - npm run build && STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ node tests/browser-smoke.mjs
+          - npm run build && STATIC_DIRECTORY=dist BASE_URL_PATH=/Endless-Slope/ node tests/park-browser.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -130,3 +137,18 @@ jobs:
           name: checks-${{ strategy.job-index }}
           path: artifacts/
           if-no-files-found: ignore
+  # Does the release before this branch pass the scenic test's skier scenes?
+  before:
+    if: contains(github.event.head_commit.message, '[checks]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8139903202b1e7f21a76f1c46ff96fd4d14d19c0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: LIFE_ONLY=1 node tests/scenic-smoke.mjs

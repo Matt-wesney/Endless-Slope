@@ -87,8 +87,19 @@ export function illumination(weather){
  const exposure=target/key*weather.exposure,film=v=>v/exposure;
  return {sun,sunLight,ambient,bounce,exposure,target:target*weather.exposure,glow:weather.glow.map(v=>film(v*weather.light)),zenith:weather.zenith.map(film),horizon:weather.mist.map(film)};
 }
-function compile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg)}return s}
-function program(gl,v,f){const p=gl.createProgram(),a=compile(gl,gl.VERTEX_SHADER,v),b=compile(gl,gl.FRAGMENT_SHADER,f);gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return {p,u}}
+// All programs go to the driver before anything is asked of one, so it can build
+// them side by side; whoever uses one first waits for that one alone.
+function program(gl,v,f){
+ const p=gl.createProgram(),stages=[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].map(([type,src])=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(p,s);return s});
+ let uniforms=null;gl.linkProgram(p);
+ return {p,get u(){
+  if(uniforms)return uniforms;
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(stages.map(s=>gl.getShaderInfoLog(s)).filter(Boolean).join('\n')||gl.getProgramInfoLog(p));
+  for(const s of stages)gl.deleteShader(s);uniforms={};
+  for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){let n=gl.getActiveUniform(p,i).name;uniforms[n]=gl.getUniformLocation(p,n)}
+  return uniforms;
+ }};
+}
 class Mesh{
  constructor(gl,data,instances=ID,dynamic=false){this.gl=gl;this.vao=gl.createVertexArray();this.buf=gl.createBuffer();this.ins=gl.createBuffer();this.count=data.length/9;this.n=instances.length/8;gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);gl.bufferData(gl.ARRAY_BUFFER,data,dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
@@ -136,7 +147,7 @@ export class Renderer{
   this.post=new PostChain(g,program,makeTexture,this.hdr);
   this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);
   addResortModels(this.modelData);
-  this.lifts=[];
+  this.lifts=[];this.carMeshes=new Map();
   const outfit=rider=>new Map([...createRiderParts({rider})].map(([key,verts])=>[key,new Mesh(g,verts)]));
   this.riders={male:outfit('male'),female:outfit('female')};
   this.rider=options.rider==='female'?'female':'male';
@@ -189,7 +200,7 @@ export class Renderer{
    this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.trackAtlas.resize(QUALITY[q].track);this.shadowMaps();this.resize(true);
   }
  }
- clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();for(const m of this.guestMeshes.values())m.dispose();this.guestMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.beam=null;this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
+ clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();for(const m of this.guestMeshes.values())m.dispose();this.guestMeshes.clear();for(const m of this.carMeshes.values())m.dispose();this.carMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.beam=null;this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
  // Hold the frame rate before the resolution: when frames run long, step the
  // internal resolution down, and probe back up only after a calm stretch.
  govern(dt,active){
@@ -277,9 +288,10 @@ export class Renderer{
    const distance=Math.hypot(o.x-bx,o.z-bz-8),far=alpine?distance>q.lod:!q.lod,vista=alpine&&distance>q.vista;
    if(o.type==='cabin')this.activeCabins.push(o);
    if(o.type==='marker')this.activeMarkers.push([o.x,o.y+1.66*o.scale,o.z,o.variant]);
-   // The gates' lights and the lamps on a kicker's poles warm the snow around them.
+   // The gates' lights and the lamps on a kicker's poles warm the snow around them;
+   // a lip the wind has built carries none.
    if(o.type==='gate')this.activeLights.push([o.x,o.y+3.4,o.z,1.2]);
-   if(o.type==='kicker')this.activeLights.push([o.x,o.y+2.4+o.variant*.5,o.z-.4,.7]);
+   if(o.type==='kicker'&&!o.natural)this.activeLights.push([o.x,o.y+2.4+o.variant*.5,o.z-.4,.7]);
    if(o.type==='cabin'||o.type==='lantern'){
     const front=o.type==='cabin'?2.25:0;
     this.activeLights.push([o.x+Math.sin(o.rot)*front*o.scale,o.y+1.55*o.scale,o.z+Math.cos(o.rot)*front*o.scale,o.type==='cabin'?1.15:.85]);
@@ -315,11 +327,11 @@ export class Renderer{
   this.modelMeshes=new Map([...this.modelMeshes].sort(([a],[b])=>a<b?-1:a>b?1:0));
  }
  syncMountainGuests(run,camera){
-  const groups=new Map();
+  const groups=new Map(),cars=new Map();
   for(const lift of this.lifts)for(const o of liftCars(lift,this.reduced?0:run.time)){
    if(Math.abs(o.x-camera.lookX)>camera.halfWidth*(camera.projectionKind==='perspective'?4:1)+20)continue;
-   if(!groups.has(o.model))groups.set(o.model,[]);
-   groups.get(o.model).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),1,-2);
+   if(!cars.has(o.model))cars.set(o.model,[]);
+   cars.get(o.model).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),1,-2);
   }
   for(const o of mountainGuests(run,this.reduced)){
    if(Math.abs(o.x-camera.lookX)>camera.halfWidth*2.8+12)continue;
@@ -327,8 +339,11 @@ export class Renderer{
    if(!groups.has(key))groups.set(key,[]);
    groups.get(key).push(o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),1,0);
   }
-  for(const [key,data] of groups){let m=this.guestMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.guestMeshes.set(key,m)}else m.instances(new Float32Array(data))}
-  for(const [key,m] of this.guestMeshes)if(!groups.has(key)){m.dispose();this.guestMeshes.delete(key)}
+  // Cable cars keep a list of their own: they are no skiers, and never reorder them.
+  for(const [meshes,list] of [[this.carMeshes,cars],[this.guestMeshes,groups]]){
+   for(const [key,data] of list){let m=meshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));meshes.set(key,m)}else m.instances(new Float32Array(data))}
+   for(const [key,m] of meshes)if(!list.has(key)){m.dispose();meshes.delete(key)}
+  }
  }
  // Snow in the air. `mist` is the sheet that leaves the edge, many fine puffs that
  // close into one plume; `grain` the grit thrown out ahead of it, `dust` the cloud
@@ -400,8 +415,8 @@ export class Renderer{
    if(events.includes('flow')&&!this.reduced)emit(16,()=>{const a=rnd()*6.283,v=1.4+rnd()*2.2;spawn(run.x,ground+.5,run.z,Math.cos(a)*v+tx*run.speed*.55,1.1+rnd()*2.0,Math.sin(a)*v+tz*run.speed*.55,.6+rnd()*.5,.06,'glint')});
    // A close pass shakes the snow from the nearest bough.
    if(events.includes('near')&&!this.reduced){
-    const tree=run.world.nearby(run.x,run.z,3.2).filter(o=>o.type==='tree').sort((a,b)=>Math.hypot(a.x-run.x,a.z-run.z)-Math.hypot(b.x-run.x,b.z-run.z))[0];
-    if(tree)for(let i=0;i<34;i++){const a=rnd()*6.283,r=(.2+rnd()*.9)*tree.scale;spawn(tree.x+Math.cos(a)*r,tree.y+(1.2+rnd()*3.0)*tree.scale,tree.z+Math.sin(a)*r,Math.cos(a)*.5,-.3-rnd()*.8,Math.sin(a)*.5,.9+rnd()*.8,i%3?.04+rnd()*.05:.16+rnd()*.2,i%3?'powder':'dust')}
+    const tree=run.nearObject;
+    if(tree?.type==='tree')for(let i=0;i<34;i++){const a=rnd()*6.283,r=(.2+rnd()*.9)*tree.scale;spawn(tree.x+Math.cos(a)*r,tree.y+(1.2+rnd()*3.0)*tree.scale,tree.z+Math.sin(a)*r,Math.cos(a)*.5,-.3-rnd()*.8,Math.sin(a)*.5,.9+rnd()*.8,i%3?.04+rnd()*.05:.16+rnd()*.2,i%3?'powder':'dust')}
    }
    // A collected marker scatters its light.
    if(events.includes('collect'))for(let i=0;i<(this.reduced?8:20);i++){const a=rnd()*6.283,v=1.2+rnd()*2.6;spawn(run.x,ground+1.3,run.z,Math.cos(a)*v,1.2+rnd()*2.6,Math.sin(a)*v+run.speed*.35,.45+rnd()*.45,.045+rnd()*.05,'spark')}
@@ -495,10 +510,10 @@ export class Renderer{
    soft.set([p.x,p.y,p.z,p.size*1.45,...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),fade*(smoke?.24:.17),POWDER+.40,p.turn,smoke?1:.38,smoke?.9:1],s);s+=SPRITE;
   }
   // By moonlight flakes are paler than the blue slope, or nobody would see them fall.
-  const pale=tint.map(v=>(v+(1-v)*.5*weather.night)*(1+.7*weather.night));
+  const pale=[2.6,1.7,1.1].map((v,i)=>tint[i]+v*weather.night),plain=1+.25*weather.night;
   for(let i=0;i<snowfall.length;i+=8){
    const bokeh=clamp((snowfall[i+3]-.10)/.12,0,1),[size,turn,thin]=smear(weather.wind*.4,-.9,weather.wind*.12,.03+snowfall[i+3]*1.75,.0030);
-   soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size,...pale,snowfall[i+7],FLAKE,turn,thin,bokeh],s);s+=SPRITE;
+   soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size,...pale,snowfall[i+7]*plain,FLAKE,turn,thin,bokeh],s);s+=SPRITE;
   }
   // Lanterns and windows warm the air around them; markers keep a small pulse.
   // Over sunlit snow a halo could only darken, so it belongs to the evening.
@@ -549,7 +564,7 @@ export class Renderer{
    // A cable is far thinner than the light's blur on the snow below it.
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,1);for(const [key,m] of this.modelMeshes)if(!shadow||!key.startsWith('cable:'))m.draw();
    if(prog.u.uKind)g.uniform1f(prog.u.uKind,2);
-   for(const m of this.guestMeshes.values())m.draw();
+   for(const m of [...this.carMeshes.values(),...this.guestMeshes.values()])m.draw();
    for(const part of pose){
     g.uniformMatrix3fv(prog.u.uPoseMatrix,false,part.matrix);g.uniform3fv(prog.u.uPoseOffset,part.offset);
     const mesh=riderMeshes.get(part.key);

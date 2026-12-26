@@ -1,39 +1,6 @@
 {
  "scenes": [
-  "(classic|alpine)-bench-day",
-  "classic-ride-carve",
-  "alpine-lane-night",
-  "(classic|alpine)-granite-(day|golden)",
-  "(classic|alpine)-granite-day-2x",
-  "alpine-seq-granite",
-  "alpine-granite-day-(low|medium)",
-  "(classic|alpine)-snow-night",
-  "classic-pines-golden",
-  "(classic|alpine)-auto-(dusk|rose|first|morning|clear|glacial|flurry|amber)",
-  "alpine-(pines|meadow|basin|outskirts)-day",
-  "alpine-(pines|basin)-night",
-  "alpine-ultrawide-golden",
-  "classic-ultrawide-day",
-  "(classic|alpine)-1080-(day|golden)",
-  "classic-nofloat-golden"
+  "(classic|alpine)-(?!bench|translated).*"
  ],
- "options": {},
- "variants": [
-  {
-   "name": "a",
-   "only": ".*-bench-day",
-   "edits": []
-  },
-  {
-   "name": "b",
-   "only": ".*-bench-day",
-   "edits": [
-    [
-     "src/renderer.js",
-     "this.direct=/Direct3D/.test(",
-     "this.direct=!/Direct3D/.test("
-    ]
-   ]
-  }
- ]
+ "options": {}
 }
