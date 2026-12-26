@@ -20,7 +20,7 @@ await copyFile(font+'files/signika-latin-wght-normal.woff2','assets/ui/signika.w
  }
  await page.close();for(const f of ['signika.woff2','signika-license.txt','finn.webp','mira.webp'])await copyFile('assets/ui/'+f,out+'/assets/'+f)}
 
-const VIEWS=[['desktop',1280,800],['compact',1000,650],['wide',1920,1080],['tablet',600,800,1],['phone',390,844,1],['mini',320,568,1],['landscape',844,390,1],['small',761,600],['tiny',640,480]];
+const VIEWS=[['desktop',1280,800],['compact',1000,650],['wide',1920,1080],['tablet',600,800,1],['phone',390,844,1],['mini',320,568,1],['landscape',844,390,1],['small',761,600],['tiny',640,480],['low',1280,560],['se',667,375,1]];
 // Layout faults a glance can miss: things off the screen, clipped words, controls too small or on top of each other.
 const audit=()=>{
  const faults=[],W=innerWidth,H=innerHeight,name=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().split(/\s+/).join('.'):'')+' "'+(e.textContent||'').trim().slice(0,24)+'"';

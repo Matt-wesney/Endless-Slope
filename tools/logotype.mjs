@@ -1,7 +1,9 @@
 // The logotype is one skier's line: ENDLESS falls away into a long traverse that
 // becomes the first S of SLOPE, then runs on down as the post the signs hang on.
 // Every letter is a centreline of straights and arcs, and the two tracks are exact
-// parallel offsets of it. `node tools/logotype.mjs` prints the markup in index.html.
+// parallel offsets of it. `node tools/logotype.mjs` prints the markup in index.html;
+// `node tools/logotype.mjs docs/readme/logo.svg` writes it as a picture of its own.
+import {writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 const rad=a=>a*Math.PI/180,round=n=>Number(n.toFixed(2));
 export class Line{
@@ -61,7 +63,13 @@ export const TRACK=8.5,GAUGE=(9+TRACK)/2;
 export function markup(logo=logotype(),indent='  '){
  return logo.lines.map(({line,dx,dy,order,name})=>[-GAUGE,GAUGE].map(o=>`${indent}<path pathLength="1"${name?` class="${name}"`:''} style="--i:${order}" d="${line.path(o,dx,dy)}"/>`).join('\n')).join('\n');
 }
+// On its own there is no post to run on into, and the ink follows the reader's light or dark page.
+export function picture(logo=logotype()){
+ const paths=logo.lines.filter(l=>!['turn','post'].includes(l.name)).flatMap(({line,dx,dy})=>[-GAUGE,GAUGE].map(o=>` <path d="${line.path(o,dx,dy)}"/>`));
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${logo.width} ${logo.height}" fill="none" stroke="#0e2326" stroke-width="${TRACK}">\n <title>Endless Slope</title>\n <style>@media(prefers-color-scheme:dark){svg{stroke:#f5f8fa}}</style>\n${paths.join('\n')}\n</svg>\n`;
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const logo=logotype();
- console.log(`<svg class="logotype" viewBox="0 0 ${logo.width} ${logo.height}" aria-hidden="true">\n${markup(logo,' ')}\n</svg>`);
+ if(process.argv[2])await writeFile(process.argv[2],picture(logo));
+ else console.log(`<svg class="logotype" viewBox="0 0 ${logo.width} ${logo.height}" aria-hidden="true">\n${markup(logo,' ')}\n</svg>`);
 }

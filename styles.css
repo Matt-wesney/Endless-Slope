@@ -428,10 +428,14 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .photo-mode.preview :is(.photo-board,.photo-frame){display:none}
 
 /* Smaller windows. The rider stands a third of the way across the lodge, so the menu stops short of that. */
-@container (aspect-ratio>11/10) and (max-width:1160px){.ui>*{--left:46px;--logo:266px;--big:66px;--small:48px;--gap:7px}.home .sign{font-size:18px}.home .sign.big{font-size:25px}.home .extra,.kit svg{display:none}.home .sign{padding-right:calc(var(--h)/2 + 25px)}.kit button{gap:5px}.face{width:28px;height:28px}.home-menu .links{gap:0 10px;font-size:15px}.home-menu .links button{gap:6px}}
+@container (aspect-ratio>11/10) and ((max-width:1160px) or (max-height:610px)){.ui>*{--left:46px;--logo:266px;--big:66px;--small:48px;--gap:7px}.home .sign{font-size:18px}.home .sign.big{font-size:25px}.home .extra,.kit svg{display:none}.home .sign{padding-right:calc(var(--h)/2 + 25px)}.kit button{gap:5px}.face{width:28px;height:28px}.home-menu .links{gap:0 10px;font-size:15px}.home-menu .links button{gap:6px}}
 @container (aspect-ratio>11/10) and (max-width:940px){.ui>*{--left:30px;--logo:206px;--big:58px;--small:46px;--edge:18px;--board:390px}
  .home .sign{gap:10px;padding-left:16px;font-size:17px}.home .sign.big{font-size:22px}.home .sign .note{display:none}
- .home .kit{grid-template-columns:1fr}.colophon{display:none}}
+ .home .kit{grid-template-columns:1fr}.colophon{display:none}
+ .home-menu .links svg{display:none}.home-menu .links{gap:0 16px}
+ .refuge-actions{grid-template-columns:1fr}
+ .refuge-actions button{min-height:46px;padding:5px 12px}
+ .refuge-actions span{display:flex;flex:1;justify-content:space-between;align-items:baseline;gap:8px}}
 /* The figures stand one over the other where there is no room for them side by side. */
 @container (max-width:1200px){
  .figures{display:grid;gap:3px;text-align:right}
@@ -440,7 +444,18 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .figure strong{font-size:27px}
  .speed-panel :is(.tracks,small){display:none}
 }
-@container (max-height:700px) and (min-width:941px){.ui>*{--top:28px}.kit{margin-top:14px}}
+@container (aspect-ratio>11/10) and (max-height:700px){.ui>*{--top:28px}.kit{margin-top:14px}}
+/* Narrower still, the figures take the corner and the buttons go below them, so the plate over the rider
+   has the middle to itself. Chances and the course stay; the pause board has the rest. */
+@container (aspect-ratio>11/10) and (max-width:900px){
+ .distance-value{font-size:44px}
+ .hud-line #resolve-next,body:not([data-mode=park]) .hud-line #region{display:none}
+ .course{width:150px}
+ .figures{right:var(--er)}
+ body:not(:is([data-state=home],[data-state=lodge])) .topbar{top:calc(var(--et) + 74px);padding-top:0}
+ .hud-centre{width:min(350px,calc(100cqw - 356px))}
+ .keys{gap:10px;padding:7px 10px;font-size:14px}
+}
 @container (max-height:600px){.colophon{display:none}}
 
 /* Tall screens: the board moves to the foot, and the lodge keeps the top. */
@@ -516,10 +531,11 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .loading .sign{padding-right:calc(var(--h)/2 + 20px)}
  .pause-board .board-body,.result-board .board-body{padding-left:26px}
 }
-/* Phones on their side. */
-@container (aspect-ratio>11/10) and (max-height:470px){
- .ui>*{--edge:16px;--left:max(28px,env(safe-area-inset-left));--top:14px;--logo:174px;--big:50px;--small:42px;--gap:6px}
+/* Phones on their side, and any window as low as that. */
+@container (aspect-ratio>11/10) and (max-height:545px){
+ .ui>*{--edge:16px;--left:max(28px,env(safe-area-inset-left));--top:clamp(14px,calc(50cqh - 181px),76px);--logo:174px;--big:50px;--small:42px;--gap:6px}
  .home-menu{width:min(302px,calc(38cqw - 8px))}
+ .home-menu .links svg{display:block}
  .home .signs{grid-template-columns:1fr 1fr}
  .home .signs :is(#start,#daily){grid-column:1/-1}
  .home .sign{font-size:16px}.home .sign.big{font-size:21px}.home #park .extra{display:none}
@@ -530,7 +546,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .home-menu .links{margin-top:2px;gap:0 14px}
  .distance-value{font-size:38px}.figure strong{font-size:25px}
  .hud:before{height:110px}
- .hud-centre{top:calc(var(--et) - 4px);width:286px}
+ .hud-centre{top:calc(var(--et) - 4px);width:min(286px,calc(100cqw - 356px))}
  .play-hint{top:calc(100cqh - 100px)}
  .bonus{margin-top:12px}
  .park-guide>:not(.park-feature-row),.trick-card>small{display:none}
@@ -551,10 +567,17 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .trail-map{height:104px;margin-top:8px}
  .refuge .home-menu{width:min(340px,40cqw)}
  .refuge h2{margin-bottom:12px;font-size:24px}
+ .refuge-actions{grid-template-columns:1fr 1fr}
  .refuge-actions button{min-height:48px;padding:5px 10px}.refuge-actions small{display:none}
  #lodge-status{margin-top:8px}
  .photo-mode{--board:320px}
  .board-head{padding-top:14px;padding-bottom:8px}
+}
+@container (aspect-ratio>11/10) and (max-height:545px) and (max-width:760px){
+ .home .sign:is(#start,#daily) .note,.home-menu .face,.home-menu .links svg{display:none}
+ .home .sign:is(#zen,#park){gap:7px;padding-left:10px;font-size:15px}
+ .home .sign:is(#zen,#park) svg.trail{width:18px;height:18px}
+ .refuge-actions button{gap:7px;padding:5px 8px;font-size:15px}
 }
 
 /* Newer browsers let the open list match its board. */

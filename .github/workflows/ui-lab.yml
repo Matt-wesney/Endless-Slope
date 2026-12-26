@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: ['desktop,wide', 'compact,tablet,landscape', 'phone,mini', 'small,tiny']
+        only: ['desktop,wide', 'compact,tablet,landscape', 'phone,mini', 'small,tiny', 'low,se']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
