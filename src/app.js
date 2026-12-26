@@ -648,14 +648,16 @@ async function boot(){try{renderer=new Renderer(el.canvas,prefs);if(sharedSeed)s
 requestAnimationFrame(boot);
 
 if('serviceWorker' in navigator&&isSecureContext){
- // A new release installs in the background and then waits for every copy of the game to close.
- // An installed app can stay open for days, so base camp offers the waiting build instead.
- const sw=navigator.serviceWorker;let pending=null,reloading=false;
- const offer=worker=>{if(!worker||!sw.controller)return;pending=worker;$('update').hidden=false};
- const watch=reg=>{offer(reg.waiting);reg.addEventListener('updatefound',()=>{const next=reg.installing;next?.addEventListener('statechange',()=>{if(next.state==='installed')offer(next)})});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})};
- $('update').onclick=()=>{if(!pending)return;reloading=true;$('update').disabled=true;pending.postMessage('activate')};
- sw.addEventListener('controllerchange',()=>{if(reloading)location.reload()});
+ // A new release installs in the background and takes over once it is complete. The next load shows it.
+ // Someone who has just opened the game and touched nothing gets it at once; anyone else is told at base camp.
+ const sw=navigator.serviceWorker;let known=!!sw.controller,touched=false;
+ for(const event of ['pointerdown','keydown'])addEventListener(event,()=>{touched=true},{capture:true,once:true});
+ sw.addEventListener('controllerchange',()=>{
+  if(!known){known=true;return} // The first visit has nothing older to replace.
+  if(state==='loading'||state==='home'&&!touched)location.reload();else $('update').hidden=false;
+ });
+ $('update').onclick=()=>{$('update').disabled=true;location.reload()};
+ const watch=reg=>document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
  const register=()=>sw.register('./sw.js').then(watch).catch(()=>{});
  // The recoverable bootstrap imports this module asynchronously. It can arrive
  // after window.load, so registration must handle an already loaded document.

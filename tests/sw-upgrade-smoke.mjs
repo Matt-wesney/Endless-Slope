@@ -50,7 +50,7 @@ const readResponses=(page,urls)=>page.evaluate(async urls=>Promise.all(urls.map(
 // Playwright's injected poller treats an async predicate's Promise as truthy.
 // Await its resolved boolean in Node before deciding whether the state is ready.
 async function waitForState(page,predicate,arg,label){
- const deadline=Date.now()+8000;
+ const deadline=Date.now()+20000;
  while(Date.now()<deadline){
   if(await page.evaluate(predicate,arg))return;
   await new Promise(done=>setTimeout(done,100));
@@ -98,6 +98,7 @@ try{
  assertRevision(await readResponses(oldPage,urls),previous);
  report.stages.push('old worker installed; HTML and imported module are coherent');
 
+ await oldPage.evaluate(async({cache,url})=>(await caches.open(cache)).put(url,new Response('only in the old release')),{cache:oldCache,url:app+'assets/gone.txt'});
  served=current;
  // Prove the defect's precondition after the server changes: the uncontrolled
  // page still obtains OLD bytes without contacting the now-NEW server.
@@ -106,8 +107,8 @@ try{
  assert.equal(await control.evaluate(()=>navigator.serviceWorker.controller),null);
  report.stages.push('fresh old HTTP-cache trap verified after server revision changed');
  await control.evaluate(async app=>{const registration=await navigator.serviceWorker.getRegistration(app);if(!registration)throw Error('Missing old registration');await registration.update()},app);
- await waitForState(control,async app=>(await navigator.serviceWorker.getRegistration(app))?.waiting?.state==='installed',app,'new worker to finish installing and wait');
- await diagnostics('new worker installed and waiting');
+ await waitForState(control,async app=>{const r=await navigator.serviceWorker.getRegistration(app);return !r.installing&&!r.waiting&&r.active?.state==='activated'&&(await caches.keys()).length===2},app,'new worker to finish installing and take over');
+ await diagnostics('new worker took over');
  const installed=await control.evaluate(async({cache,urls})=>{
   if(!(await caches.keys()).includes(cache))throw Error('Missing installed cache: '+cache);
   const storage=await caches.open(cache);
@@ -115,17 +116,14 @@ try{
  },{cache:currentCache,urls});
  assertRevision(installed,current);
  assert.ok(counts().every((count,i)=>count>beforeTrap[i]),'install must refetch every tagged resource despite HTTP freshness');
- // Fetch through the still-controlled old client, not merely its old DOM.
- assertRevision(await readResponses(oldPage,urls),previous);
+ // The open page is left alone and can still reach what only its own release had.
  assert.equal(await oldPage.locator('body').getAttribute('data-module-release'),previous);
- assert.equal(await control.evaluate(async app=>(await navigator.serviceWorker.getRegistration(app)).waiting?.state,app),'installed');
- report.stages.push('waiting cache contains new bytes; open old client still serves old shell');
-
+ assert.equal(await oldPage.evaluate(async url=>(await fetch(url)).text(),app+'assets/gone.txt'),'only in the old release');
+ report.stages.push('new worker takes over; the open page keeps running and keeps its files');
+ await oldPage.reload();await oldPage.waitForFunction(revision=>document.body.dataset.moduleRelease===revision,current);
+ assertRevision(await readResponses(oldPage,urls),current);
+ report.stages.push('an ordinary refresh shows the new release');
  await oldPage.close();
- await waitForState(control,async({app,oldCache,currentCache})=>{
-  const registration=await navigator.serviceWorker.getRegistration(app),keys=await caches.keys();
-  return registration?.active?.state==='activated'&&!registration.waiting&&keys.includes(currentCache)&&!keys.includes(oldCache);
- },{app,oldCache,currentCache},'new worker activation and old-cache cleanup');
  await context.setOffline(true);
  const fresh=await context.newPage();await fresh.goto(app);
  await fresh.waitForFunction(revision=>document.body.dataset.moduleRelease===revision,current);
@@ -133,9 +131,9 @@ try{
  assertRevision(await readResponses(fresh,urls),current);
  assert.equal(await fresh.evaluate(()=>localStorage.getItem('endless-slope.upgrade-sentinel')),'saved-player-data');
  assert.ok(await fresh.evaluate(()=>!!navigator.serviceWorker.controller));
- report.stages.push('new worker activates after old client closes; offline HTML/module and saved data verified');
+ report.stages.push('offline HTML/module and saved data verified');
  report.passed=true;
- console.log('Service-worker upgrade passed: fresh HTTP cache bypass, coherent waiting shell, offline activation, and saved-player-data preservation.');
+ console.log('Service-worker upgrade passed: fresh HTTP cache bypass, takeover on refresh, offline play, and saved-player-data preservation.');
 }catch(error){
  report.passed=false;report.error=String(error);await diagnostics('failure');
  console.error('Service-worker upgrade diagnostics:',JSON.stringify({workerResponses:report.workerResponses,diagnostics:report.diagnostics}));

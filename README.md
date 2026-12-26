@@ -133,7 +133,7 @@ The **Share this mountain** action on the results screen copies a link to the sa
 
 After a successful online visit, the service worker caches the complete app, including its terrain worker and about 10 MB of music and sound, for later offline visits. Offline play requires HTTPS or localhost and a browser that supports service workers. Downloaded photographs and records remain on your device.
 
-Each release uses a separate, complete cache. Installation fetches fresh files instead of reusing older HTTP-cache responses. Existing tabs keep their current revision until closed. Close all Endless Slope tabs and reopen the game to activate an available update. The lodge menu shows the version; the deployed `release.json` identifies its source commit.
+Each release uses a separate, complete cache. Installation fetches fresh files instead of reusing older HTTP-cache responses. A new release downloads in the background while the game is open and takes over when it is complete, so the next refresh shows it. If you have just opened the lodge and touched nothing, it reloads by itself; otherwise the lodge menu offers **Update ready**. A ride is never interrupted: an open page can still reach the files of the release before. The lodge menu shows the version; the deployed `release.json` identifies its source commit.
 
 ## Run locally
 
@@ -221,6 +221,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the pixel typeface used until 0.16. It is no longer part of the game.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and hold still in photo mode and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.17.2** brings new releases in with an ordinary refresh. The game no longer has to be closed first.
 
 **0.17.1** takes the up and down drags out of the touch controls. You steer sideways and tap to jump; running straight speeds you up and a held turn slows you down. In the air, tap to flip and hold to grab, and neither can cost you the landing. The thumb marker, the hint line, the key guide and the on-screen buttons are gone from the ride. How to play has the controls.
 

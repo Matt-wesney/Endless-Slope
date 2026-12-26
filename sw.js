@@ -1,5 +1,5 @@
 // The app is local-first and contains no external runtime assets.
-const CACHE='endless-slope-0.17.1';
+const CACHE='endless-slope-0.17.2';
 const PATHS=['./','./index.html','./styles.css','./favicon.ico','./manifest.webmanifest',
  './assets/icons/apple-touch-icon.png','./assets/icons/maskable-512.png','./src/riding.js',
  './src/resort.js','./src/lift-art.js','./src/ridge-art.js','./src/village-art.js',
@@ -79,13 +79,35 @@ const PATHS=['./','./index.html','./styles.css','./favicon.ico','./manifest.webm
 const scope=self.registration.scope;
 const index=new URL('./index.html',scope).href,root=new URL('./',scope).href;
 const allowed=new Set(PATHS.map(p=>new URL(p,scope).href));
-// Install the entire revision before it can serve any file. Do not skip waiting:
-// an older open game must continue using its own immutable shell until closed.
+const ours=async()=>(await caches.keys()).filter(k=>k.startsWith('endless-slope-')&&k!==CACHE);
+const pages=async()=>new Set((await self.clients.matchAll({type:'window',includeUncontrolled:true})).map(c=>c.id));
+// A page that has only just opened may still be loading its modules, and must not get half of them from
+// another release. Wait until no page is younger than a few seconds.
+const SETTLE=3000;
+async function settled(){
+ let before=await pages();
+ for(let i=0;i<10;i++){
+  await new Promise(done=>setTimeout(done,SETTLE));
+  const now=await pages();if([...now].every(id=>before.has(id)))return;
+  before=now;
+ }
+}
+// Install the entire revision before it can serve any file, then take over: the next refresh shows it.
 // Bypass fresh HTTP-cache entries so a new shell cannot freeze older release bytes.
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS.map(path=>new Request(new URL(path,scope),{cache:'reload'})))))});
-// The page asks for this only when the player taps "Update ready" at base camp; it then reloads.
-self.addEventListener('message',e=>{if(e.data==='activate')self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('endless-slope-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('install',e=>{e.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ await cache.addAll(PATHS.map(path=>new Request(new URL(path,scope),{cache:'reload'})));
+ if(self.registration.active)await settled();
+ await self.skipWaiting();
+})())});
+// Up to 0.17.1 the "Update ready" button sends this and waits for a change of worker that has already happened.
+self.addEventListener('message',e=>{if(e.data!=='activate')return;if(self.registration.active?.state==='activated'&&!self.registration.waiting)e.waitUntil(Promise.resolve(e.source?.navigate?.(e.source.url)).catch(()=>{}));else self.skipWaiting()});
+// The release before this one stays, for a page that is still open on it. Older ones go.
+self.addEventListener('activate',e=>{e.waitUntil((async()=>{
+ for(const k of (await ours()).slice(0,-1))await caches.delete(k);
+ await self.clients.claim();
+})())});
+async function fromLastRelease(url){for(const k of await ours()){const found=await (await caches.open(k)).match(url);if(found)return found}}
 // Media elements stream music with byte-range requests; answer them from the cached file.
 async function partial(response,range){
  const blob=await response.blob(),size=blob.size,m=/^bytes=(\d*)-(\d*)$/.exec(range.trim());
@@ -99,8 +121,8 @@ self.addEventListener('fetch',e=>{
  if(url.origin!==self.location.origin)return;
  const path=new URL(url.pathname,url.origin).href;
  const key=e.request.mode==='navigate'&&(path===root||path===index)?index:url.href;
- if(!allowed.has(key))return;
+ if(!url.href.startsWith(scope))return;
  // Once installed, keep the versioned app graph coherent instead of mixing
  // a freshly fetched module with an older cached dependency.
- e.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(key);const range=e.request.headers.get('range');if(cached&&range)return partial(cached,range);return cached||fetch(e.request)})());
+ e.respondWith((async()=>{const cached=allowed.has(key)?await (await caches.open(CACHE)).match(key):await fromLastRelease(key);const range=e.request.headers.get('range');if(cached&&range)return partial(cached,range);return cached||fetch(e.request)})());
 });
