@@ -1,5 +1,8 @@
-// The logotype is one skier's line. Every letter is a centreline built from
-// straights and arcs; the two tracks are exact parallel offsets of it.
+// The logotype is one skier's line: ENDLESS falls away into a long traverse that
+// becomes the first S of SLOPE, then runs on down as the post the signs hang on.
+// Every letter is a centreline of straights and arcs, and the two tracks are exact
+// parallel offsets of it. `node tools/logotype.mjs` prints the markup in index.html.
+import {pathToFileURL} from 'node:url';
 const rad=a=>a*Math.PI/180,round=n=>Number(n.toFixed(2));
 export class Line{
  constructor(x,y,heading){this.start=[x,y,heading];this.x=x;this.y=y;this.a=heading;this.ops=[]}
@@ -36,22 +39,29 @@ export const letters={
  O:(w=74,r=24)=>W(w,L(w/2,LO,0).f(w/2-LO-r).r(r).f(HI-LO-2*r).r(r).f(w-2*LO-2*r).r(r).f(HI-LO-2*r).r(r).f(w/2-LO-r).close()),
  P:(w=66,c=13,r=21)=>W(w,L(LO,100,270).f(100-LO-c).r(c).f(w-2*LO-c-r).r(r,180).f(w-2*LO-r-IN))
 };
-// ENDLES, then an S that falls away into a long traverse and becomes the S of SLOPE.
-export function logotype({gap=12,row=14,justify=false,tail=false,wide=1}={}){
- const lines=[];let x=0;const place=(l,dx,dy)=>{for(const line of l.lines)lines.push([line,dx,dy])};
+// Letters keep their own centrelines so the page can lay them down in order.
+export function logotype({gap=12,row=14}={}){
+ const lines=[];let x=0,order=0;
+ const place=(letter,dx,dy)=>{for(const line of letter.lines)lines.push({line,dx,dy,order});order++};
  for(const [ch,after] of [['E',gap],['N',gap],['D',gap],['L',gap-5],['E',gap],['S',gap]]){const l=letters[ch]();place(l,x,0);x+=l.w+after}
+ // The run: S, traverse, S. Its bowls are larger because it drops a line as it turns.
  const top=LO,cross=100+row+H,r=(cross-top)/4,right=x+88,low=cross+(cross-top);
  const run=L(right-4,top,180).f(right-4-(x+LO+r)).l(r,180).f(88-2*LO-2*r).r(r,180);
- run.f(right-LO-r-(LO+r)).l(r,180).f(88-2*LO-2*r).r(r,180);
- if(tail)run.f(88-2*LO-2*r).l(r).f(tail);else run.f(88-LO-r-4);
- lines.push([run,0,0]);
- const y=low+H-100;let x2=88+gap;
- const second=justify?[['L',84],['O',104],['P',98],['E',right-(88+gap)-84-104-98-3*gap+4]]:[['L',54],['O',74],['P',66],['E',60]];
+ run.f(right-LO-r-(LO+r)).l(r,180).f(88-2*LO-2*r).r(r,180).f(88-2*LO-2*r);
+ lines.push({line:run,dx:0,dy:0,order,name:'run'});order+=3;
+ const y=low+H-100,second=[['L',84],['O',104],['P',98],['E',right-(88+gap)-84-104-98-3*gap+4]];let x2=88+gap;
  for(const [ch,w] of second){const l=letters[ch](w);place(l,x2,y);x2+=l.w+(ch==='L'?gap-4:gap)}
- return {width:right,height:low+H,lines};
+ // Two ways to end: square with the letters, or turning down to become the post.
+ lines.push({line:L(LO+r,low,180).f(LO+r-4),dx:0,dy:0,order:9,name:'stop'});
+ lines.push({line:L(LO+r,low,180).l(r),dx:0,dy:0,order:9,name:'turn'});
+ lines.push({line:L(LO,low+r,90).f(1400),dx:0,dy:0,order:10,name:'post'});
+ return {width:round(right),height:round(low+H),foot:round(low+r),lines};
 }
-export function draw(logo,{track=8.5,gap=9,triple=false}={}){
- const o=triple?[-10.4,0,10.4]:[-(gap+track)/2,(gap+track)/2],t=triple?5.2:track;
- return logo.lines.map(([line,dx,dy])=>o.map(v=>`<path d="${line.path(v,dx,dy)}"/>`).join('')).join('').replace(/^/,`<g fill="none" stroke="currentColor" stroke-width="${t}">`)+'</g>';
+export const TRACK=8.5,GAUGE=(9+TRACK)/2;
+export function markup(logo=logotype(),indent='  '){
+ return logo.lines.map(({line,dx,dy,order,name})=>[-GAUGE,GAUGE].map(o=>`${indent}<path pathLength="1"${name?` class="${name}"`:''} style="--i:${order}" d="${line.path(o,dx,dy)}"/>`).join('\n')).join('\n');
 }
-export const svg=(logo,options={},attrs='')=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${round(logo.width)} ${round(logo.height)}" ${attrs}>${draw(logo,options)}</svg>`;
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const logo=logotype();
+ console.log(`<svg class="logotype" viewBox="0 0 ${logo.width} ${logo.height}" aria-hidden="true">\n${markup(logo,' ')}\n</svg>`);
+}
