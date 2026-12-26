@@ -12,36 +12,44 @@ import {terrain} from './terrain.js';
 import {planCamera} from './camera.js';
 import {landscape,distantTrees,distantPine} from './landscape.js';
 export {planCamera} from './camera.js';
-import {sceneVert,sceneFrag,depthFrag,screenVert,skyFrag,spriteVert,spriteFrag} from './shaders.js';
+import {sceneVert,sceneFrag,depthFrag,screenVert,skyFrag,spriteVert,spriteFrag,reliefFrag,shadeFrag} from './shaders.js';
 import {PostChain} from './post.js';
 import {LodgeRenderer} from './lodge-renderer.js';
 const ID=new Float32Array([0,0,0,1,1,0,1,0]);
-// The picture is pixel art of about LINES rows. `samples` is how many internal
-// pixels feed each art pixel along one side; `multisample` smooths their edges.
-// tier selects the shader detail; occlusion and shafts are sample counts (0 is off).
+// A crisp frame is rendered at the resolution of the screen, up to a budget of
+// `rows` at 16:9; `edges` is its multisampling. The pixel picture is art of about
+// LINES rows: `samples` is how many internal pixels feed each art pixel along
+// one side, and `multisample` smooths their edges. tier selects the shader
+// detail; occlusion and shafts are sample counts (0 is off).
 const LINES=380;
 const QUALITY={
- low:{samples:1,multisample:0,shadow:1024,cascade:768,tier:0,bloom:4,occlusion:0,shafts:0,particles:450,snow:120,snowfall:180,track:512,lod:0,vista:44},
- medium:{samples:2,multisample:0,shadow:1536,cascade:1024,tier:1,bloom:5,occlusion:0,shafts:8,particles:1000,snow:220,snowfall:360,track:768,lod:18,vista:58},
- high:{samples:2,multisample:4,shadow:2048,cascade:1536,tier:2,bloom:6,occlusion:10,shafts:12,particles:2200,snow:420,snowfall:720,track:1024,lod:25,vista:74},
- ultra:{samples:3,multisample:4,shadow:3072,cascade:2048,tier:3,bloom:6,occlusion:14,shafts:18,particles:4200,snow:660,snowfall:1100,track:1280,lod:34,vista:88}
+ low:{rows:620,edges:2,samples:1,multisample:0,shadow:1024,cascade:768,tier:0,bloom:4,occlusion:0,shafts:0,particles:450,snow:120,snowfall:180,track:1024,lod:0,vista:44},
+ medium:{rows:810,edges:4,samples:2,multisample:0,shadow:1536,cascade:1024,tier:1,bloom:5,occlusion:0,shafts:8,particles:1000,snow:220,snowfall:360,track:1536,lod:18,vista:58},
+ high:{rows:1080,edges:4,samples:2,multisample:4,shadow:2048,cascade:1536,tier:2,bloom:6,occlusion:8,shafts:10,particles:2200,snow:420,snowfall:720,track:2048,lod:25,vista:74},
+ ultra:{rows:1440,edges:4,samples:3,multisample:4,shadow:3072,cascade:2048,tier:3,bloom:6,occlusion:14,shafts:18,particles:4200,snow:660,snowfall:1100,track:2560,lod:34,vista:88}
 };
-// Move through real internal sample counts. Repeated severe frames must lower
-// the workload too; ignoring them leaves the slowest devices stuck forever.
-// An isolated stall decays away, while a recovery waits for sustained headroom.
-export function resolutionScale(pace,scale,samples,elapsed,eligible=true){
+// Every step down drops about a quarter of the pixels, so each one is felt.
+export const CRISP_STEPS=[1,.87,.76,.66,.57,.5,.43];
+// Move through real changes in the internal resolution: whole sample counts for
+// the pixel grid, the fractions above for a crisp frame. Repeated severe frames
+// must lower the workload too; ignoring them leaves the slowest devices stuck
+// forever. An isolated stall decays away, while a recovery waits for sustained
+// headroom.
+export function resolutionScale(pace,scale,steps,elapsed,eligible=true){
  if(!eligible||!Number.isFinite(elapsed)||elapsed<=0){pace.slow=0;pace.steady=0;return scale}
- const maximum=Math.max(1,Math.round(samples)),current=clamp(Math.round(maximum*scale),1,maximum);
+ const fine=Array.isArray(steps),count=Math.max(1,Math.round(steps)||1),ladder=fine?steps:Array.from({length:count},(_,i)=>(count-i)/count);
+ let at=0;for(let i=1;i<ladder.length;i++)if(Math.abs(ladder[i]-scale)<Math.abs(ladder[at]-scale))at=i;
  pace.slow=clamp(pace.slow+(elapsed>100?15:elapsed>40?4:elapsed>21?1:-.5),0,90);
  pace.steady=elapsed>19?0:pace.steady+elapsed/1000;
- if(pace.slow>=45&&current>1){
+ if(pace.slow>=45&&at<ladder.length-1){
   pace.slow=0;pace.steady=0;pace.hold=Math.min(pace.hold*2,600);
-  return (current-1)/maximum;
+  // The fine steps are small, so a frame rate that has collapsed takes two.
+  return ladder[Math.min(ladder.length-1,at+(fine&&elapsed>50?2:1))];
  }
- if(pace.steady>pace.hold&&current<maximum){pace.steady=0;pace.slow=0;return (current+1)/maximum}
+ if(pace.steady>pace.hold&&at>0){pace.steady=0;pace.slow=0;return ladder[at-1]}
  return scale;
 }
-const SPRITE=12,POWDER=0,FLAKE=1,GLINT=2,HALO=3;
+const SPRITE=12,POWDER=0,FLAKE=1,GLINT=2,HALO=3,SHADE=4;
 const wrap=(value,span)=>((value%span)+span)%span;
 
 // A bounded, seeded field is complete on its first frame. It also gives Photo
@@ -96,8 +104,9 @@ function inst(o){return [o.x,o.y,o.z,o.scale,Math.cos(o.rot),Math.sin(o.rot),.91
 function makeTexture(g,w,h,internal,format,type,filter){let t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,internal,w,h,0,format,type,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);return t}
 // A directional shadow frustum that only ever moves in whole texels, so shadow
 // edges stay still while the camera glides.
+function lightAxes(sun){const right=norm(cross(Math.abs(sun[1])>.99?[0,0,1]:[0,1,0],sun));return [right,cross(sun,right)]}
 function lightMatrix(sun,centre,span,toward,depth,size){
- const right=norm(cross(Math.abs(sun[1])>.99?[0,0,1]:[0,1,0],sun)),up=cross(sun,right),texel=span/size;
+ const [right,up]=lightAxes(sun),texel=span/size;
  const x=Math.round(dot(centre,right)/texel)*texel,y=Math.round(dot(centre,up)/texel)*texel,z=dot(centre,sun);
  const snapped=[0,1,2].map(i=>right[i]*x+up[i]*y+sun[i]*z),eye=snapped.map((v,i)=>v+sun[i]*toward);
  return mul(ortho(span,span,.1,depth),lookAt(eye,snapped,up));
@@ -114,11 +123,11 @@ export class Renderer{
  constructor(canvas,options={}){
   this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!this.gl)throw Error('WebGL 2 is required. Enable hardware acceleration or try a recent browser.');
   const g=this.gl;
-  // Half-float targets carry real highlights; without them the same encoded
-  // colours fit in eight bits and the picture simply has less headroom.
+  // Half-float targets carry real highlights through the bloom and the air;
+  // without them those fit in eight bits and simply have less headroom.
   this.hdr=!!g.getExtension('EXT_color_buffer_float')||!!g.getExtension('EXT_color_buffer_half_float');
-  this.quality=QUALITY[options.quality]?options.quality:'high';
-  this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.sprites=program(g,spriteVert,spriteFrag);
+  this.quality=QUALITY[options.quality]?options.quality:'high';this.picture=options.picture==='pixel'?'pixel':'crisp';
+  this.scene=program(g,sceneVert,sceneFrag(QUALITY[this.quality].tier,{baked:true}));this.sky=program(g,screenVert,skyFrag);this.depth=program(g,sceneVert,depthFrag);this.shade=program(g,screenVert,shadeFrag);this.sprites=program(g,spriteVert,spriteFrag);
   this.post=new PostChain(g,program,makeTexture,this.hdr);
   this.modelData=createModels();for(let v=0;v<6;v++)this.modelData.set('treeVista'+v,distantPine(v));this.chunkMeshes=new Map();this.modelMeshes=new Map();this.guestMeshes=new Map();this.trackAtlas=new TrackAtlas(g,program(g,trackVert,trackFrag),makeTexture,QUALITY[this.quality].track);
   addResortModels(this.modelData);
@@ -128,7 +137,8 @@ export class Renderer{
   this.rider=options.rider==='female'?'female':'male';
   this.particles=[];this.lastSeed=null;this.frame=0;this.fx=options.fx!==false;this.reduced=!!options.reduced;this.atmosphere=null;this.photo=null;this.cameraState=null;this.currentCamera=null;this.cameraMode=options.camera==='alpine'?'alpine':'classic';this.landscapeIndex=null;this.landscapeMesh=null;this.forestMesh=null;this.canvasWidth=0;this.canvasHeight=0;
   this.timeOfDay=TIME_OF_DAY.includes(options.timeOfDay)?options.timeOfDay:'auto';this.weather=WEATHER.includes(options.weather)?options.weather:'auto';this.lens=Number.isFinite(options.lens)?clamp(options.lens,0,1):.7;this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];
-  this.emptyVAO=g.createVertexArray();
+  this.emptyVAO=g.createVertexArray();this.anisotropy=g.getExtension('EXT_texture_filter_anisotropic');
+  this.baker=program(g,screenVert,reliefFrag);this.relief=this.bake(1024,false);this.crag=this.bake(512,true);
   // One unit quad, instanced for every sprite.
   this.spriteVAO=g.createVertexArray();this.spriteCorners=g.createBuffer();this.spriteBuf=g.createBuffer();g.bindVertexArray(this.spriteVAO);
   g.bindBuffer(g.ARRAY_BUFFER,this.spriteCorners);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
@@ -137,7 +147,27 @@ export class Renderer{
   // Hardware-filtered depth comparison for the shadow taps.
   this.compare=g.createSampler();g.samplerParameteri(this.compare,g.TEXTURE_MIN_FILTER,g.LINEAR);g.samplerParameteri(this.compare,g.TEXTURE_MAG_FILTER,g.LINEAR);g.samplerParameteri(this.compare,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.samplerParameteri(this.compare,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.samplerParameteri(this.compare,g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE);g.samplerParameteri(this.compare,g.TEXTURE_COMPARE_FUNC,g.LEQUAL);
   this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};
-  g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.resize(true);
+  g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);this.shadowMaps();this.resize(true);
+ }
+ // Snow relief and mountain crags are worked out once, here on the GPU, and
+ // every frame only reads them.
+ bake(size,crags){
+  const g=this.gl,p=this.baker,fb=g.createFramebuffer(),pair=[0,1].map(()=>makeTexture(g,size,size,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,g.NEAREST));
+  g.bindVertexArray(this.emptyVAO);g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.viewport(0,0,size,size);
+  g.useProgram(p.p);g.uniform1f(p.u.uPlane,0);g.uniform1f(p.u.uSize,size);g.uniform1f(p.u.uCrags,crags?1:0);g.uniform1i(p.u.uSource,0);g.activeTexture(g.TEXTURE0);
+  for(const step of [0,1]){
+   g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,pair[step],0);g.bindTexture(g.TEXTURE_2D,step?pair[0]:null);
+   g.uniform1f(p.u.uSlope,step);g.drawArrays(g.TRIANGLES,0,3);
+  }
+  g.bindFramebuffer(g.FRAMEBUFFER,null);g.deleteFramebuffer(fb);g.deleteTexture(pair[0]);
+  g.bindTexture(g.TEXTURE_2D,pair[1]);g.generateMipmap(g.TEXTURE_2D);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.REPEAT);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.REPEAT);
+  g.bindTexture(g.TEXTURE_2D,null);g.bindVertexArray(null);return pair[1];
+ }
+ // Keep the ribs of the run sharp where the panorama sees them at a slant.
+ slant(texture){
+  const g=this.gl,x=this.anisotropy;if(!x)return;
+  g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,texture);g.texParameterf(g.TEXTURE_2D,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min([1,2,4,8][QUALITY[this.quality].tier],g.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));g.bindTexture(g.TEXTURE_2D,null);
  }
  settings(opts){
   this.stillRoom=null;
@@ -146,11 +176,12 @@ export class Renderer{
   if(opts.fx!==undefined)this.fx=opts.fx!==false;if(opts.reduced!==undefined)this.reduced=!!opts.reduced;
   if(TIME_OF_DAY.includes(opts.timeOfDay))this.timeOfDay=opts.timeOfDay;if(WEATHER.includes(opts.weather))this.weather=opts.weather;
   if(Number.isFinite(opts.lens))this.lens=clamp(opts.lens,0,1);
+  if(opts.picture!==undefined&&(opts.picture==='pixel'?'pixel':'crisp')!==this.picture){this.picture=opts.picture==='pixel'?'pixel':'crisp';this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.resize(true)}
   const q=QUALITY[opts.quality]?opts.quality:this.quality;
   if(q!==this.quality){
    const g=this.gl,tier=QUALITY[q].tier!==QUALITY[this.quality].tier;this.quality=q;
-   if(tier){g.deleteProgram(this.scene.p);this.scene=program(g,sceneVert,sceneFrag(QUALITY[q].tier))}
-   this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.trackAtlas.resize(QUALITY[q].track);this.resize(true);
+   if(tier){g.deleteProgram(this.scene.p);this.scene=program(g,sceneVert,sceneFrag(QUALITY[q].tier,{baked:true}))}
+   this.scale=1;this.pace={last:0,slow:0,steady:0,hold:8};this.trackAtlas.resize(QUALITY[q].track);this.shadowMaps();this.resize(true);
   }
  }
  clearWorld(){for(const m of this.chunkMeshes.values())m.dispose();this.chunkMeshes.clear();for(const m of this.modelMeshes.values())m.dispose();this.modelMeshes.clear();for(const m of this.guestMeshes.values())m.dispose();this.guestMeshes.clear();this.particles=[];this.activeLights=[];this.activeMarkers=[];this.activeCabins=[];this.cameraState=null;this.currentCamera=null;this.landscapeMesh?.dispose();this.forestMesh?.dispose();this.landscapeMesh=null;this.forestMesh=null;this.landscapeIndex=null;this.signature=''}
@@ -160,46 +191,59 @@ export class Renderer{
   const pace=this.pace,now=performance.now(),elapsed=now-pace.last;
   const moving=active&&dt>0&&!this.photo&&!(typeof document!=='undefined'&&document.hidden);
   const eligible=moving&&pace.active&&pace.last>0;pace.last=now;pace.active=moving;
-  const scale=resolutionScale(pace,this.scale,QUALITY[this.quality].samples,elapsed,eligible);
-  // Fractional scale nudges used to recreate every framebuffer without
-  // changing the rounded sample count. Each transition now reduces real work.
+  const scale=resolutionScale(pace,this.scale,this.picture==='pixel'?QUALITY[this.quality].samples:CRISP_STEPS,elapsed,eligible);
+  // Each transition reduces real work: a whole sample count of the pixel grid,
+  // or about a quarter of a crisp frame's pixels.
   if(scale!==this.scale){this.scale=scale;this.resize(true)}
+ }
+ // The near map has a half-size copy for blocker searches and wide penumbrae.
+ shadowMaps(){
+  const g=this.gl,q=QUALITY[this.quality];
+  for(const s of this.shadows||[]){g.deleteFramebuffer(s.fb);g.deleteTexture(s.tex)}
+  const maps=[q.shadow,q.cascade,q.shadow>>1].map(size=>{
+   const fb=g.createFramebuffer(),tex=makeTexture(g,size,size,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);
+   g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,tex,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);
+   if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer is incomplete');
+   g.clearDepth(1);g.clear(g.DEPTH_BUFFER_BIT);return {fb,tex,size};
+  });
+  g.bindFramebuffer(g.FRAMEBUFFER,null);this.shadows=maps;this.softShadow=maps[2];this.slant(this.relief);this.slant(this.crag);
  }
  resize(force=false){
   const g=this.gl,q=QUALITY[this.quality]||QUALITY.high,dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(2,Math.round(this.canvas.clientWidth*dpr)),h=Math.max(2,Math.round(this.canvas.clientHeight*dpr));if(!force&&w===this.canvasWidth&&h===this.canvasHeight)return;
   this.stillRoom=null;
   this.canvas.width=w;this.canvas.height=h;this.canvasWidth=w;this.canvasHeight=h;
-  // Art pixels are whole screen pixels. Two spare rows and columns let the
-  // picture slide a fraction of a pixel without showing its edge.
-  this.pixel=Math.max(1,Math.round(h/LINES));this.artWidth=Math.ceil(w/this.pixel)+2;this.artHeight=Math.ceil(h/this.pixel)+2;
-  // A photograph is always developed at full quality for the chosen fidelity.
-  this.sampling=Math.max(1,Math.min(Math.round(q.samples*(this.photo?1:this.scale)),Math.floor(4096/this.artWidth)));
-  this.w=this.artWidth*this.sampling;this.h=this.artHeight*this.sampling;
+  // The interface sizes itself by this step whichever picture is chosen.
+  this.pixel=Math.max(1,Math.round(h/LINES));
+  const grid=this.picture==='pixel',full=this.photo?1:this.scale;
+  if(grid){
+   // Art pixels are whole screen pixels. Two spare rows and columns let the
+   // picture slide a fraction of a pixel without showing its edge.
+   this.artWidth=Math.ceil(w/this.pixel)+2;this.artHeight=Math.ceil(h/this.pixel)+2;
+   // A photograph is always developed at full quality for the chosen fidelity.
+   this.sampling=Math.max(1,Math.min(Math.round(q.samples*full),Math.floor(4096/this.artWidth)));
+   this.w=this.artWidth*this.sampling;this.h=this.artHeight*this.sampling;
+  }else{
+   // Budget pixels, not rows, so an upright phone and an ultrawide cost the same.
+   const rows=this.photo?Math.max(q.rows,1440):q.rows,fit=Math.min(1,rows*Math.sqrt(16/9/(w*h)))*full;
+   this.sampling=1;this.w=Math.max(2,Math.round(w*fit));this.h=Math.max(2,Math.round(h*fit));
+  }
   this.photoSized=!!this.photo;
-  if(this.target){g.deleteFramebuffer(this.target);g.deleteFramebuffer(this.overlay);g.deleteTexture(this.sceneTex);g.deleteTexture(this.sceneDepth);if(this.multisample){g.deleteFramebuffer(this.multisample);g.deleteRenderbuffer(this.sampleColor);g.deleteRenderbuffer(this.sampleDepth)}for(const s of this.shadows||[]){g.deleteFramebuffer(s.fb);g.deleteTexture(s.tex)}}
-  const wide=this.hdr,complete=name=>{if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error(name+' framebuffer is incomplete')};
-  this.target=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.target);this.sceneTex=makeTexture(g,this.w,this.h,wide?g.RGBA16F:g.RGBA8,g.RGBA,wide?g.HALF_FLOAT:g.UNSIGNED_BYTE,g.LINEAR);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.sceneTex,0);
+  if(this.target){g.deleteFramebuffer(this.target);g.deleteFramebuffer(this.overlay);g.deleteTexture(this.sceneTex);g.deleteTexture(this.sceneDepth);if(this.multisample){g.deleteFramebuffer(this.multisample);g.deleteRenderbuffer(this.sampleColor);g.deleteRenderbuffer(this.sampleDepth)}}
+  const complete=name=>{if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error(name+' framebuffer is incomplete')};
+  this.target=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.target);this.sceneTex=makeTexture(g,this.w,this.h,g.RGB10_A2,g.RGBA,g.UNSIGNED_INT_2_10_10_10_REV,g.LINEAR);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.sceneTex,0);
   this.sceneDepth=makeTexture(g,this.w,this.h,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.sceneDepth,0);
-  // A driver may expose float targets and still refuse this one: use eight bits.
-  if(wide&&g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE){this.hdr=this.post.hdr=false;return this.resize(true)}
   complete('Scene');
   // Sprites blend over the resolved colour and test depth in the shader.
   this.overlay=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.overlay);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.sceneTex,0);complete('Sprite');
-  this.samples=Math.min(q.multisample,g.getParameter(g.MAX_SAMPLES));this.multisample=null;
+  this.samples=Math.min(grid?q.multisample:q.edges,g.getParameter(g.MAX_SAMPLES));this.multisample=null;
   if(this.samples>1){
    this.multisample=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.multisample);
-   this.sampleColor=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,this.sampleColor);g.renderbufferStorageMultisample(g.RENDERBUFFER,this.samples,wide?g.RGBA16F:g.RGBA8,this.w,this.h);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.RENDERBUFFER,this.sampleColor);
+   this.sampleColor=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,this.sampleColor);g.renderbufferStorageMultisample(g.RENDERBUFFER,this.samples,g.RGB10_A2,this.w,this.h);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.RENDERBUFFER,this.sampleColor);
    this.sampleDepth=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,this.sampleDepth);g.renderbufferStorageMultisample(g.RENDERBUFFER,this.samples,g.DEPTH_COMPONENT24,this.w,this.h);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,this.sampleDepth);
-   // Without multisampled targets the final pass smooths edges instead.
    if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE){g.deleteFramebuffer(this.multisample);g.deleteRenderbuffer(this.sampleColor);g.deleteRenderbuffer(this.sampleDepth);this.multisample=null}
   }
-  this.shadows=[q.shadow,q.cascade].map(size=>{
-   const fb=g.createFramebuffer(),tex=makeTexture(g,size,size,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,g.NEAREST);
-   g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,tex,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);complete('Shadow');
-   g.clearDepth(1);g.clear(g.DEPTH_BUFFER_BIT);return {fb,tex,size};
-  });
-  this.post.resize(this.w,this.h,q,this.artWidth,this.artHeight);g.bindFramebuffer(g.FRAMEBUFFER,null);
+  this.post.resize(this.w,this.h,q,grid?[this.artWidth,this.artHeight]:null,this.w!==w||this.h!==h);g.bindFramebuffer(g.FRAMEBUFFER,null);
  }
  syncWorld(run,camera){
   const center=Math.floor(run.z/CHUNK),alpine=camera.projectionKind==='perspective',active=[...run.world.chunks.keys()].filter(k=>k>=center-(alpine?2:1)&&k<=center+(alpine?3:2)).sort((a,b)=>a-b);
@@ -280,40 +324,71 @@ export class Renderer{
   for(const [key,data] of groups){let m=this.guestMeshes.get(key);if(!m){m=new Mesh(this.gl,this.modelData.get(key),new Float32Array(data));this.guestMeshes.set(key,m)}else m.instances(new Float32Array(data))}
   for(const [key,m] of this.guestMeshes)if(!groups.has(key)){m.dispose();this.guestMeshes.delete(key)}
  }
+ // Snow in the air. `grain` is the bright grit that leaves the edge in a sheet,
+ // `dust` the cloud that hangs behind it; `powder` clumps are heavier. Each
+ // carries the plane of the hill where it was thrown, so it lands on the slope.
  particlesStep(run,dt,active,events,weather){
-  let cap=Math.round(QUALITY[this.quality].particles*(this.reduced?.55:1)),ps=this.particles;
+  const cap=Math.round(QUALITY[this.quality].particles*(this.reduced?.55:1)),ps=this.particles;
   if(ps.length>cap)ps.length=cap;
-  const rnd=Math.random;
-  const spawn=(x,y,z,vx,vy,vz,life,size,kind)=>{if(ps.length<cap)ps.push({x,y,z,vx,vy,vz,life,max:life,size,kind,turn:rnd()*6.283})};
+  const rnd=Math.random;let plane=null;
+  const spawn=(x,y,z,vx,vy,vz,life,size,kind,age=0)=>{if(ps.length<cap)ps.push({x:x+vx*age,y:y+vy*age,z:z+vz*age,vx,vy,vz,life:life-age,max:life,size,kind,turn:rnd()*6.283,plane})};
   if(active&&dt>0){
-   const {edge,skid,brake,speed}=pressure(run),ski=run.gear==='ski';
-   const steer=Math.abs(edge),s=surface(run.x,run.z,run.seed),pow=s==='powder',ice=s==='ice';
-   const h=run.heading+skid,c=Math.cos(h),sn=Math.sin(h),side=Math.sign(edge)||1;
-   const landing=events.includes('land')||events.includes('trick');
-   const burst=landing?54:events.includes('crash')?110:events.includes('stumble')?68:0;
-   const rate=(.45+steer*7+brake*9)*(pow?1.65:ice?.32:1)*(.16+speed)*dt*60;
-   const n=run.air>0||run.grind||run.lift>0?0:Math.floor((rate+burst)*(this.reduced?.40:1)+rnd());
-   for(let i=0;i<n;i++){
-    // The loaded outside ski throws the stronger plume. A board strips
-    // powder along a single engaged edge and fans it out across the skid.
-    const contact=rnd()>.5+(burst?0:.45*steer)?side:-side;
-    const lateral=burst||steer<.1?contact:-side;
-    const across=RIDER_SCALE*(ski?contact*SKI_CENTRE:BOARD_EDGE*(steer>.1?side:contact));
-    const back=RIDER_SCALE*(.64-rnd()*(.36+.61*brake));
-    const x=run.x+c*across-sn*back,z=run.z-sn*across-c*back;
-    const dust=!ice&&rnd()<(pow?.32:.13),glint=!dust&&rnd()<.09;
-    const force=(.15+.78*steer+.57*brake+.72*!!burst)*(.42+.68*speed);
-    const vy=(.44+rnd()*1.95)*(.47+force)*(ice?.53:1);
-    const v=(1+rnd()*4.4)*force,trail=.5+speed*1.4;
-    spawn(x,height(x,z,run.seed)+.105,z,lateral*c*v-sn*trail,vy,-lateral*sn*v-c*trail,dust?.61+rnd()*.77:.27+rnd()*.53,dust?.18+rnd()*.23:ice?.036+rnd()*.045:.055+rnd()*.092,dust?'dust':glint?'glint':ice?'ice':'powder');
+   const {edge,skid,brake,speed}=pressure(run),ski=run.gear==='ski',s=surface(run.x,run.z,run.seed),pow=s==='powder',ice=s==='ice';
+   const ground=height(run.x,run.z,run.seed);
+   plane={x:run.x,z:run.z,y:ground,dx:(height(run.x+1,run.z,run.seed)-height(run.x-1,run.z,run.seed))*.5,dz:(height(run.x,run.z+1,run.seed)-height(run.x,run.z-1,run.seed))*.5};
+   // How hard the edge bites and how far it is pushed sideways. The ride says
+   // so itself when it can; otherwise edge angle, speed and brakes stand in.
+   const torn=clamp(Math.max(run.skid||0,brake),0,1),load=clamp(Math.max(run.load||0,Math.pow(Math.abs(edge),1.25)*(.25+.75*speed)),0,1),flow=clamp(run.flow||0,0,1);
+   const h=run.heading+skid,c=Math.cos(h),sn=Math.sin(h),tx=Math.sin(run.heading),tz=Math.cos(run.heading),side=Math.sign(edge)||1;
+   const amount=(this.reduced?.40:1)*(this.quality==='low'?.55:1),travel=run.speed*dt,grounded=!(run.air>0||run.grind||run.lift>0);
+   const emit=(rate,make)=>{for(let i=Math.floor(rate*amount+rnd());i>0;i--)make()};
+   // A point on the working edge, somewhere along this frame's stretch of travel.
+   const contact=(spread=1)=>{
+    const outside=rnd()<.80?-side:side,across=RIDER_SCALE*(ski?outside*SKI_CENTRE:-side*BOARD_EDGE*(1-torn*.4)),back=RIDER_SCALE*(.36-rnd()*spread),age=rnd()*dt;
+    return [run.x+c*across+sn*back-tx*run.speed*age,run.z-sn*across+c*back-tz*run.speed*age,age];
+   };
+   if(grounded){
+    // Snow leaves the outside of the turn low and fast, carried a little way
+    // along with the rider. A skid throws it straight ahead in a wall.
+    const force=(.30+.70*speed)*(.35+.85*Math.max(load,torn*.95)),carry=run.speed*(.10+.34*torn),work=Math.max(load,torn);
+    const fling=(spread,lift,kind,life,size,drift=1)=>{
+     const [x,z,age]=contact(),v=(1.1+rnd()*spread)*force*drift,forward=carry*(.4+rnd()*.9);
+     spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.05+rnd()*.05,z,-side*c*v+tx*forward,(.35+rnd()*lift)*force+plane.dz*forward,side*sn*v+tz*forward,life*(.65+rnd()*.7),size*(.7+rnd()*.6),kind,age);
+    };
+    const metres=travel*(.35+.65*speed);
+    if(work>.05){
+     emit(metres*work*(ice?7:pow?17:22),()=>fling(ice?4.2:6.4,ice?2.0:3.9,ice?'ice':'grain',ice?.42:.50,ice?.030:.034));
+     emit(metres*work*(ice?.35:pow?4.6:2.9),()=>fling(4.4,pow?3.9:2.7,'dust',pow?1.35:.95,pow?.30:.21,.8));
+     emit(metres*work*(ice?1.6:1.1)*(.4+flow),()=>fling(5.6,3.9,'glint',.55,.05));
+    }
+    // Even a flat base lifts a little; in deep snow it raises a wake.
+    emit(metres*(pow?2.6:ice?.05:.55),()=>{
+     const [x,z,age]=contact(),out=(rnd()-.5)*(pow?3.0:1.4)*(.4+speed);
+     spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.06,z,c*out+tx*carry*.8,(pow?.9+rnd()*2.0:.25+rnd()*.6)*(.4+.7*speed),-sn*out+tz*carry*.8,(pow?1.15:.7)*(.6+rnd()*.8),(pow?.24:.13)*(.7+rnd()*.7),'dust',age);
+    });
    }
+   // Landings and falls burst outward; a crisp change of edge flicks a fan.
+   const landing=events.includes('land')||events.includes('trick'),fall=events.includes('crash')||events.includes('stumble')||events.includes('bail');
+   if(landing||fall){
+    const power=fall?1.35:.75+.45*speed;
+    const ring=(count,kind,out,up,life,size)=>emit(count*power,()=>{
+     const a=rnd()*6.283,v=out*(.35+rnd()*.8)*power,x=run.x+Math.sin(a)*.35,z=run.z+Math.cos(a)*.45,along=run.speed*(.20+.28*rnd());
+     spawn(x,ground+.06,z,Math.sin(a)*v+tx*along,(.3+rnd()*up)*power+plane.dz*along,Math.cos(a)*v+tz*along,life*(.6+rnd()*.7),size*(.7+rnd()*.7),kind);
+    });
+    ring(ice?26:22,ice?'ice':'dust',3.6,2.1,1.15,ice?.05:.30);ring(110,ice?'ice':'grain',5.2,3.8,.62,.036);ring(9,'glint',4.4,3.4,.6,.055);
+   }
+   if(events.includes('snap')&&!landing)emit(46,()=>{
+    const [x,z]=contact(),v=(2.4+rnd()*5.2)*(.5+.5*speed),along=run.speed*.22*rnd();
+    spawn(x,ground+.06,z,side*c*v+tx*along,.8+rnd()*3.2,-side*sn*v+tz*along,.35+rnd()*.5,rnd()<.22?.17:.034,rnd()<.22?'dust':'grain');
+   });
+   if(events.includes('flow')&&!this.reduced)emit(16,()=>{const a=rnd()*6.283,v=1.4+rnd()*2.2;spawn(run.x,ground+.5,run.z,Math.cos(a)*v+tx*run.speed*.55,1.1+rnd()*2.0,Math.sin(a)*v+tz*run.speed*.55,.6+rnd()*.5,.06,'glint')});
    // A close pass shakes the snow from the nearest bough.
    if(events.includes('near')&&!this.reduced){
     const tree=run.world.nearby(run.x,run.z,3.2).filter(o=>o.type==='tree').sort((a,b)=>Math.hypot(a.x-run.x,a.z-run.z)-Math.hypot(b.x-run.x,b.z-run.z))[0];
-    if(tree)for(let i=0;i<26;i++){const a=rnd()*6.283,r=(.2+rnd()*.9)*tree.scale;spawn(tree.x+Math.cos(a)*r,tree.y+(1.2+rnd()*3.0)*tree.scale,tree.z+Math.sin(a)*r,Math.cos(a)*.5,-.3-rnd()*.8,Math.sin(a)*.5,.9+rnd()*.8,.10+rnd()*.20,i%3?'powder':'dust')}
+    if(tree)for(let i=0;i<34;i++){const a=rnd()*6.283,r=(.2+rnd()*.9)*tree.scale;spawn(tree.x+Math.cos(a)*r,tree.y+(1.2+rnd()*3.0)*tree.scale,tree.z+Math.sin(a)*r,Math.cos(a)*.5,-.3-rnd()*.8,Math.sin(a)*.5,.9+rnd()*.8,i%3?.04+rnd()*.05:.16+rnd()*.2,i%3?'powder':'dust')}
    }
    // A collected marker scatters its light.
-   if(events.includes('collect'))for(let i=0;i<(this.reduced?8:20);i++){const a=rnd()*6.283,v=1.2+rnd()*2.6;spawn(run.x,height(run.x,run.z,run.seed)+1.3,run.z,Math.cos(a)*v,1.2+rnd()*2.6,Math.sin(a)*v+run.speed*.35,.55+rnd()*.5,.08+rnd()*.08,'spark')}
+   if(events.includes('collect'))for(let i=0;i<(this.reduced?8:20);i++){const a=rnd()*6.283,v=1.2+rnd()*2.6;spawn(run.x,ground+1.3,run.z,Math.cos(a)*v,1.2+rnd()*2.6,Math.sin(a)*v+run.speed*.35,.55+rnd()*.5,.08+rnd()*.08,'spark')}
    if(!this.reduced&&weather.snow>.3&&weather.wind>1.0&&rnd()<dt*9){let x=run.x+(rnd()-.5)*42,z=run.z+(rnd()-.3)*45;spawn(x,height(x,z,run.seed)+.15,z,weather.wind*2.9,.08,weather.wind*.75,1.4+rnd(),.30+rnd()*.34,'drift')}
    if(this.activeCabins&&this.quality!=='low')for(const c of this.activeCabins){
     if(Math.abs(c.z-run.z)>38||Math.abs(c.x-run.x)>43||rnd()>dt*7)continue;
@@ -322,31 +397,51 @@ export class Renderer{
     spawn(x,c.y+dy*c.scale,z,weather.wind*.31+.14,.54+rnd()*.17,.17,4.5+rnd()*1.5,.24+rnd()*.17,'smoke');
    }
   }
-  for(let i=ps.length-1;i>=0;i--){const p=ps[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
-   if(p.kind==='powder'||p.kind==='ice'||p.kind==='dust'||p.kind==='glint'||p.kind==='spark'){p.vy-=dt*(p.kind==='dust'?2.3:p.kind==='spark'?3.4:6.6);p.vx*=Math.exp(-dt*1.65);p.vz*=Math.exp(-dt*1.65)}
-   if(p.kind==='dust'||p.kind==='smoke')p.size+=dt*.30;else if(p.kind==='powder')p.size+=dt*.10;
-   if(p.life<=0||(['powder','ice','snow','dust','glint'].includes(p.kind)&&p.y<height(p.x,p.z,run.seed)+.025)){ps[i]=ps[ps.length-1];ps.pop()}
+  const breeze=weather.wind*.35;
+  for(let i=ps.length-1;i>=0;i--){const p=ps[i],dust=p.kind==='dust',falling=dust||['grain','powder','ice','glint','spark'].includes(p.kind);p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+   // Grit falls; the cloud loses its speed at once, then hangs and drifts.
+   if(falling){
+    const drag=Math.exp(-dt*(dust?3.6:p.kind==='grain'?1.1:1.65));p.vx=p.vx*drag+(dust?breeze*(1-drag):0);p.vz*=drag;
+    p.vy=dust?p.vy*drag-dt*.55:p.vy-dt*(p.kind==='spark'?3.4:7.6);
+   }
+   if(dust)p.size+=dt*(.16+.55*p.size)*(p.life/p.max);else if(p.kind==='smoke')p.size+=dt*.30;
+   const floor=p.plane?p.plane.y+(p.x-p.plane.x)*p.plane.dx+(p.z-p.plane.z)*p.plane.dz:-1e9;
+   if(dust&&p.y<floor+.04){p.y=floor+.04;p.vy=0}
+   if(p.life<=0||(falling&&!dust&&p.kind!=='spark'&&p.y<floor)){ps[i]=ps[ps.length-1];ps.pop()}
   }
  }
  // Pack everything that is a billboard into two batches: soft sprites that
  // cover what is behind them, and glows that only ever add light.
- buildSprites(run,weather,camera,exposure){
-  const snowfall=snowField(run,weather,camera,this.quality,this.reduced),lamps=weather.lamps;
-  const soft=new Float32Array((this.particles.length+snowfall.length/8)*SPRITE),glow=new Float32Array((this.particles.length+this.activeLights.length+this.activeMarkers.length)*SPRITE);
+ buildSprites(run,weather,camera,exposure,sun=norm(weather.sun)){
+  const snowfall=snowField(run,weather,camera,this.quality,this.reduced),lamps=weather.lamps,shaded=QUALITY[this.quality].tier>0;
+  const soft=new Float32Array((this.particles.length*2+snowfall.length/8)*SPRITE),glow=new Float32Array((this.particles.length+this.activeLights.length+this.activeMarkers.length)*SPRITE);
   let s=0,k=0;const tint=weather.snowTint,dusk=weather.night>.5;
+  // Fast things smear a little along their path across the lens.
+  const tilt=norm(camera.eyeOffset),up=[0,tilt[2],-tilt[1]],speed=run.speed||0,sx=Math.sin(run.heading)*speed,sz=Math.cos(run.heading)*speed;
+  const smear=(vx,vy,vz,size,time)=>{const u=vx-sx,v=vy*up[1]+(vz-sz)*up[2],reach=Math.hypot(u,v)*time;return [size+reach,Math.atan2(v,u),size/(size+reach)]};
+  // Its own shadow is what lets white spray read against white snow.
+  if(shaded)for(const p of this.particles){
+   if(p.kind!=='dust'||!p.plane)continue;
+   const floor=p.plane.y+(p.x-p.plane.x)*p.plane.dx+(p.z-p.plane.z)*p.plane.dz,over=Math.max(p.y-floor,0),fall=Math.min(over/Math.max(sun[1],.15),6),x=p.x-sun[0]*fall,z=p.z-sun[2]*fall;
+   const age=clamp(p.life/p.max,0,1);
+   soft.set([x,p.plane.y+(x-p.plane.x)*p.plane.dx+(z-p.plane.z)*p.plane.dz+.06,z,p.size*1.7,.80,.84,.92,.30*Math.min(1,age*1.8)*(1-weather.cloud*.8)/(1+over*.45),SHADE,0,1,0],s);s+=SPRITE;
+  }
   for(const p of this.particles){
    const age=clamp(p.life/p.max,0,1),fade=Math.min(1,age*2.4)*Math.min(1,(1-age)*9+.25);
    if(p.kind==='glint'||p.kind==='spark'){
     const gold=p.kind==='spark';
-    glow.set([p.x,p.y,p.z,p.size*(gold?1.5:1.25),...(gold?[1,.68,.26]:tint),age*(gold?.95:.85),GLINT,p.turn,1,0],k);k+=SPRITE;continue;
+    glow.set([p.x,p.y,p.z,p.size*(gold?1.5:2.2),...(gold?[1,.68,.26]:tint),age*(gold?.95:.60+.40*Math.sin(p.turn*7+age*23)),GLINT,p.turn,1,0],k);k+=SPRITE;continue;
    }
-   const smoke=p.kind==='smoke',alpha=fade*(smoke?.26:p.kind==='dust'?.20:p.kind==='drift'?.17:p.kind==='ice'?.80:.62);
-   const colour=smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint,softness=smoke?.9:p.kind==='dust'?.7:.28;
-   soft.set([p.x,p.y,p.z,p.size*1.45,...colour,alpha,POWDER,p.turn,p.kind==='drift'?.38:1,softness],s);s+=SPRITE;
+   if(p.kind==='grain'||p.kind==='ice'||p.kind==='powder'){
+    const [size,turn,thin]=smear(p.vx,p.vy,p.vz,p.size,.0045),glass=p.kind==='ice';
+    soft.set([p.x,p.y,p.z,size,...(glass?[.80,.93,1]:[1,1,1]),Math.min(1,age*3)*(glass?.95:.90),POWDER,turn,thin,0],s);s+=SPRITE;continue;
+   }
+   const smoke=p.kind==='smoke',alpha=fade*(smoke?.26:p.kind==='drift'?.17:.50*Math.min(1,age*1.5));
+   soft.set([p.x,p.y,p.z,p.size*(smoke||p.kind==='drift'?1.45:1.7),...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),alpha,POWDER,p.turn,p.kind==='drift'?.38:1,smoke?.9:1],s);s+=SPRITE;
   }
   for(let i=0;i<snowfall.length;i+=8){
-   const size=snowfall[i+3];
-   soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size*1.25,snowfall[i+4],snowfall[i+5],snowfall[i+6],snowfall[i+7],FLAKE,0,1,clamp((size-.09)/.11,0,1)],s);s+=SPRITE;
+   const bokeh=clamp((snowfall[i+3]-.09)/.11,0,1),[size,turn,thin]=smear(weather.wind*.4,-.9,weather.wind*.12,snowfall[i+3]*1.25,.0030);
+   soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size,snowfall[i+4],snowfall[i+5],snowfall[i+6],snowfall[i+7],FLAKE,turn,thin,bokeh],s);s+=SPRITE;
   }
   // Lanterns and windows warm the air around them; markers keep a small pulse.
   const time=run.time*(this.reduced?.23:1);
@@ -367,7 +462,7 @@ export class Renderer{
   this.govern(dt,active);this.resize(!!this.photo!==this.photoSized);
   const view=['alpine','classic'].includes(this.photo?.camera)?this.photo.camera:this.cameraMode;
   const camera=planCamera(this.cameraState,run,dt,this.w/this.h,this.photo,{view,reduced:this.reduced});
-  if(!this.photo)this.cameraState=camera;this.currentCamera=camera;this.syncWorld(run,camera);this.syncMountainGuests(run,camera);this.trackAtlas.update(run,mountainTracks(run,this.reduced));
+  if(!this.photo)this.cameraState=camera;this.currentCamera=camera;this.syncWorld(run,camera);this.syncMountainGuests(run,camera);this.trackAtlas.update(run,mountainTracks(run,this.reduced),view==='alpine');
   const condition=key=>this.photo?.[key]&&this.photo[key]!=='inherit'?this.photo[key]:this[key];
   const weather=weatherAt(run.z,run.seed,this.atmosphere,{timeOfDay:condition('timeOfDay'),weather:condition('weather')}),light=illumination(weather),sun=light.sun;
   const lens=this.fx?clamp(Number.isFinite(this.photo?.lens)?this.photo.lens:this.lens,0,1):0,exposure=light.exposure*Math.pow(2,this.photo?.exposure||0);
@@ -411,14 +506,22 @@ export class Renderer{
    camera:{...camera,up:[0,0,-1]},riderLine:[run.x,ry,run.z,run.seed%999*.017],time,wind:(.55+weather.wind*.28)*(this.reduced?.30:1),light,night:weather.night,cloud:weather.cloud,cascades,scene,lamps,
    lampPower:[2.6*weather.lamps/exposure,(.30+4.6*weather.lamps)/exposure],shadowStrength:clamp(1-weather.cloud*.62,0,1),
    // Softer, wider penumbrae under cloud; a hard winter sun on a clear day.
-   penumbra:.024+.05*weather.cloud,fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
-   sky:alpine?{stars:weather.stars,aurora:weather.aurora,scroll:run.z*.00028+run.seed%97*.13}:null,
-   sprites:this.buildSprites(run,weather,camera,light.exposure),
+   penumbra:.040+.06*weather.cloud,fresh:clamp((weather.snow-.7)/1.9,0,1),fog:[fog,fog*1.15,alpine?28:18,this.fx?1:.75],recovery,aurora:weather.aurora,
+   sky:alpine?{stars:weather.stars,aurora:weather.aurora,scroll:run.z*.00028+run.seed%97*.13,veil:.55+weather.fog*.85}:null,
+   sprites:this.buildSprites(run,weather,camera,light.exposure,sun),
    // Mist gathers in the valley and thickens with the weather.
    post:{ground:[cy,lookZ,-.164],mist:(alpine?.0030:.0060)*weather.fog*(1+weather.cloud*.4),mistHeight:alpine?7:5,mistReach:26,mistRange:170,bound:[0,0,0,0],boundHalf:[1,1,1],
     exposure,threshold:Math.max(.30,light.target*1.30),lens:lens*(this.reduced?.55:1),dof:!this.reduced&&this.fx&&q.tier>=2?lens:0,focus,
-    night:weather.night,flare:weather.flare,lightUV:[.5+lightDirection[0]*.68,.5+lightDirection[1]*.68],lightTint:weather.key,grade:weather.grade,saturation:weather.saturation}
+    rush:this.rush(run,camera),night:weather.night,flare:weather.flare,lightUV:[.5+lightDirection[0]*.68,.5+lightDirection[1]*.68],lightTint:weather.key,grade:weather.grade,saturation:weather.saturation}
   });
+ }
+ // At top speed, and more so in full flow, the rim of the frame streams past.
+ rush(run,camera){
+  if(this.reduced||this.photo||!this.fx||run.crashed)return [0,0,0];
+  const pace=clamp((run.speed-20)/8,0,1),amount=pace*pace*(3-2*pace)*(.45+.55*clamp(run.flow||0,0,1)),step=.017;
+  // Overhead the snow slides up the screen; the panorama opens from its far end.
+  if(camera.projectionKind==='perspective')return [.5,.82,amount];
+  return [Math.sin(run.heading)*step*this.h/this.w,-Math.cos(run.heading)*step*.91,amount];
  }
  async prepareLodge(){
   this.lodge=new LodgeRenderer(this.gl,program,this.riders);
@@ -443,7 +546,7 @@ export class Renderer{
   // Stable pixels: an orthographic camera moves in whole art pixels and the
   // finished picture slides the remaining fraction, so nothing shimmers.
   let camera=f.camera,scroll=[0,0],pattern=[0,0];
-  if(!alpine&&this.pixel>1){
+  if(this.picture==='pixel'&&!alpine&&this.pixel>1){
    const m=lookAt(camera.eye,camera.aim,camera.up),unit=2/camera.lensScale/this.artHeight;
    const sx=(m[0]*camera.aim[0]+m[4]*camera.aim[1]+m[8]*camera.aim[2])/unit,sy=(m[1]*camera.aim[0]+m[5]*camera.aim[1]+m[9]*camera.aim[2])/unit,rx=sx-Math.round(sx),ry=sy-Math.round(sy);
    const move=[0,1,2].map(i=>-(m[i*4]*rx+m[i*4+1]*ry)*unit);
@@ -454,7 +557,7 @@ export class Renderer{
   const viewMatrix=lookAt(eye,camera.aim,camera.up),right=[viewMatrix[0],viewMatrix[4],viewMatrix[8]],up=[viewMatrix[1],viewMatrix[5],viewMatrix[9]],back=[viewMatrix[2],viewMatrix[6],viewMatrix[10]],forward=back.map(v=>-v);
   const setup=(prog,matrix)=>{g.useProgram(prog.p);g.uniformMatrix4fv(prog.u.uVP,false,matrix);g.uniform1f(prog.u.uTime,time);g.uniform1f(prog.u.uWind,f.wind);g.uniformMatrix3fv(prog.u.uPoseMatrix,false,IDENTITY3);g.uniform3f(prog.u.uPoseOffset,0,0,0)};
   // Start from known state: a host page or a test may have left its own.
-  for(let unit=0;unit<6;unit++){g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,null);g.bindSampler(unit,null)}
+  for(let unit=0;unit<7;unit++){g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,null);g.bindSampler(unit,null)}
   g.activeTexture(g.TEXTURE0);g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.depthMask(true);g.disable(g.BLEND);g.disable(g.CULL_FACE);g.colorMask(true,true,true,true);g.clearDepth(1);
   g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.4,2.0);
   for(let i=0;i<cascades.length;i++){
@@ -462,9 +565,15 @@ export class Renderer{
    setup(this.depth,cascades[i].matrix);f.scene(this.depth,i+1);
   }
   g.disable(g.POLYGON_OFFSET_FILL);
-  const horizon=light.horizon,brightest=Math.max(...horizon),clear=f.clear||horizon.map(v=>v/(1+brightest));
+  const fine=q.tier>0,blockers=fine?this.softShadow:this.shadows[0];
+  if(fine){
+   g.bindFramebuffer(g.FRAMEBUFFER,this.softShadow.fb);g.viewport(0,0,this.softShadow.size,this.softShadow.size);g.depthFunc(g.ALWAYS);g.bindVertexArray(this.emptyVAO);
+   g.useProgram(this.shade.p);g.uniform1f(this.shade.u.uPlane,0);g.uniform1i(this.shade.u.uSource,0);g.bindTexture(g.TEXTURE_2D,this.shadows[0].tex);g.drawArrays(g.TRIANGLES,0,3);g.bindTexture(g.TEXTURE_2D,null);g.depthFunc(g.LEQUAL);
+  }
+  // Exposure is applied as the light is written, so ten bits are always enough.
+  const horizon=light.horizon,stops=Math.log2(f.post.exposure),lit=horizon.map(v=>v*f.post.exposure),brightest=Math.max(...lit),clear=f.clear||lit.map(v=>Math.sqrt(v/(1+brightest)));
   g.bindFramebuffer(g.FRAMEBUFFER,this.multisample||this.target);g.viewport(0,0,this.w,this.h);g.clearColor(...clear,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
-  const skyUniforms=u=>{g.uniform3fv(u.uSun,sun);g.uniform3fv(u.uSunLight,light.sunLight);g.uniform3fv(u.uZenith,light.zenith);g.uniform3fv(u.uHorizon,horizon);g.uniform3fv(u.uGlow,light.glow);g.uniform1f(u.uNight,f.night);g.uniform1f(u.uCloud,f.cloud);g.uniform1f(u.uTime,time)};
+  const skyUniforms=u=>{g.uniform3fv(u.uSun,sun);g.uniform3fv(u.uSunLight,light.sunLight);g.uniform3fv(u.uZenith,light.zenith);g.uniform3fv(u.uHorizon,horizon);g.uniform3fv(u.uGlow,light.glow);g.uniform1f(u.uNight,f.night);g.uniform1f(u.uCloud,f.cloud);g.uniform1f(u.uTime,time);g.uniform1f(u.uStops,stops)};
   setup(this.scene,vp);
   const u=this.scene.u,near=cascades[0],far=cascades[1]||near,texel=[near.span/near.size,far.span/far.size];
   skyUniforms(u);
@@ -474,33 +583,41 @@ export class Renderer{
   g.uniform1f(u.uMountain,f.room?0:1);g.uniform1f(u.uRoomExposure,f.room?1/f.post.exposure:0);g.uniform1f(u.uRoomMaterial,0);
   g.uniform4fv(u.uRiderLine,f.riderLine||[0,0,0,0]);
   g.uniform1f(u.uShadowStrength,f.shadowStrength);g.uniform2fv(u.uLampPower,f.lampPower);g.uniform1f(u.uCascades,cascades.length>1?1:0);g.uniform1f(u.uAurora,f.aurora);
-  g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(1.5/near.span,.004,.03),near.depth*f.penumbra/near.span);
+  g.uniform4f(u.uShadowInfo,1/near.size,1/far.size,clamp(1.2/near.span,.004,.03),near.depth*f.penumbra/near.span);
+  const [lightRight,lightUp]=lightAxes(sun),lean=near.span/near.depth;g.uniform3fv(u.uShadowRight,lightRight.map(v=>v*lean));g.uniform3fv(u.uShadowUp,lightUp.map(v=>v*lean));g.uniform1f(u.uShadowDepth,near.depth);g.uniform1f(u.uFresh,f.fresh||0);
   g.uniform4fv(u.uFog,f.fog);g.uniform1f(u.uRecovery,f.recovery);
   const lampData=new Float32Array(64);f.lamps.slice(0,16).forEach((l,i)=>lampData.set(l,i*4));g.uniform4fv(u['uLamps[0]'],lampData);g.uniform1i(u.uLampCount,Math.min(f.lamps.length,16));
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.shadows[0].tex);g.bindSampler(0,this.compare);g.uniform1i(u.uShadow0,0);
-  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackTexel,1/this.trackAtlas.size);
-  g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,this.shadows[0].tex);g.uniform1i(u.uShadowDepth0,2);
+  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.trackAtlas.texture);g.uniform1i(u.uTracks,1);g.uniform2fv(u.uTrackOrigin,this.trackAtlas.origin);g.uniform1f(u.uTrackSpan,TRACK_SPAN);g.uniform1f(u.uTrackStretch,this.trackAtlas.stretch);
+  g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,blockers.tex);g.uniform1i(u.uShadowDepth0,2);
   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.shadows[1].tex);g.bindSampler(3,this.compare);g.uniform1i(u.uShadow1,3);
+  g.activeTexture(g.TEXTURE4);g.bindTexture(g.TEXTURE_2D,this.relief);g.uniform1i(u.uRelief,4);
+  g.activeTexture(g.TEXTURE5);g.bindTexture(g.TEXTURE_2D,blockers.tex);g.bindSampler(5,this.compare);g.uniform1i(u.uShadowSoft,5);
+  g.activeTexture(g.TEXTURE6);g.bindTexture(g.TEXTURE_2D,this.crag);g.uniform1i(u.uCrag,6);
   g.activeTexture(g.TEXTURE0);f.scene(this.scene,0);
-  g.bindSampler(0,null);g.bindSampler(3,null);
+  g.bindSampler(0,null);g.bindSampler(3,null);g.bindSampler(5,null);
   if(f.sky){
    // The sky fills only what the mountains left open, at the far plane.
    const p=this.sky;g.depthMask(false);g.bindVertexArray(this.emptyVAO);g.useProgram(p.p);g.uniform1f(p.u.uPlane,1);skyUniforms(p.u);
    g.uniform3fv(p.u.uForward,forward);g.uniform3fv(p.u.uUp,up);g.uniform2f(p.u.uFrustum,aspect/camera.lensScale,1/camera.lensScale);g.uniform3fv(p.u.uAmbient,light.ambient);
-   g.uniform1f(p.u.uStars,f.sky.stars);g.uniform1f(p.u.uAurora,f.sky.aurora);g.uniform1f(p.u.uScroll,f.sky.scroll);
+   g.uniform1f(p.u.uStars,f.sky.stars);g.uniform1f(p.u.uAurora,f.sky.aurora);g.uniform1f(p.u.uScroll,f.sky.scroll);g.uniform1f(p.u.uVeil,f.sky.veil);
+   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.relief);g.uniform1i(p.u.uRelief,0);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,this.crag);g.uniform1i(p.u.uCrag,1);g.activeTexture(g.TEXTURE0);
    g.drawArrays(g.TRIANGLES,0,3);g.depthMask(true);
   }
   if(this.multisample){
    g.bindFramebuffer(g.READ_FRAMEBUFFER,this.multisample);g.bindFramebuffer(g.DRAW_FRAMEBUFFER,this.target);
    g.blitFramebuffer(0,0,this.w,this.h,0,0,this.w,this.h,g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT,g.NEAREST);
+   // The samples are spent: a tiled GPU need not write them back to memory.
+   g.invalidateFramebuffer(g.READ_FRAMEBUFFER,[g.COLOR_ATTACHMENT0,g.DEPTH_ATTACHMENT]);
   }
   const batches=f.sprites;
   if(batches.soft.length||batches.glow.length){
    const p=this.sprites,pu=p.u;
    g.bindFramebuffer(g.FRAMEBUFFER,this.overlay);g.viewport(0,0,this.w,this.h);g.disable(g.DEPTH_TEST);g.depthMask(false);g.enable(g.BLEND);
-   g.useProgram(p.p);g.uniformMatrix4fv(pu.uVP,false,vp);g.uniform3fv(pu.uRight,right);g.uniform3fv(pu.uUp,up);g.uniform2f(pu.uPixel,this.h*.5*camera.lensScale,.6*this.sampling);
+   g.useProgram(p.p);g.uniformMatrix4fv(pu.uVP,false,vp);g.uniform3fv(pu.uRight,right);g.uniform3fv(pu.uUp,up);g.uniform2f(pu.uPixel,this.h*.5*camera.lensScale,this.picture==='pixel'?.6*this.sampling:.8);g.uniform1f(pu.uStops,stops);g.uniformMatrix4fv(pu.uLightVP0,false,near.matrix);
    g.uniform2f(pu.uSize,this.w,this.h);g.uniform3f(pu.uDepthRange,camera.near,camera.far,alpine?1:0);g.uniform3f(pu.uLightView,dot(sun,right),dot(sun,up),dot(sun,back));g.uniform3fv(pu.uSunLight,light.sunLight);g.uniform3fv(pu.uAmbient,light.ambient);
-   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneDepth);g.uniform1i(pu.uDepth,0);g.bindVertexArray(this.spriteVAO);g.bindBuffer(g.ARRAY_BUFFER,this.spriteBuf);
+   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.sceneDepth);g.uniform1i(pu.uDepth,0);
+   g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,blockers.tex);g.uniform1i(pu.uShadowDepth0,1);g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,this.relief);g.uniform1i(pu.uRelief,2);g.activeTexture(g.TEXTURE0);g.bindVertexArray(this.spriteVAO);g.bindBuffer(g.ARRAY_BUFFER,this.spriteBuf);
    if(batches.soft.length){g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.bufferData(g.ARRAY_BUFFER,batches.soft,g.DYNAMIC_DRAW);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,batches.soft.length/SPRITE)}
    // Screen blending keeps added light bounded in the compressed range.
    if(batches.glow.length){g.blendFunc(g.ONE_MINUS_DST_COLOR,g.ONE);g.bufferData(g.ARRAY_BUFFER,batches.glow,g.DYNAMIC_DRAW);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,batches.glow.length/SPRITE)}
@@ -511,7 +628,7 @@ export class Renderer{
   this.post.render({
    ...post,vao:this.emptyVAO,scene:this.sceneTex,depth:this.sceneDepth,width:this.canvasWidth,height:this.canvasHeight,quality:q,fx:this.fx,camera:{near:camera.near,far:camera.far,eye:eye.map((v,i)=>v-origin[i])},perspective:alpine,
    inverseVP:invert(relative(vp,origin)),project:[camera.lensScale/aspect,camera.lensScale],toCamera:back,viewDir:forward,
-   shadowDepth:this.shadows[0].tex,lightVP:relative(near.matrix,origin),sun,sunLight:light.sunLight,ambient:light.ambient,
+   shadowDepth:blockers.tex,lightVP:relative(near.matrix,origin),sun,sunLight:light.sunLight,ambient:light.ambient,
    ground:[post.ground[0]-origin[1],post.ground[1]-origin[2],post.ground[2],0],bound:[post.bound[0]-origin[0],post.bound[1]-origin[1],post.bound[2]-origin[2],post.bound[3]],time,
    grain:this.reduced?0:Math.floor(time*24)%4096,samples:this.sampling,pixel:this.pixel,scroll,pattern,levels:f.levels||44
   });
