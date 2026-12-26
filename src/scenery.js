@@ -7,7 +7,7 @@ import {norm,dot} from './math.js';
 const TAU=Math.PI*2,GOLDEN=TAU*.381966;
 export const SNOW=[.935,.955,.975],SNOW_SHADE=[.83,.895,.955];
 // What lies on the ground has the tone of the slope around it.
-const DRIFT=[.940,.948,.955];
+const DRIFT=[.940,.948,.955],SHADED=[.62,.72,.85];
 export const NEEDLE=[.215,.332,.258],NEEDLE_DEEP=[.100,.165,.142];
 export const BARK=[.44,.35,.285],BARK_DARK=[.27,.215,.185];
 const NEEDLE_TIP=[.350,.470,.318],HEART=[.82,.68,.49],RING=[.66,.50,.34];
@@ -169,14 +169,14 @@ export function chipped(planes,seed,count,size){
  })];
 }
 // Snow lies over the faces of a block that look to the sky as one soft sheet. Where the stone falls away
-// it ends in a thick round edge, drawn back a little here and more there. It runs on up to a
-// neighbouring block, and down into the drift where a face reaches the ground.
-export function snowcap(s,planes,{seed=1,thick=.10,bare=.03,ground=()=>-99,beside=[],lod=false,around=lod?9:24,tones=[SNOW_SHADE,DRIFT]}={}){
+// it ends in a thick round edge, `bare` metres short of the brink here and more there. It runs on up to
+// a neighbouring block. On the uphill side (-Z), given a `ground`, it slides off the back down to that.
+export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,ground,beside=[],lod=false,around=lod?9:24,tones=[SHADED,DRIFT]}={}){
  const beds=planes.filter(f=>f.n[1]>HOLDS),walls=planes.filter(f=>f.n[1]<=HOLDS),over=(f,x,z)=>(f.d-f.n[0]*x-f.n[2]*z)/f.n[1];
  const top=(x,z)=>Math.min(...beds.map(f=>over(f,x,z))),soft=(a,b,k)=>Math.max(a,b)+Math.log(1+Math.exp(-k*Math.abs(a-b)))/k,round=(x,z)=>beds.map(f=>over(f,x,z)).reduce((a,b)=>-soft(-a,-b,16));
  const within=(block,x,y,z)=>block.every(f=>f.n[0]*x+f.n[1]*y+f.n[2]*z<f.d);
- // What is at a spot: the bed (0), the brink (1), a neighbour (2) or the drift (3).
- const spot=(x,z)=>{const y=top(x,z);return !within(walls,x,y,z)?1:beside.some(b=>within(b,x,y+.02,z))?2:y+thick<ground(x,z)-.22?3:0};
+ // What is at a spot: the bed (0), the brink (1), a neighbour (2) or solid ground (3).
+ const spot=(x,z)=>{const y=top(x,z);return !within(walls,x,y,z)?1:beside.some(b=>within(b,x,y+.02,z))?2:ground&&y+thick<ground(x,z)-.12?3:0};
  // The sheet is drawn from the place that lies deepest inside the bed.
  const open=[],shut=[],corners=hew([...planes,{n:[0,-1,0],d:.25}]).filter(f=>f.n[1]>HOLDS).flatMap(f=>f.loop),N=14;
  if(!corners.length)return;
@@ -190,15 +190,21 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=.03,ground=()=>-99,besid
   for(let k=0;k<6;k++){const m=(near+far)/2;if(at(m))far=m;else near=m}
   return {x,z,a,r:near,end:at(far)};
  });
- for(const q of rays)if(q.end===1)q.r-=Math.min(q.r*.5,bare+thick*.26*(1+.6*Math.sin(q.a*3+seed)+.4*Math.sin(q.a*5+seed*2.1)));
+ for(const q of rays)if(q.end===1)q.r-=Math.min(q.r*.5,bare+ragged*(1+.6*Math.sin(q.a*3+seed)+.4*Math.sin(q.a*5+seed*2.1)));
  // No tongues: a stretch reaches little further than the ones beside it.
  const next=i=>[rays[(i+around-1)%around].r,rays[(i+1)%around].r];
  for(let pass=0;pass<2;pass++)rays.map((q,i)=>1.35*Math.min(...next(i))+.04).forEach((most,i)=>{const q=rays[i];if(q.r>most){q.r=most;q.end=1}});
  rays.map((q,i)=>(next(i)[0]+next(i)[1])/4+q.r/2).forEach((r,i)=>{rays[i].r=Math.min(rays[i].r,r)});
  const last=lod?2:6,lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
  s.surface(around,last,(u,v,i,j)=>{
-  const q=rays[i%around],b=Math.min(thick*.75,q.r*.22),r=q.r-(lod?[q.r,q.r*.3,0]:[q.r,q.r*.55,q.r*.28,b,b*.5,b*.17,0])[j],x=cx+q.x*r,z=cz+q.z*r;
-  return {p:[x,round(x,z)+thick*(q.end===1?(lod?[1,1,-.25]:[1,1,1,.96,.78,.45,-.25])[j]:1),z],out:lean,c:blend(tones[1],tones[0],q.end===1?ease(last-3,last-1,j):0)};
+  const q=rays[i%around],b=Math.min(thick*.75,q.r*.22),at=(r,h)=>{const x=cx+q.x*r,z=cz+q.z*r;return [x,round(x,z)+thick*h,z]};
+  let p=at(q.r-(lod?[q.r,q.r*.3,0]:[q.r,q.r*.55,q.r*.28,b,b*.5,b*.17,0])[j],q.end===1?(lod?[1,1,-.25]:[1,1,1,.96,.78,.45,-.25])[j]:1);
+  const off=ground&&q.end===1?ease(.10,.55,-q.z):0;
+  if(off){
+   const brink=at(q.r,.9),deep=Math.max(.05,brink[1]-ground(brink[0],brink[2])),k=(lod?[0,0,1]:[0,0,0,0,.24,.60,1])[j],r=q.r+Math.max(.25,deep)*k,x=cx+q.x*r,z=cz+q.z*r;
+   p=blend(p,k?[x,brink[1]+(ground(x,z)-.05-brink[1])*ease(0,1,k),z]:at(q.r*(lod?[0,.95]:[0,.45,.80,.98])[j],1),off);
+  }
+  return {p,out:lean,c:blend(tones[1],tones[0],q.end!==1?0:(1-off)*(lod?j*.3:ease(last-3,last-1,j)))};
  });
 }
 // Round a rock the wind packs a low drift against the uphill side, which thins out along both flanks,
@@ -223,7 +229,7 @@ export function boulder(variant,lod=false,{steep=false}={}){
  const s=new Sculpt(),v=variant%4,ground=drifted(steep?.5:.17,v*1.9),blocks=BOULDERS[v].map(joints),floor={n:[0,-1,0],d:steep?1.05:.55};
  blocks.forEach((planes,i)=>{
   s.stone(hew([...lod?planes:chipped(planes,811+v*17+i,i?2:4,i?.05:.08),floor]).filter(f=>f.n[1]>-.9),{edge:lod?0:.028,paint:(p,f,worn)=>blend(GRANITE_DARK,GRANITE,f.tone).map(c=>c*(1-.40*ease(.40,-.35,p[1]))*(1+.16*worn))});
-  snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,bare:.006,ground,beside:blocks.filter(b=>b!==planes),lod,around:lod?i?7:9:i?16:26});
+  snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,ground,beside:blocks.filter(b=>b!==planes),lod,around:lod?i?7:9:i?16:26});
  });
  const from=s.data.length,fall=steep?.5:.17;
  s.surface(lod?9:26,lod?2:6,(u,t,i,j)=>{

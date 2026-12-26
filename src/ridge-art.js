@@ -3,7 +3,7 @@
 import {Sculpt,blend,ease,hew,hex} from './sculpt.js';
 import {joints,chipped,snowcap} from './scenery.js';
 
-const snow=hex('f5f9ff'),blueSnow=hex('b9d4ec'),glaze=hex('d7f7ff');
+const snow=hex('f5f9ff'),blueSnow=hex('b9d4ec'),iceShade=hex('93b6d8'),glaze=hex('d7f7ff');
 const ice=['15547d','237ea1','43adbd','67cddd','ace9f0'].map(hex);
 const granite=['555b6a','6a6e79','83807e','8d8a88','a29c94'].map(hex);
 
@@ -30,15 +30,15 @@ function crags(s,palette,specs){
    const q=ease(-3.3,top*1.05,p[1])*palette.length*.98-.4+f.tone*.9-.45+worn*.35,k=Math.max(0,Math.min(palette.length-1.001,q)),i=Math.floor(k);
    return blend(palette[i],palette[i+1],k-i);
   }});
-  snowcap(s,planes,{seed:phase,thick:.27,bare:.05,beside:blocks.filter(b=>b!==planes),around:14,tones:[blueSnow,snow]});
+  snowcap(s,planes,{seed:phase,thick:.27,bare:-.03,ragged:.035,beside:blocks.filter(b=>b!==planes),around:14,tones:[iceShade,snow]});
  });
 }
 
 // Snow heaped against the foot of them, running out below the ground.
 function heap(s,x,z,w,d,h){
- s.surface(16,4,(u,t)=>{
+ s.surface(16,5,(u,t)=>{
   const a=u*Math.PI*2,r=t*1.5;
-  return {p:[x+w*r*Math.cos(a),(h+1.3)*Math.exp(-r*r*1.5)-1.3+.05*Math.sin(a*3+x),z+d*r*Math.sin(a)],out:[0,1,0],c:blend(snow,blueSnow,.25*t)};
+  return {p:[x+w*r*Math.cos(a),h-(h+1.3)*ease(0,1.5,r)+.05*t*Math.sin(a*3+x),z+d*r*Math.sin(a)],out:[0,1,0],c:blend(snow,blueSnow,.25*t)};
  });
 }
 
@@ -74,22 +74,15 @@ function buttress(){
   [-2.56,.89,1.46,1.31,4.32,.52,-.35,10],
   [2.14,1.23,1.17,1.19,3.39,.23,.54,3]
  ]);
- // Fluted blue ice runs from a snowy lip to the talus. A second, broken
- // row hangs free of the wall, exposing the dark rock behind the points.
- s.surface(18,7,(u,t)=>{
-  const w=2*u-1,flute=Math.sin(u*34+t*2);
-  return {p:[.17+1.36*w,6.12-8.9*t,.98+1.37*t*t-.62*w**8+.09*flute],out:[w*.4,0,1],c:blend(ice[1],glaze,.36+.16*flute)};
+ // Fluted blue ice runs from a snowy lip to the talus. A broken row of points hangs free of it.
+ s.surface(28,8,(u,t)=>{
+  const w=2*u-1,flute=Math.cos(u*39+.7*Math.sin(t*3+1))*(1-.35*t);
+  return {p:[.17+1.38*w,6.12-8.9*t,.98+1.37*t*t-.62*w**8+.13*flute],out:[w*.4,0,1],c:blend(ice[2],glaze,.42+.36*flute-.18*t)};
  },{wrap:false});
- for(let i=0;i<11;i++){
-  const x=-1.08+i*.25,free=i%2===1||i===0||i===10;
-  const length=free?1.27+1.56*Math.sin(i*1.19)**2:8.9;
-  const w=free?.147:.31;
-  s.lathe([[w,0],[w*.94,.37],[w*.83,length*.38],[w*.56,length*.8],[.016,length]],ice[2],{
-   around:6,axis:[0,-1,0],base:[x,6.1,free?1.22:.93],
-   warp:([u,y,z],a,t)=>[u+.11*t*Math.sin(i),y,z+(free?.1*t:1.37*t*t)+.04*Math.sin(i+t*4)],
-   paint:(p,t,a)=>blend(ice[1],glaze,.49+.31*Math.cos(a*2)+.12*Math.sin(i+t*6))
-  });
- }
+ for(const [x,length] of [[-1.13,1.6],[-.78,2.5],[-.36,1.35],[.12,2.9],[.55,1.5],[.98,2.3],[1.42,1.3]])s.lathe([[.15,0],[.14,.37],[.115,length*.40],[.07,length*.80],[.012,length]],ice[2],{
+  around:6,axis:[0,-1,0],base:[x,6.1,1.26],warp:([u,y,z],a,t)=>[u+.06*t*Math.sin(x*7),y,z+.1*t],
+  paint:(p,t,a)=>blend(ice[2],glaze,.55+.30*Math.cos(a*2)-.2*t)
+ });
  s.ball([.17,6.08,.70],[1.66,.36,.86],snow,{around:18,up:6,warp:([u,v,t],p)=>[u,v+.10*p[0]+.05*Math.sin(4*p[2]+u*2),t],paint:(p,n)=>blend(blueSnow,snow,.35+.74*n[1])});
  heap(s,.19,1.9,2.1,1.15,.5);
  return s.finish();
