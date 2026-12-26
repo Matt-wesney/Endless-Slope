@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 3794d6c68ae3212333c78bb52d7d47f1baa2e669
+          ref: main
           path: baseline
           sparse-checkout: src
       - uses: actions/setup-node@v4

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {restStop,wayBoard,bootPrint,mountainGuest,mountainGuests,mountainTracks,LIFE_TYPES} from '../src/mountain-life.js';
-import {generateChunk,route,creekDistance,lakeAt,scenicGround,CHUNK} from '../src/world.js';
+import {World,generateChunk,route,creekDistance,lakeAt,scenicGround,obstacleContact,CHUNK} from '../src/world.js';
 import {trackVertices} from '../src/tracks.js';
 import {planCamera} from '../src/camera.js';
 
@@ -64,6 +64,18 @@ test('scenic guests move continuously within the cleared corridor and freeze for
   assert.deepEqual(mountainGuests(run,true),mountainGuests({...run,time:900},true));
   assert.deepEqual(mountainGuests({...run,mode:'park'}),[]);
  }
+});
+test('guests ski around everything solid in the lane, and let a faster rider by',()=>{
+ let met=0;
+ for(const seed of [3,42,77,1234])for(let z=150;z<5200;z+=61){
+  const world=new World(seed,null,false,true);world.ensure(z);
+  for(const guest of mountainGuests({z,seed,time:37,mode:'endless'}))for(const o of world.nearby(guest.x,guest.z,3)){
+   if(!o.radius)continue;met++;assert.ok(obstacleContact(o,guest.x,guest.z).distance>.5,seed+' '+Math.round(guest.z)+' '+o.type);
+  }
+ }
+ assert.ok(met>20,'the test never came near anything');
+ const [guest]=mountainGuests({z:800,seed:42,time:24,mode:'zen'}),behind={z:guest.z-2,x:guest.x+.2,seed:42,time:24,mode:'zen'},moved=mountainGuests(behind).find(p=>p.id===guest.id);
+ assert.ok(Math.abs(moved.x-behind.x)>1.2);assert.ok(Math.abs(moved.y-scenicGround(moved.x,moved.z,42)-.09)<1e-9);
 });
 test('old and fresh guest tracks cannot join across trails or overwrite player strength',()=>{
  const run={x:0,z:700,seed:42,time:80,mode:'zen'},marks=mountainTracks(run),copy=mountainTracks({...run});

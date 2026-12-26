@@ -166,7 +166,9 @@ try{
  await page.locator('#sound').focus();await page.keyboard.press('Space');
  assert.equal(await page.locator('#sound').getAttribute('aria-label'),'Mute sound');
  await page.keyboard.press('Space');assert.equal(await page.locator('#sound').getAttribute('aria-label'),'Unmute sound');
- await page.locator('#settings').click();assert.equal(await state(page),'settings');
+ // A ride keeps only sound and pause on screen; everything else is on the pause board.
+ assert.equal(await page.locator('#settings').isVisible(),false);
+ await page.keyboard.press('Escape');await page.locator('#pause-settings').click();assert.equal(await state(page),'settings');
  await page.locator('#fx').uncheck({force:true});await page.locator('#camera').selectOption('classic');await page.locator('#done-settings').click();
  assert.equal(await state(page),'paused');await page.locator('#quit').click();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('endless-slope.settings')).fx),false);
@@ -180,7 +182,7 @@ try{
  await capture(page,{path:'artifacts/home-high.png'});
  await page.locator('#zen').click();await waitForDescentDistance(page,8,'High-quality Alpine descent');
  await capture(page,{path:'artifacts/descent-high.png'});
- await page.locator('#photo').click();assert.equal(await state(page),'photo');
+ await page.keyboard.press('KeyP');assert.equal(await state(page),'photo');
  const photoDistance=await meters(page);
  await page.locator('#photo-atmosphere').selectOption('4');await page.locator('#photo-exposure').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
  await capture(page,{path:'artifacts/photo-studio.png'});
@@ -234,7 +236,7 @@ try{
  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),url+'?seed=1234');
  await page.locator('#retry').click();assert.equal(await state(page),'playing');await page.keyboard.press('Escape');await page.locator('#quit').click();
  await page.locator('#daily').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>2);
- assert.equal(await page.locator('#mode-label').textContent(),'DAILY');const dailySeed=await page.locator('#world').getAttribute('data-seed');
+ assert.equal(await page.locator('#mode-label').textContent(),'Daily');const dailySeed=await page.locator('#world').getAttribute('data-seed');
  await page.keyboard.press('Escape');await page.locator('#end-run').click();
  assert.ok(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('endless-slope.daily'))).length>0));
  await page.locator('#retry').click();await page.waitForFunction(()=>Number(document.querySelector('#distance').dataset.meters)>1);
@@ -267,7 +269,7 @@ try{
  for(const key of [...held])await hold(key,false);
  const visitDistance=await meters(page);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'world','Stepping inside enables walking');
- assert.ok(await page.locator('#walk-hud').isVisible());
+ assert.ok(await page.locator('#walk-menu').isVisible());
  await page.keyboard.press('q');
  await capture(page,{path:'artifacts/lodge-cutaway.png'});
  await page.keyboard.press('q');
@@ -290,7 +292,7 @@ try{
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const cached=await page.evaluate(async name=>{const cache=await caches.open(name);return (await cache.keys()).map(r=>new URL(r.url).pathname)},'endless-slope-'+version);
  assert.ok(cached.includes(basePath+'src/terrain.worker.js'));assert.ok(cached.includes(basePath+'src/camera.js'));assert.ok(cached.includes(basePath+'src/boot.js'));assert.ok(cached.includes(basePath+'assets/icons/icon-192.png'));
- for(const asset of ['src/lodge-renderer.js','src/lodge-light.js','src/rider-model.js','assets/lodge/lighting.bin','assets/lodge/wood-floor.webp','assets/lodge/dm-sans.woff2'])assert.ok(cached.includes(basePath+asset),asset+' precached');
+ for(const asset of ['src/lodge-renderer.js','src/lodge-light.js','src/rider-model.js','assets/lodge/lighting.bin','assets/lodge/wood-floor.webp','assets/ui/lodge-sign.woff2','assets/ui/panel.webp','src/dress.js','src/trail-map.js','src/goals.js'])assert.ok(cached.includes(basePath+asset),asset+' precached');
  assert.ok(cached.includes(basePath+'assets/audio/music/basecamp.mp3'));assert.ok(cached.includes(basePath+'assets/audio/sfx/wind-loop.mp3'));
  // Music streams through media elements, which ask the offline shell for byte ranges.
  assert.deepEqual(await page.evaluate(async path=>{const r=await fetch(path,{headers:{Range:'bytes=100-199'}});return [r.status,r.headers.get('content-range')?.startsWith('bytes 100-199/'),(await r.arrayBuffer()).byteLength]},basePath+'assets/audio/music/zen.mp3'),[206,true,100]);
@@ -309,7 +311,7 @@ try{
   await park.locator('#park').click();assert.equal(await state(park),'playing');
   assert.equal(await park.locator('.park-keys').isVisible(),true,'Park shows the trick keyboard guide');
   assert.equal(await park.locator('.descent-keys').isVisible(),false,'Descent keys must not overlap the trick guide');
-  assert.equal(await park.locator('#mode-label').textContent(),'PARK');assert.match(await park.locator('#resolve-next').textContent(),/^Chain ×1$/);
+  assert.equal(await park.locator('#mode-label').textContent(),'Tricks course');assert.equal(await park.locator('#combo').textContent(),'×1');assert.equal(await park.locator('#chain-caption').textContent(),'Chain');
   assert.equal(await park.locator('#region').textContent(),'to the finish');assert.equal(await park.locator('#resolve-meter').isVisible(),false);
   // Ride straight at the first kicker: the trail is clear to it, and its lip sends the rider up.
   const kicker=await park.evaluate(async()=>{const p=await import('./src/park.js');const o=p.parkFeatures(7).find(f=>f.type==='kicker');return {x:o.x,z:o.z}});
@@ -324,9 +326,9 @@ try{
   assert.ok(flown>1.2,'The first kicker launches the rider (highest air '+flown.toFixed(2)+' m)');
   await capture(park,{path:'artifacts/park-descent.png'});
   await park.keyboard.press('Escape');await park.locator('#end-run').click();assert.equal(await state(park),'results');
-  assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['SCORE','BEST TRICK','TIME','TRICKS','BAILS']);
+  assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['Score','Best trick','Time','Top speed','Tricks','Bails']);
   await park.locator('#result-home').click();await park.locator('#start').click();await park.keyboard.press('Escape');await park.locator('#end-run').click();
-  assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['DISTANCE','STYLE','TIME','MARKERS','RECOVERIES'],'Other descents keep their own figures');
+  assert.deepEqual(await park.locator('.result-stats small').allTextContents(),['Distance','Score','Time','Top speed','Flags','Stumbles'],'Other descents keep their own figures');
   await parkContext.close();
   console.log('Tricks course passed.');
  }
@@ -376,7 +378,7 @@ try{
  assert.equal(await stick(),'hidden');
  await capture(phone,{path:'artifacts/mobile-descent-gestures.png'});
  // Buttons remain a preference.
- await reveal();await phone.locator('#settings').click();await phone.locator('#buttons').scrollIntoViewIfNeeded();await phone.locator('label:has(#buttons)').click();
+ await reveal();await phone.locator('#pause').click();await phone.locator('#pause-settings').click();await phone.locator('#buttons').scrollIntoViewIfNeeded();await phone.locator('label:has(#buttons)').click();
  await phone.locator('#done-settings').click();await phone.locator('#resume').click();
  const right=await targetInView(phone,'[data-touch="right"]'),brake=await targetInView(phone,'[data-touch="brake"]');
  await reveal();await targetInView(phone,'#pause');
@@ -411,7 +413,7 @@ try{
   await reveal();await targetInView(phone,'#pause');
   for(const selector of ['[data-touch="left"]','[data-touch="right"]','[data-touch="brake"]','[data-touch="tuck"]','[data-touch="jump"]'])await targetInView(phone,selector);
   await capture(phone,{path:'artifacts/play-'+viewport.width+'x'+viewport.height+'.png'});
-  await reveal();await phone.locator('#photo').click();assert.equal(await state(phone),'photo');
+  await reveal();await phone.locator('#pause').click();await phone.locator('#pause-photo').click();assert.equal(await state(phone),'photo');
   for(const selector of ['#photo-camera','#photo-time-of-day','#photo-weather','#photo-atmosphere','#photo-lens','#photo-save'])await targetInView(phone,selector,true);
   await phone.locator('#photo-time-of-day').selectOption('blue');await phone.locator('#photo-time-of-day').scrollIntoViewIfNeeded();
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Photo tools cannot scroll horizontally');

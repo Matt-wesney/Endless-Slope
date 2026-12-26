@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "Endless Slope — The Living Mountain",
+  "name": "Endless Slope",
   "short_name": "Endless Slope",
-  "description": "An endless, cinematic alpine wilderness.",
+  "description": "A ski and snowboard game with a lodge to come home to and a mountain that never ends.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#14132b",
-  "theme_color": "#14132b",
+  "background_color": "#170200",
+  "theme_color": "#170200",
   "orientation": "any",
   "icons": [
     {
@@ -27,12 +27,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "./favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ]
 }

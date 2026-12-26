@@ -135,10 +135,18 @@ void main(){
   c+=vec3(.68,.42,.227)*smoothstep(.331,.85,p.y);
   fragColor=vec4(c,.295*edge);return;
  }else if(vM==20){
-  float needles=texture(uWood,st*.654).x;
-  float cap=smoothstep(.445,.76,n.y+needles*.29-.121);
-  c=mix(c,vec3(.71,.839,.941),cap)*(.77+.37*needles);
-  uv=st*.367;tex=texture(uRock,uv).rgb;bump=.82;
+  // The colours of a fir say how deep the snow lies on it. As on the mountain, that ramp is cut to an edge
+  // that wanders from twig to twig, and a bough seen from beneath shows its own shaded needles.
+  vec3 face=cross(dFdx(p),dFdy(p));
+  float under=step(dot(face,n)*dot(face,view),0.),bark=clamp((c.r-c.g)*22.,0.,1.);
+  float lobes=texture(uRock,p.xz*.83+p.y*vec2(.61,.47)).x-.494;
+  float depth=clamp((c.r-.20)/.70,0.,1.)*(1.-bark)+lobes*.9;
+  float blur=clamp(fwidth(depth)*.75,.03,.5),lies=smoothstep(.5-blur,.5+blur,depth)*(1.-under);
+  vec3 needle=mix(mix(c,vec3(.170,.268,.212),smoothstep(.05,.45,depth)),c,bark)*(1.-.35*under);
+  c=mix(needle,mix(vec3(.80,.87,.96),vec3(.945,.964,.982),smoothstep(.48,.80,depth)),lies);
+  // Less light reaches the lower boughs.
+  c*=mix(.62,1.,smoothstep(-.6,3.2,p.y));
+  n=mix(n,-n,under);tex=vec3(.494,.5,.5);bump=0.;
  }else if(vM==14||vM==17){
   if(vM==17){
    uv=(vLocal.xy+vLocal.z*vec2(.64,.22))*2.72;

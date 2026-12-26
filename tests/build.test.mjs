@@ -9,7 +9,7 @@ const ROOT=resolve(import.meta.dirname,'..');
 const SHA='1234567890abcdef1234567890abcdef12345678';
 async function fixture(){
  const root=await mkdtemp(join(tmpdir(),'slope-build-'));
- for(const path of ['index.html','styles.css','favicon.svg','favicon.ico','manifest.webmanifest','sw.js','LICENSE','package.json','src'])await cp(join(ROOT,path),join(root,path),{recursive:true});
+ for(const path of ['index.html','styles.css','favicon.ico','manifest.webmanifest','sw.js','LICENSE','package.json','src'])await cp(join(ROOT,path),join(root,path),{recursive:true});
  try{await cp(join(ROOT,'assets'),join(root,'assets'),{recursive:true})}catch(error){if(error.code!=='ENOENT')throw error}
  return root;
 }
@@ -21,7 +21,7 @@ test('Pages artifact ships the complete runtime, provenance and license without 
   await mkdir(join(root,'dist'));await writeFile(join(root,'dist','old-release.js'),'stale');
   const result=await buildGame({root,revision:SHA});
   const shipped=await readdir(result.directory);
-  for(const path of ['index.html','styles.css','src','favicon.svg','favicon.ico','manifest.webmanifest','sw.js','LICENSE','.nojekyll','release.json'])assert.ok(shipped.includes(path),path);
+  for(const path of ['index.html','styles.css','src','favicon.ico','manifest.webmanifest','sw.js','LICENSE','.nojekyll','release.json'])assert.ok(shipped.includes(path),path);
   const ico=await readFile(join(result.directory,'favicon.ico'));
   assert.equal(ico.readUInt32LE(0),0x00010000,'ICO header');
   const sizes=[16,24,32,48,64,128,256];

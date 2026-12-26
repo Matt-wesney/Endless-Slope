@@ -10,7 +10,9 @@ export function terrainSample(x,z,seed){
 export function terrainColor(x,z,seed,normal){
  const m=surfaceWeights(x,z,seed),bio=biomeBlend(z),r=Number.isInteger(x)&&Number.isInteger(z)?hash(x,z,seed+23):noise(x,z,seed+23),distance=Math.abs(x-route(z,seed)),edge=clamp((distance-16)/48,0,1);
  const packed=[.895,.913,.925],powder=[.945,.951,.956],ice=[.675,.767,.838];
- let col=packed.map((v,k)=>v+(powder[k]-v)*m.powder);col=col.map((v,k)=>v+(ice[k]-v)*m.ice);
+ // Spread the ice over its neighbours, so a shore never follows the two-metre mesh.
+ const frozen=(dx,dz)=>surfaceWeights(x+dx,z+dz,seed).ice,sheet=m.ice*.6+.1*(frozen(-1.3,-1.3)+frozen(1.3,-1.3)+frozen(-1.3,1.3)+frozen(1.3,1.3));
+ let col=packed.map((v,k)=>v+(powder[k]-v)*m.powder);col=col.map((v,k)=>v+(ice[k]-v)*sheet);
  const glacier=(bio.a===2?1-bio.t:0)+(bio.b===2?bio.t:0);
  const granite=[.16,.025,.22,.92,.12],rockRegion=granite[bio.a]+(granite[bio.b]-granite[bio.a])*bio.t;
  // Steep shoulders expose granite beneath the snow. Neutral blue-grey rock
@@ -27,7 +29,7 @@ export function terrainColor(x,z,seed,normal){
  // Packed crests catch a little more light; scoured hollows read darker.
  // A neutral offset preserves the shader's ice signature.
  const snowTone=clamp(deposition*.009,-.025,.025)*(1-m.ice);
- col=col.map((v,k)=>v+grain+snowTone-edge*.025+glacier*(k===2?.013:-.005));
+ col=col.map((v,k)=>v+grain+snowTone-edge*.025+glacier*(k===2?.006:-.002));
  col=col.map((v,k)=>v+(stone[k]-v)*rock);
  return col;
 }

@@ -4,8 +4,8 @@ import {dirname,extname,join,posix,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const ROOT=resolve(import.meta.dirname,'..');
-const ROOT_FILES=['index.html','styles.css','favicon.svg','favicon.ico','manifest.webmanifest','sw.js','LICENSE'];
-const LODGE_FILES=new Set(['assets/lodge/cinzel-license.txt','assets/lodge/dm-sans-license.txt','assets/lodge/lighting.bin']);
+const ROOT_FILES=['index.html','styles.css','favicon.ico','manifest.webmanifest','sw.js','LICENSE'];
+const NAMED_FILES=new Set(['assets/ui/ranchers-license.txt','assets/ui/national-park-license.txt','assets/lodge/lighting.bin']);
 const ASSET_EXTENSIONS=new Set(['.png','.svg','.webp','.avif','.jpg','.jpeg','.gif','.ogg','.mp3','.wav','.woff2']);
 
 async function collect(root,directory,accept){
@@ -40,7 +40,7 @@ export async function buildGame({root=ROOT,revision=process.env.GITHUB_SHA||null
  if(revision!==null&&!/^[a-f0-9]{40}$/i.test(revision))throw Error('Release commit must be a full Git SHA');
  const pkg=JSON.parse(await readFile(join(source,'package.json'),'utf8'));
  if(!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(pkg.version))throw Error('A valid release version is required');
- const files=[...ROOT_FILES,...await collect(source,'src',path=>extname(path)==='.js'),...await collect(source,'assets',path=>LODGE_FILES.has(path)||ASSET_EXTENSIONS.has(extname(path).toLowerCase()))];
+ const files=[...ROOT_FILES,...await collect(source,'src',path=>extname(path)==='.js'),...await collect(source,'assets',path=>NAMED_FILES.has(path)||ASSET_EXTENSIONS.has(extname(path).toLowerCase()))];
  const included=new Set(files),contents=new Map();
  for(const path of files){
   if(!(await lstat(join(source,path))).isFile())throw Error('Expected a regular runtime file: '+path);

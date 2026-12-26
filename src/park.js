@@ -20,7 +20,10 @@ export function landingGrade({spin=0,flip=0,grabHeld=false,railSlip=false}){
  if(railSlip||grabHeld||yawError>.70||flipError>.56)return 'sketchy';
  return yawError<.23&&flipError<.24?'stomped':'clean';
 }
-export function featureName(o){return o.type==='rail'?'Log rail':o.type==='kicker'?['Roller kicker','Tabletop kicker','Skyline kicker'][o.variant]:'Finish arch'}
+export function featureName(o){
+ if(o.natural)return o.type==='rail'?'Fallen log':['Roller','Wind lip','Big wind lip'][o.variant];
+ return o.type==='rail'?'Log rail':o.type==='kicker'?['Roller kicker','Tabletop kicker','Skyline kicker'][o.variant]:'Finish arch';
+}
 // The mountain falls about this much per metre. A feature is built for the grade of its own
 // stretch of trail, to the nearest of a few, so its snow, logs and trestles sit on the ground.
 export const GRADE=.164;
@@ -32,7 +35,7 @@ export const RAIL={length:18,top:.62,ramp:2.6,reach:.75};
 export const MEDALS=[['gold',15000],['silver',8000],['bronze',3500]];
 export function medalFor(score){return (MEDALS.find(([,need])=>score>=need)||[null])[0]}
 
-const tangent=(z,seed)=>Math.atan((route(z+.5,seed)-route(z-.5,seed)));
+export const tangent=(z,seed)=>Math.atan((route(z+.5,seed)-route(z-.5,seed)));
 // Height of a kicker's deck above the graded trail, `lz` metres before its lip (negative) .
 export function kickerRise(variant,lz){const k=KICKERS[variant];if(lz>0||lz<-k.length)return 0;const t=1+lz/k.length;return k.lip*t*t*(1.5-.5*t)}
 export function kickerSlope(variant){const k=KICKERS[variant];return 1.5*k.lip/k.length}
@@ -49,25 +52,28 @@ export function featureLift(o,x,z,seed){
  return Math.max(0,o.y-(o.grade??GRADE)*lz+rise-height(x,z,seed));
 }
 
+// A feature is built on an even grade. Each one is seated where the real snow is closest to
+// that grade along its whole length, so the log wall and the trestles stand on the ground.
+// It may slide up to `reach` metres along the trail to find it; `aim` gives the spot and the
+// direction a feature would have at a given z, or null where it must not stand.
+export function seat(type,variant,z,reach,seed,aim){
+ const span=type==='rail'?[-RAIL.length/2-RAIL.ramp,RAIL.length/2]:type==='kicker'?[-KICKERS[variant].length,1.2]:[0,0];let best=null;
+ for(let shift=-reach;shift<=reach;shift+=2){
+  const cz=z+shift,to=aim(cz);if(!to)continue;
+  const {x:cx,rot}=to,at=[],high=[];for(let i=0;i<=8;i++){const lz=span[0]+(span[1]-span[0])*i/8;at.push(lz);high.push(height(cx+Math.sin(rot)*lz,cz+Math.cos(rot)*lz,seed))}
+  // The straight line that best follows the snow gives the grade; the nearest built grade is used.
+  const mz=at.reduce((a,b)=>a+b,0)/9,mh=high.reduce((a,b)=>a+b,0)/9,spread=at.reduce((a,v)=>a+(v-mz)**2,0),fall=spread?-at.reduce((a,v,i)=>a+(v-mz)*(high[i]-mh),0)/spread:GRADE;
+  const bucket=GRADES.reduce((b,g,i)=>Math.abs(g-fall)<Math.abs(GRADES[b]-fall)?i:b,0),grade=GRADES[bucket],levels=high.map((h,i)=>h+grade*at[i]);
+  const y=levels.reduce((a,b)=>a+b,0)/levels.length,uneven=Math.max(...levels.map(v=>Math.abs(v-y)));
+  if(!best||uneven<best.uneven)best={x:cx,z:cz,y,rot,uneven,grade,bucket};
+ }
+ return best;
+}
+
 // The whole course for a seed: every feature in order down the hill.
 export function parkFeatures(seed){
  const list=[];let serial=0;
- // A feature is built on an even grade. Each one is seated where the real snow is closest to
- // that grade along its whole length, so the log wall and the trestles stand on the ground.
- const seat=(type,z,offset,variant)=>{
-  const span=type==='rail'?[-RAIL.length/2-RAIL.ramp,RAIL.length/2]:type==='kicker'?[-KICKERS[variant].length,1.2]:[0,0];let best=null;
-  for(let shift=type==='gate'?0:-10;shift<=(type==='gate'?0:10);shift+=2){
-   const cz=z+shift,cx=route(cz,seed)+offset,rot=tangent(cz,seed);
-   const at=[],high=[];for(let i=0;i<=8;i++){const lz=span[0]+(span[1]-span[0])*i/8;at.push(lz);high.push(height(cx+Math.sin(rot)*lz,cz+Math.cos(rot)*lz,seed))}
-   // The straight line that best follows the snow gives the grade; the nearest built grade is used.
-   const mz=at.reduce((a,b)=>a+b,0)/9,mh=high.reduce((a,b)=>a+b,0)/9,spread=at.reduce((a,v)=>a+(v-mz)**2,0),fall=spread?-at.reduce((a,v,i)=>a+(v-mz)*(high[i]-mh),0)/spread:GRADE;
-   const bucket=GRADES.reduce((b,g,i)=>Math.abs(g-fall)<Math.abs(GRADES[b]-fall)?i:b,0),grade=GRADES[bucket],levels=high.map((h,i)=>h+grade*at[i]);
-   const y=levels.reduce((a,b)=>a+b,0)/levels.length,uneven=Math.max(...levels.map(v=>Math.abs(v-y)));
-   if(!best||uneven<best.uneven)best={x:cx,z:cz,y,rot,uneven,grade,bucket};
-  }
-  return best;
- };
- const put=(type,z,offset,variant=0)=>{const s=seat(type,z,offset,variant);list.push({id:'park:'+serial++,type,chapter:parkChapter(s.z).name,x:s.x,z:s.z,y:s.y,scale:1,variant,rot:s.rot,radius:0,grade:s.grade,model:type==='gate'?'gate'+variant:type+variant+'g'+s.bucket})};
+ const put=(type,z,offset,variant=0)=>{const s=seat(type,variant,z,type==='gate'?0:10,seed,cz=>({x:route(cz,seed)+offset,rot:tangent(cz,seed)}));list.push({id:'park:'+serial++,type,chapter:parkChapter(s.z).name,x:s.x,z:s.z,y:s.y,scale:1,variant,rot:s.rot,radius:0,grade:s.grade,model:type==='gate'?'gate'+variant:type+variant+'g'+s.bucket})};
  put('gate',PARK.start,0,0);
  for(let i=0;i<PARK.count;i++){
   const z=PARK.first+i*PARK.spacing+(hash(i,3,seed+501)-.5)*16,side=(hash(i,5,seed+501)-.5)*3.6,roll=hash(i,7,seed+501);
@@ -98,7 +104,7 @@ export function trickPoints({spins=0,onSpins=0,flips=0,grab=0,rail=0,air=0,railS
 export function trickName({spins=0,onSpins=0,flips=0,grab=0,rail=0,direction=0,grabName:grabLabel='',railStyle='',switch:fromSwitch=false}){
  const parts=[];
  if(rail>=2&&onSpins)parts.push(String(onSpins*180)+' on');
- if(rail>=2)parts.push(railStyle||'Rail slide');
+ if(rail>=2)parts.push(railStyle||'Log slide');
  if(spins)parts.push((direction?(direction>0?'Frontside ':'Backside '):'')+String(spins*180));
  if(flips)parts.push(flips>1?(flips===2?'Double':'Triple')+' backflip':'Backflip');
  if(grab>=.3)parts.push(grabLabel||'Grab');

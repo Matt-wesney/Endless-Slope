@@ -166,12 +166,12 @@ try{
    check(()=>assert.ok(result.states.initial.models.some(m=>m.key.startsWith(spec.lifeLandmark.type)&&m.instances>=1),spec.name+': generated landmark was not rendered'));
   }
   if(spec.lifeGuests){
-   const guests=result.states.initial.guests,instances=guests.reduce((sum,m)=>sum+m.instances,0),triangles=guests.reduce((sum,m)=>sum+m.instances*m.vertices/3,0);
+   const skiers=state=>state.guests.filter(m=>m.key.startsWith('mountainGuest')).sort((a,b)=>a.key<b.key?-1:1),guests=skiers(result.states.initial),instances=guests.reduce((sum,m)=>sum+m.instances,0),triangles=guests.reduce((sum,m)=>sum+m.instances*m.vertices/3,0);
    check(()=>assert.ok(instances>=1&&instances<=3,spec.name+': scenic skier instance budget'));
    check(()=>assert.ok(triangles<=18000,spec.name+': scenic skier triangle budget'));
    check(()=>assert.ok(result.life.trackPoints>110&&result.life.trackPoints<190,spec.name+': bounded old/fresh track field'));
-   check(()=>assert.deepEqual(result.states.initial.guests,result.states.repeated.guests,spec.name+': frozen skier transforms cannot reschedule models'));
-   check(()=>assert.deepEqual(result.states.initial.guests,result.states.restored.guests,spec.name+': camera roundtrip cannot reschedule skiers'));
+   check(()=>assert.deepEqual(guests,skiers(result.states.repeated),spec.name+': frozen skier transforms cannot reschedule models'));
+   check(()=>assert.deepEqual(guests,skiers(result.states.restored),spec.name+': camera roundtrip cannot reschedule skiers'));
   }
   if(spec.wildGallery)for(const type of ['branch','snag','sapling','rootplate','fox','hare'])check(()=>assert.ok(result.states.initial.models.some(m=>m.key===type+(spec.timeOfDay==='golden'?1:0)&&m.instances===1),spec.name+': missing detailed '+type+' in art lineup'));
   if(spec.wildAsset)check(()=>assert.ok(result.states.initial.models.some(m=>m.key===spec.wildAsset+'0'&&m.instances===1),spec.name+': missing close-up model'));

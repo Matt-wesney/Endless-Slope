@@ -1,0 +1,72 @@
+# Bakes the interface's wood, rope, lanterns, felt and the app icon (tools/workshop). Run it by hand. The pictures
+# come back as artifacts, and `python tools/workshop/pack.py <folder>` puts them into the game.
+name: Workshop
+on:
+  workflow_dispatch:
+    inputs:
+      pieces:
+        description: 'What to bake, as a list like ["lantern", "plank plank-b"]. Empty: everything in order.json.'
+        default: ''
+      faces:
+        description: 'Cut the two typefaces again as well'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: workshop
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      pieces: ${{ steps.p.outputs.pieces }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "pieces=${PIECES:-$(cat tools/workshop/order.json)}" >> "$GITHUB_OUTPUT"
+        env:
+          PIECES: ${{ inputs.pieces }}
+  bake:
+    needs: plan
+    if: needs.plan.outputs.pieces != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        pieces: ${{ fromJson(needs.plan.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: bpy-4.2-a
+      - run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libegl1) >/dev/null 2>&1 &
+          pip install -q bpy==4.2.0 "numpy<2" scipy pillow fonttools brotli --extra-index-url https://download.blender.org/pypi/
+          wait
+      - run: bash tools/workshop/fonts.sh $(cat tools/workshop/fonts.txt)
+      - run: PYTHONPATH=tools/workshop python tools/workshop/bake.py $PIECES
+        env:
+          PIECES: ${{ matrix.pieces }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pieces-${{ strategy.job-index }}
+          path: artifacts/workshop/
+          if-no-files-found: ignore
+  faces:
+    if: inputs.faces
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/workshop/faces.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: faces
+          path: artifacts/workshop/
