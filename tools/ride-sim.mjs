@@ -4,6 +4,7 @@
 //   node tools/ride-sim.mjs search --seeds 1-40 --km 10
 //   node tools/ride-sim.mjs sight --seeds 1-12 --km 6
 //   node tools/ride-sim.mjs trail --seeds 1-60
+//   node tools/ride-sim.mjs goals --seeds 1-8 --km 12
 //   node tools/ride-sim.mjs dodge | cost | same
 // --src <folder> rides another checkout, to compare a change with the game before it.
 // --out <file> also writes the figures as JSON.
@@ -19,8 +20,8 @@ export const VIEW=26;
 
 export async function loadGame(root){
  const world=await load(root,'world.js'),park=await load(root,'park.js');
- const features=existsSync(resolve(root,'src/features.js'))?await load(root,'features.js'):null;
- return {...world,...park,features};
+ const extra=async name=>existsSync(resolve(root,'src',name))?await load(root,name):null;
+ return {...world,...park,features:await extra('features.js'),goals:await extra('goals.js')};
 }
 
 // --- what a rider knows ---------------------------------------------------------------------------------
@@ -155,10 +156,11 @@ class Rhythmic extends Rider{
 class Idle{input(){return {}}}
 export const RIDERS={idle:Idle,cautious:Cautious,rhythmic:Rhythmic};
 
-export function ride(game,kind,seed,{gear='board',mode='endless',km=12,watch=null}={}){
+export function ride(game,kind,seed,{gear='board',mode='endless',km=12,watch=null,look=null}={}){
  const run=new game.Run(seed,gear,mode),bot=new RIDERS[kind](game,run),count={};let speed=0,ticks=0,flow=0,load=0,fullAt=null,full=0;
  while(!run.crashed&&!run.finished&&run.distance<km*1000&&ticks<120*60*30){
   run.tick(game.STEP,bot.input());ticks++;speed+=run.speed;flow+=run.flow||0;load+=run.load||0;if(run.inFlow){fullAt??=run.time;full++}
+  if(look&&ticks%30===0)look(run);
   for(const e of run.events.splice(0)){count[e]=(count[e]||0)+1;watch?.(e,run)}
  }
  return {seed,gear,kind,distance:Math.round(run.distance),score:Math.round(run.score),perKm:Math.round(run.score/run.distance*1000),time:+run.time.toFixed(1),speed:+(speed/ticks).toFixed(1),down:+(run.z/run.time).toFixed(1),flow:+(flow/ticks).toFixed(2),load:+(load/ticks).toFixed(2),fullAt:fullAt&&+fullAt.toFixed(1),full:+(full/ticks).toFixed(2),held:+(run.feats?.flowTime||0).toFixed(1),bestTrick:run.bestTrick,feats:run.feats,crashed:run.crashed,crashes:run.crashes,bails:run.bails,tricks:run.tricks,bestLine:run.feats?.line,count,state:[run.x,run.z,run.score,run.heading]};
@@ -302,6 +304,14 @@ async function main(argv){
  }else if(job==='sight'){
   figures.sight=seeds.flatMap(seed=>gears.flatMap(gear=>flag('speed','22,31').split(',').map(speed=>sight(game,seed,{gear,km,speed:+speed}))));
   for(const speed of new Set(figures.sight.map(f=>f.speed))){const f=figures.sight.filter(f=>f.speed===speed),caught=f.flatMap(v=>v.caught);console.log(speed+' m/s: met',f.reduce((a,v)=>a+v.met,0),'caught',caught.length,JSON.stringify(caught.slice(0,12)))}
+ }else if(job==='goals'){
+  // How far down one run each goal falls, for a careful rider and a good one.
+  const all=game.goals.GOAL_SETS.flatMap((s,i)=>s.goals.map(g=>({...g,set:i+1})));figures.goals={};
+  for(const kind of flag('kind','cautious,rhythmic').split(',')){
+   const rows=seeds.map((seed,i)=>{const at={};ride(game,kind,seed,{gear:gears[i%gears.length],km,look(run){for(const g of all)if(at[g.id]===undefined&&g.read(run)>=g.need)at[g.id]=run.distance}});return at});
+   figures.goals[kind]=all.map(g=>{const d=rows.map(r=>r[g.id]).filter(v=>v!==undefined);return {set:g.set,id:g.id,share:d.length/rows.length,median:d.length>rows.length/2?Math.round(median([...d,...Array(rows.length-d.length).fill(1e9)])):null}});
+   console.log(kind);for(const g of figures.goals[kind])console.log(`  ${g.set} ${g.id.padEnd(11)} ${(g.share*100).toFixed(0).padStart(3)}% ${g.median?(g.median/1000).toFixed(1)+' km':'-'}`);
+  }
  }else if(job==='trail'){
   const rows=seeds.map(seed=>trail(game,seed));figures.trail=RANGES.map(([from,to],i)=>{const r=rows.map(v=>v[i]),worst=r.reduce((a,b)=>b.empty>a.empty?b:a);return {from,to,share:+mean(r.map(v=>v.share)).toFixed(3),least:+Math.min(...r.map(v=>v.share)).toFixed(2),empty:worst.empty,at:worst.at,seed:seeds[r.indexOf(worst)]/7919}});
   for(const f of figures.trail)console.log(`${f.from}-${f.to} m: ${(f.share*100).toFixed(0)}% of screens hold something (least ${(f.least*100).toFixed(0)}%), longest empty run ${f.empty} m (seed ${f.seed} at ${f.at} m)`);

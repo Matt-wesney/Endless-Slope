@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [cautious, rhythmic, idle, search]
+        job: [cautious, rhythmic, idle, search, goals]
         part: [1, 2, 3, 4, 5, 6]
         exclude:
           - {job: idle, part: 2}
@@ -30,6 +30,7 @@ jobs:
           mkdir -p out
           p=${{ matrix.part }}
           case ${{ matrix.job }} in
+            goals) a=$(( (p-1)*5+1 )); b=$(( p*5 )); node tools/ride-sim.mjs goals --seeds $a-$b --km 12 --out out/goals-$p.json;;
             idle) node tools/ride-sim.mjs bots --kind idle --seeds 1-60 --km 3 --out out/idle.json;;
             search) a=$(( (p-1)*7+1 )); b=$(( p*7 )); node tools/ride-sim.mjs search --seeds $a-$b --km 10 --gear board --out out/search-$p.json; node tools/ride-sim.mjs sight --seeds $a-$b --km 10 --speed 22,27,31 --out out/sight-$p.json;;
             *) a=$(( (p-1)*10+1 )); b=$(( p*10 )); node tools/ride-sim.mjs bots --kind ${{ matrix.job }} --seeds $a-$b --km 12 --out out/${{ matrix.job }}-$p.json;;
