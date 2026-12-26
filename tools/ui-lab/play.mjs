@@ -35,7 +35,7 @@ async function open(view,settings={}){
  page.setDefaultTimeout(300000);page.on('pageerror',e=>report.push(view+' PAGE ERROR '+(e.stack||e.message).slice(0,900)));page.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|swiftshader/i.test(m.text()))report.push(view+' '+m.type()+' '+m.text().slice(0,900))});
  await context.addInitScript(settings=>{
   localStorage.setItem('endless-slope.settings',JSON.stringify({audio:false,cameraRevision:1,camera:'classic',quality:'high',display:true,...settings}));
-  localStorage.setItem('endless-slope.best','4310');
+  localStorage.setItem('endless-slope.best',String(settings.best||4310));
   window.__clock=1000;performance.now=()=>window.__clock;const queue=[];window.requestAnimationFrame=f=>queue.push(f);window.cancelAnimationFrame=()=>{};
   window.__pump=ms=>{window.__clock+=ms;for(const f of queue.splice(0))f(window.__clock)};
   // A tidy rider: swings down the trail, looks thirty metres ahead and steers round what is there.
@@ -61,7 +61,7 @@ async function open(view,settings={}){
 }
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
 const FLOWS={
- async endless(view){const p=await open(view);await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.keyboard.press('Escape');await p.pump(200);await p.shot('pause');await p.click('#end-run');await p.pump();await new Promise(r=>setTimeout(r,2200));await p.shot('results');await p.done()},
+ async endless(view){const p=await open(view,{best:900});await p.pump();await p.shot('home');await p.click('#start');await p.pump();for(const m of [60,420,860,1500,2300,3000])if((await p.ride('endless-'+m,at(m))).crashed)break;await p.keyboard.press('Escape');await p.pump(200);await p.shot('pause');await p.click('#end-run');await p.pump();await new Promise(r=>setTimeout(r,2200));await p.shot('results');await p.done()},
  async day(view){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:77});await p.click('#daily');await p.pump();for(const m of [90,300,640,1100,1700])if((await p.ride('day-'+m,at(m))).crashed)break;await p.ride('air','(r,t)=>r.air>1.1&&t>2',{warm:.25,style:HOP});await p.done()},
  async golden(view){const p=await open(view,{timeOfDay:'golden',weather:'clear',seed:42});await p.click('#zen');await p.pump();for(const m of [120,900,1600,2300])await p.ride('golden-'+m,at(m),{style:m>1000?'{tuck:true,swing:2}':'null'});await p.done()},
  async panorama(view){const p=await open(view,{camera:'alpine',seed:1234});await p.click('#start');await p.pump();for(const m of [80,760,1420,2100])if((await p.ride('panorama-'+m,at(m))).crashed)break;await p.done()},

@@ -99,7 +99,7 @@ function show(next,focus=false){
 // The score follows the ride; menus opened during a descent keep its music, softened.
 function sceneFor(next){if(next==='playing')return mode;if(next==='results')return 'results';if(next==='paused'||(next==='photo'&&photoReturn!=='home')||(next==='settings'&&['playing','paused'].includes(previousState))||(next==='help'&&helpReturn==='paused'))return 'paused';return next==='loading'?'none':'home'}
 function resetRun(newMode,newWorld=true){mode=newMode;document.body.dataset.mode=newMode;parkUI.reset();rested.clear();lodgeNear=null;lodgeDwell=0;visit=null;if(newWorld)seed=newMode==='daily'?seedForDay(dailyDay):newSeed();lastRegion=-1;stream.reset(seed);run=new Run(seed,gear,mode,stream);renderer.reset();markerCount=0;acc=0;hudClock=0;toastUntil=0;news.length=0;$('toast').classList.remove('visible');$('region-sign').classList.remove('visible');
- trail=new TrailLog();goalsMet=new Set(goalList().filter(g=>g.done).map(g=>g.id));
+ trail=new TrailLog();goalsMet=new Set(goalList().filter(g=>g.done).map(g=>g.id));setBest();
  // Signs that lead back to the snow wear the marking of the trail they lead to.
  for(const id of ['resume','retry','lodge-leave','result-title']){$(id).dataset.trail=mode;$(id).querySelector('.trail use').setAttribute('href','#t-'+mode)}
  updateHUD()}
@@ -372,7 +372,8 @@ function updateHUD(){
  put('distance',metres);$('distance').parentElement.classList.toggle('long',metres.length>7);$('distance').dataset.meters=String(run.distance);
  put('speed',format(run.speed*3.6));$('speed-bar').style.width=clamp(run.speed/31*100,0,100)+'%';put('surface-label',{ice:'Ice',powder:'Powder',packed:'Packed snow'}[surface(run.x,run.z,run.seed)]);
  put('score',compact(run.score));put('combo','×'+(park?String(run.chain):run.combo.toFixed(1)));
- put('mode-label',TRAILS[mode]);put('region',park?'to the finish':REGIONS[biome(run.z)]);put('weather-label',w.label);
+ const togo=bestAhead?Math.ceil(bestAhead-run.distance):0;
+ put('mode-label',TRAILS[mode]);put('region',park?'to the finish':togo>0&&togo<=BEST_CALL?togo+' m to your best':REGIONS[biome(run.z)]);put('weather-label',w.label);
  $('resolve-meter').hidden=zen||park;pips.forEach((pip,i)=>{pip.classList.toggle('spent',i>=run.lives);pip.style.setProperty('--back',(i<run.lives?100:i===run.lives?clamp(run.cleanDistance/run.recoveryTarget,0,1)*100:0)+'%')});
  const left=Math.max(0,Math.ceil(run.recoveryTarget-run.cleanDistance));
  put('resolve-count',zen||park?'':run.lives+(run.lives===1?' chance left':' chances left'));put('resolve-next',!zen&&!park&&missing?left+' m to win one back':'');
@@ -380,11 +381,20 @@ function updateHUD(){
  $('recovery-banner').hidden=!recovering||state!=='playing';
  if(recovering){put('recovery-banner',park||run.lastTrickDetail?.quality==='bail'&&run.time-bailedAt<2?(run.lastTrickDetail?.reason==='impact'?'Look for clear snow to land on':'Finish the flip before you land'):zen?'Shake it off':missing?run.lives+(run.lives===1?' chance left':' chances left'):'Back on your feet');$('toast').classList.remove('visible')}
  parkUI.update(run,state);
+ // The last stretch before your best distance is counted down, and passing it is news.
+ if(state==='playing'&&bestAhead){
+  if(togo<=BEST_CALL&&!bestCalled){bestCalled=true;peek()}
+  if(togo<=0){bestAhead=0;news.unshift('New best distance');audio.ui('best');peek()}
+ }
  // A goal is called out the moment it is met; it is settled when the run ends.
  if(state==='playing')for(const g of goalList())if(g.done&&!goalsMet.has(g.id)){goalsMet.add(g.id);news.push('Goal done: '+g.text);audio.ui('best');peek()}
  Object.assign(el.canvas.dataset,{lives:String(run.lives),recovery:run.recovery.toFixed(3),crashes:String(run.crashes),cleanDistance:run.cleanDistance.toFixed(1)});
 }
 let bailedAt=-9,regionUntil=0;
+// The distance to beat on this run. The first few hundred metres are not worth a fuss.
+const BEST_CALL=200,BEST_LEAST=400;
+let bestAhead=0,bestCalled=false;
+function setBest(){const best=mode==='endless'?record:mode==='daily'?dailyRecords[dailyDay]?.distance||0:0;bestAhead=best>=BEST_LEAST?best:0;bestCalled=false}
 // One plate at a time over the rider. Finished goals wait their turn, and a region's name gives way to them.
 const news=[];
 function tellNews(){
