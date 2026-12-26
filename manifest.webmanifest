@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Endless Slope — The Living Mountain",
+  "name": "Endless Slope",
   "short_name": "Endless Slope",
-  "description": "An endless, cinematic alpine wilderness.",
+  "description": "A ski and snowboard game with a lodge to come home to and a mountain that never ends.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
