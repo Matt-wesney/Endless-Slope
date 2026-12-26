@@ -170,7 +170,8 @@ export function chipped(planes,seed,count,size){
 }
 // Snow lies over the faces of a block that look to the sky as one soft sheet. Where the stone falls away
 // it ends in a thick round edge, `bare` metres short of the brink, or up to twice `ragged` more. It runs
-// on up to a neighbouring block. Given a `ground`, it hangs down the back of the rock (-Z, uphill) to that.
+// on up to a neighbouring block. Given a `ground`, it has slid down the back of the rock (-Z, uphill) and
+// banks up there: it runs out over the slope and on below it, so it meets whatever the slope really does.
 export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,ground,beside=[],lod=false,around=lod?9:24,tones=[SHADED,DRIFT]}={}){
  const beds=planes.filter(f=>f.n[1]>HOLDS),walls=planes.filter(f=>f.n[1]<=HOLDS),over=(f,x,z)=>(f.d-f.n[0]*x-f.n[2]*z)/f.n[1];
  const top=(x,z)=>Math.min(...beds.map(f=>over(f,x,z))),soft=(a,b,k)=>Math.max(a,b)+Math.log(1+Math.exp(-k*Math.abs(a-b)))/k,round=(x,z)=>beds.map(f=>over(f,x,z)).reduce((a,b)=>-soft(-a,-b,16));
@@ -199,17 +200,23 @@ export function snowcap(s,planes,{seed=1,thick=.10,bare=0,ragged=thick*.26,groun
  for(const q of rays)q.r+=(q.brink-q.r)*q.hang;
  // How far out the wall below the brink stands at a height.
  const wall=(q,y)=>Math.min(...walls.map(({n,d})=>{const out=n[0]*q.x+n[2]*q.z;return out>.01?(d-n[0]*cx-n[1]*y-n[2]*cz)/out:9}));
- const last=lod?2:6,lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
+ const last=lod?2:6,feet=[],lean=norm([round(cx-.02,cz)-round(cx+.02,cz),.04,round(cx,cz-.02)-round(cx,cz+.02)]);
  s.surface(around,last,(u,v,i,j)=>{
   const q=rays[i%around],b=Math.min(thick*.75,q.r*.22),on=(r,h)=>{const x=cx+q.x*r,z=cz+q.z*r;return [x,round(x,z)+thick*h,z]};
   let p=on(q.r-(lod?[q.r,q.r*.3,0]:[q.r,q.r*.55,q.r*.28,b,b*.5,b*.17,0])[j],q.end===1?(lod?[1,1,-.25]:[1,1,1,.96,.78,.45,-.25])[j]:1);
   if(q.hang){
-   const k=(lod?[0,0,1]:[0,0,0,0,.34,.68,1])[j],y0=on(q.r,.9)[1],foot=Math.min(1,wall(q,y0-.6)+.28),low=ground(cx+q.x*foot,cz+q.z*foot)-.05,y=y0+(low-y0)*q.hang*k;
-   const r=Math.max(q.r,wall(q,y))+(j===last?.32*q.hang**2-.04:thick*(.3+.6*ease(0,.6,q.hang)));
+   const run=.36+.07*Math.sin(q.a*2+seed)+.05*Math.sin(q.a*5+seed*1.7),k=(lod?[0,0,1]:[0,0,0,0,.36,.74,1])[j],y0=on(q.r,.9)[1],foot=Math.min(1.1,wall(q,y0-.6)+run);
+   const low=ground(cx+q.x*foot,cz+q.z*foot)-(lod?.24:0),y=y0+(low-y0)*q.hang*k;
+   const r=Math.max(q.r,wall(q,y))+(j===last?(run+(lod?.24:.04))*q.hang**2-.04:thick*(.3+.6*ease(0,.6,q.hang)+(j===5?.6*q.hang**2:0)));
    p=blend(p,k?[cx+q.x*r,y,cz+q.z*r]:on(q.r*(lod?[0,.95]:[0,.45,.80,.98])[j],1),ease(0,.3,q.hang));
+   if(j===last)feet[i]=[p,q,ease(.45,.95,q.hang)];
   }
   return {p,out:lean,c:blend(tones[1],tones[0],q.end!==1?0:(1-q.hang)*(lod?j*.3:ease(last-3,last-1,j)))};
  });
+ // The foot runs on below the slope, less and less of it where the bank tapers off along the flanks.
+ if(!lod)for(let i=0;i<around;i++)if(feet[i]?.[2]&&feet[i+1]||feet[i]&&feet[i+1]?.[2])s.surface(1,1,(u,v)=>{
+  const [p,q,far]=feet[i+u],w=v*far;return {p:[p[0]+q.x*.55*w,p[1]-.32*w,p[2]+q.z*.55*w],out:[0,1,0],c:tones[1]};
+ },{wrap:false});
 }
 // Snow that lies along the slope takes the light as the slope does, so it has no outline where it runs
 // out. `own` is the share its own shape keeps in that, by place and by how far it faces up.
@@ -220,15 +227,6 @@ export function settled(s,fall,draw,own){
   for(let q=0;q<3;q++)s.data[i+3+q]=n[q];
  }
 }
-// Round a rock the wind packs a low drift against the uphill side, which thins out along both flanks,
-// and scours the front bare. At the back it runs out gently, everywhere else it dives, so it shows no
-// edge whatever the slope there really does; `fall` is what it drops in a metre, about. Steep ground
-// holds no snow below the rock.
-const drifted=(fall,seed)=>(x,z)=>{
- const r=Math.hypot(x,z)||.01,a=Math.atan2(x,-z),back=ease(-.45,.9,Math.cos(a-.3)),ripple=Math.sin(a*3+seed)+.8*Math.sin(a*5+seed*2.3);
- const crest=(fall<.3?.03:-.12)*(1-back)+.13*back+.014*ripple,deep=.5-.40*back,wide=.78-(.28-.11*Math.sin(a*2+seed*1.3))*back;
- return -z*(fall<.3?fall:fall+.9*ease(-.2,.5,z))+(crest+deep)*Math.exp(-((Math.max(0,r-.55)/wide)**2))-deep-.6*ease(1.25,1.55,r);
-};
 // Four boulders, each one block or a few that split from it: a slab with a broken front, a stone frost
 // has parted in two, a ridge with a shoulder, and a cluster. At the ground they fill the circle that
 // stops a rider, and they stand about as high as each other.
@@ -238,20 +236,13 @@ const BOULDERS=[
  [[0,0,[34,23,.70,.55],[-14,8,.80,.35],[-62,13,.78,.92],[-104,24,.82,.60],[84,17,.79,.25],[126,20,.82,.55],[168,34,.86,.40],[-146,50,.83,.65]],[.34,.34,[14,7,.42,.72],[42,9,.37,.85],[74,10,.40,.30],[-30,6,.36,.50],[110,14,.40,.50],[200,10,.40,.50],[58,72,.46,.65]]],
  [[-.22,-.12,[-14,7,.70,.40],[-54,11,.62,.78],[74,13,.42,.85],[134,27,.66,.30],[-172,45,.80,.65],[-130,27,.63,.50],[-92,13,.58,.95],[-18,36,1.24,.70],[168,67,.74,.60]],[.40,.02,[22,9,.47,.75],[88,16,.40,.25],[126,26,.52,.80],[160,38,.78,.55],[-85,8,.36,.40],[112,68,.56,.65]],[.04,.47,[8,11,.32,.90],[-36,15,.38,.55],[-78,17,.41,.35],[60,13,.39,.60],[180,20,.30,.50],[-62,70,.38,.70]]]
 ];
-// Where a drift runs out it is marked by a trace of green, which nothing else white has: the shader lets
-// the slope show through there and puts the tone right.
-const GRANITE=[.550,.538,.516],GRANITE_DARK=[.405,.412,.430],FOOT=[.80,.86,.935],THIN=[.940,.985,.955];
+const GRANITE=[.550,.538,.516],GRANITE_DARK=[.405,.412,.430];
 export function boulder(variant,lod=false,{steep=false}={}){
- const s=new Sculpt(),v=variant%4,fall=steep?.42:.17,ground=drifted(fall,v*1.9),blocks=BOULDERS[v].map(joints),floor={n:[0,-1,0],d:steep?1.05:.55};
+ const s=new Sculpt(),v=variant%4,fall=steep?.42:.17,ground=(x,z)=>-z*fall,blocks=BOULDERS[v].map(joints),floor={n:[0,-1,0],d:steep?1.05:.55};
  blocks.forEach((planes,i)=>{
   s.stone(hew([...lod?planes:chipped(planes,811+v*17+i,i?2:4,i?.05:.08),floor]).filter(f=>f.n[1]>-.9),{edge:lod?0:.028,paint:(p,f,worn)=>blend(GRANITE_DARK,GRANITE,f.tone).map(c=>c*(1-.40*ease(.40,-.35,p[1]))*(1+.16*worn))});
   settled(s,fall,()=>snowcap(s,planes,{seed:v*5+i*2+1,thick:i?.075:.095,ground,beside:blocks.filter(b=>b!==planes),lod,around:lod?i?7:9:i?16:26}),(x,y,z)=>ease(0,.30,y-ground(x,z)));
  });
- settled(s,fall,()=>s.surface(lod?9:26,lod?2:6,(u,t,i,j)=>{
-  const a=u*TAU,r=(lod?[.55,.95,1.45]:[.48,.66,.80,.92,1.05,1.20,1.45])[j],x=r*Math.sin(a),z=r*Math.cos(a);
-  const y=ground(x,z),thin=1-ease(.01,.07,y+z*fall);
-  return {p:[x,y,z],out:[0,1,0],c:thin?blend(DRIFT,THIN,thin):blend(FOOT,DRIFT,ease(.66,.86,r))};
- }),(x,y,z)=>.7*(1-ease(.66,1.05,Math.hypot(x,z))));
  return s.finish();
 }
 
