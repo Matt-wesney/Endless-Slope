@@ -41,21 +41,21 @@ Pick **Finn** in the red parka or **Mira** in teal at the lodge, choose a **boar
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
 | Carve | A / D or left / right arrows | Drag sideways across the slope | Left stick |
-| Tuck | W or up arrow | Push up | Right trigger |
-| Brake | S or down arrow | Pull down | Left trigger |
+| Tuck | W or up arrow | By itself, running straight | Right trigger |
+| Brake | S or down arrow | Hold a turn | Left trigger |
 | Jump | Space | Tap | South button |
 | Spin (in the air) | A / D | Drag sideways | Left stick |
-| Backflip (in the air) | S | Pull down | Left trigger |
-| Grab (in the air) | W, with A / D to choose | Push up, with a sideways drag to choose | Right trigger + left stick |
+| Backflip (in the air) | S | Tap, on a high jump | Left trigger |
+| Grab (in the air) | W, with A / D to choose | Press and hold, then lean the thumb to choose | Right trigger + left stick |
 | Pop off a kicker / log | Space on the lip / while sliding | Tap on the lip / while sliding | South button |
-| Balance on a log | A / D; S steadies | Drag gently; pull down to steady | Left stick; left trigger steadies |
-| Boardslide / ski slide | W on a log | Push up on a log | Right trigger on a log |
+| Balance on a log | A / D; S steadies | Drag gently | Left stick; left trigger steadies |
+| Boardslide / ski slide | W on a log | – | Right trigger on a log |
 | Pause | Escape or the pause button | Touch the top edge, then the pause button | Start / Menu button |
 | Step into a cabin | E, or select the plank | Tap the plank | North button |
 | Photo mode | P, or from the pause board | From the pause board | From the pause board |
 | How to play | H | From the pause board | From the pause board |
 
-A ride keeps the screen clear. Two boards hang from the top edge: distance, speed and your chances on the left, score and flow on the right. News gets one board over the rider. On a phone they are drawn up while you ride; touch the top edge to see them. Settings, photo mode, help and your goals are on the pause board. Settings cover graphics, picture style, camera, light, weather, lens effects, music and effects volume, vibration, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; choose lower graphics if your device still struggles.
+A ride keeps the screen clear: no buttons, hints or key guides over the snow. On a touchscreen the only drag is sideways. Speed follows from the line you take, faster straight down and slower through a held turn. Two boards hang from the top edge: distance, speed and your chances on the left, score and flow on the right. News gets one board over the rider. On a phone they are drawn up while you ride; touch the top edge to see them. Settings, photo mode, help and your goals are on the pause board. Settings cover graphics, picture style, camera, light, weather, lens effects, music and effects volume, vibration, and motion. The game lowers its internal resolution by itself when frames run long and restores it when they settle; choose lower graphics if your device still struggles.
 
 Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
@@ -193,6 +193,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/shaders.js`: snow, ice, granite and canopy shading, the analytic sky with its far ranges, stars and aurora, and the optical passes.
 - `src/post.js`: ambient obscurance, light shafts, bloom, the filmic develop, and the way to the screen: a clean enlargement, or the pixel-art grid.
 - `src/weather.js`: the ten moods of the mountain's day, explicit light and weather, and their continuous blend.
+- `src/thumb.js`: riding by touch, with a sideways drag, a tap and a hold.
 - `src/camera.js`: steady panorama perspective and overhead orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/sculpt.js`: a small modelling kit of smooth surfaces (balls, rounded blocks, lathes, limbs, rings, ropes) with normals taken from their own shape.
@@ -220,6 +221,8 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `tools/hearth/`: the source of the pixel typeface used until 0.16. It is no longer part of the game.
 
 The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and hold still in photo mode and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+
+**0.17.1** takes the up and down drags out of the touch controls. You steer sideways and tap to jump; running straight speeds you up and a held turn slows you down. In the air, tap to flip and hold to grab, and neither can cost you the landing. The thumb marker, the hint line, the key guide and the on-screen buttons are gone from the ride. How to play has the controls.
 
 **0.17.0** rebuilds the interface, the riding and the picture.
 

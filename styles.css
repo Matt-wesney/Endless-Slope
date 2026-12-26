@@ -276,29 +276,18 @@ body:not([data-state=home]) .update,body:is([data-state=results],[data-state=pho
 .toast.visible{display:block;animation:drop .5s var(--drop)}
 .recovery-banner{animation:drop .34s var(--drop)}
 @keyframes drop{from{transform:translateY(-90px) rotate(-2deg)}}
-.play-hint{padding:9px 30px 10px;font-weight:700;text-align:center;text-wrap:balance}
 .region-sign{padding-top:4em;transform-origin:50% -8em;transform:translateY(-22em) rotate(-2deg);visibility:hidden;transition:transform .42s cubic-bezier(.6,-.1,.8,.4),visibility 0s .42s,display .42s allow-discrete}
 .region-sign.visible{transform:none;visibility:visible;transition:transform .8s var(--drop),visibility 0s,display 0s allow-discrete}
 @starting-style{.region-sign.visible{transform:translateY(-22em) rotate(-2deg)}}
 .region-sign>.slab{min-width:27em;padding:1.7em 3.4em 1.4em;text-align:center}
 .region-sign strong{display:block;font:400 3em/1.02 var(--sign);white-space:nowrap}
 .region-sign small{display:block;margin-top:.2em;font:700 max(13px,1.5em)/1.2 var(--text);opacity:.86}
-/* It keeps its place while the keys are listed under it, so they do not jump. A notice hangs in that place. */
-:is(.settled,[data-mode=park]) .region-sign:not(.visible),.trick-card:not([hidden])~.region-sign,.recovery-banner:not([hidden])~.region-sign{display:none}
-body:not([data-mode=park]) .hud:not(.settled) .trick-card[hidden]~.recovery-banner[hidden]~.region-sign:not(.visible)~.news{position:absolute;inset:0 0 auto;display:grid;justify-items:center}
+.region-sign:not(.visible),.trick-card:not([hidden])~.region-sign,.recovery-banner:not([hidden])~.region-sign{display:none}
 /* Small rewards rise from the rider, where the eyes already are. */
 .bonus{position:absolute;left:calc(50% + 44px);top:33%;display:grid;align-content:center;gap:1px;width:max-content;height:56px;margin-top:-36px;opacity:0;color:var(--paint);font:400 36px/1 var(--sign);text-shadow:1px 1px 0 rgb(var(--fall)),-1px 1px 0 rgb(var(--fall)),1px -1px 0 rgb(var(--fall)),-1px -1px 0 rgb(var(--fall)),0 3px 0 rgb(var(--fall)),0 5px 9px rgb(var(--fall)/.6)}
 [data-camera=alpine] .bonus{top:50%}
 .bonus strong{font-weight:400}
 .bonus span{font-size:21px}
-.keys{position:relative;isolation:isolate;display:flex;gap:18px;width:max-content;padding:9px 26px 10px;color:var(--paint);font-weight:700;text-shadow:0 1.5px 0 rgb(23 2 0/.6);transition:opacity 1s}
-.keys:before{content:"";position:absolute;z-index:-1;inset:-6px;border:solid transparent;border-width:0 50px;border-image:url("./assets/ui/plank-dark.webp") 0 150 fill/0 50px;filter:var(--hour) var(--cast)}
-.keys span{display:flex;align-items:center;gap:7px}
-.keys kbd{--k:29px}
-.keys kbd+kbd{margin-left:-3px}
-.hud.settled .keys{opacity:0}
-:is(.park-guide,.trick-card):not([hidden])~.news:has(.visible)~.keys{display:none}
-body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display:none}
 .lodge-prompt{--h:58px;position:absolute;left:0;right:0;bottom:calc(var(--eb) + 6px);width:max-content;margin:0 auto;animation:rise .28s var(--drop)}
 @keyframes rise{from{transform:translateY(14px) rotate(-1.2deg);opacity:0}}
 
@@ -326,27 +315,6 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
 .rail-balance i{position:absolute;top:-3px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:radial-gradient(circle at 42% 34%,#fff6d8,var(--lamp) 34%,var(--glow) 62%,var(--flame));box-shadow:0 0 12px rgb(255 160 60/.8),0 2px 3px rgb(23 2 0/.5);transition:left .08s linear}
 .rail-balance[data-danger=true] i{background:radial-gradient(circle at 42% 34%,#ffd9c0,#ff6a3c 45%,#b3200c);box-shadow:0 0 0 3px #fff1dc,0 0 14px rgb(255 80 30/.9)}
 
-/* Hands on glass. */
-.touch-stick{position:absolute;width:0;height:0;color:var(--paint);filter:drop-shadow(0 1px 3px rgb(var(--fall)/.9))}
-.touch-stick i{position:absolute;left:-33px;top:-33px;width:66px;height:66px;background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour);opacity:.9}
-.touch-stick svg{position:absolute;left:-15px;width:30px;height:30px;opacity:.7}
-.stick-tuck{bottom:42px;transform:scaleY(-1)}
-.stick-brake{top:42px}
-.touch-stick[data-act=tuck] .stick-tuck,.touch-stick[data-act=brake] .stick-brake{opacity:1;color:var(--lamp);scale:1.2}
-.touch-controls{display:none}
-@media(any-pointer:coarse){
- /* How to steer is told down where the thumbs are, clear of the rider. */
- .play-hint{position:absolute;left:50%;top:calc(68cqh - 90px);width:max-content;max-width:min(350px,calc(100cqw - 24px));translate:-50%}
- .buttons .touch-controls{position:absolute;left:var(--el);right:var(--er);bottom:var(--eb);display:flex;justify-content:space-between;align-items:flex-end;user-select:none;-webkit-user-select:none}
- .touch-controls>div{display:flex;gap:clamp(6px,2cqw,12px)}
- .touch-controls .disc{--d:clamp(50px,16cqw,70px);touch-action:none}
- .touch-controls .disc:has(span){gap:1px;padding-bottom:calc(var(--d)*.07)}
- .touch-controls .disc:has(span) svg{width:calc(var(--d)*.36);height:calc(var(--d)*.36)}
- .touch-controls .disc span{font:800 max(11px,calc(var(--d)*.185))/1 var(--text)}
- .touch-controls .disc.held{translate:0 3px;scale:.94}
- .touch-controls .disc.held:before{filter:brightness(1.05) sepia(.5) saturate(2.2) drop-shadow(0 0 10px rgb(255 160 60/.8))}
- .buttons .lodge-prompt{bottom:calc(var(--eb) + 86px)}
-}
 /* On glass the slope is kept clear while you ride: the boards are hoisted out of the picture. They come down for
    a moment when something on them changes; touching the top edge of the screen brings them and the buttons back. */
 :is(.distance-panel,.score-panel,.park-guide){transition:translate .5s var(--ease),opacity .35s}
@@ -357,8 +325,7 @@ body[data-hands=touch][data-state=playing]:not(.steady-display) :is(.top-actions
 body[data-hands=touch][data-state=playing]:not(.steady-display).peek-info :is(.distance-panel,.score-panel,.park-guide),body[data-hands=touch][data-state=playing]:not(.steady-display).peek-all .top-actions,body[data-hands=touch][data-state=playing]:not(.steady-display) .park-guide.feature-near{opacity:1;translate:0;transition:translate .6s var(--drop),opacity .12s}
 body[data-hands=touch][data-state=playing]:not(.steady-display).peek-all :is(.top-actions,.top-actions *){pointer-events:auto}
 /* Instructions speak to the hands that were used last. */
-body[data-hands=touch] :is(.keys,.lodge-prompt kbd,#walk-action kbd,#walk-view kbd,.for-keys,.key-steps),body[data-hands=keys] :is(.for-touch,.touch-steps,.play-hint){display:none!important}
-.buttons .gesture-steps,body:not(.buttons) .button-steps{display:none!important}
+body[data-hands=touch] :is(.lodge-prompt kbd,#walk-action kbd,#walk-view kbd,.for-keys,.key-steps),body[data-hands=keys] :is(.for-touch,.touch-steps){display:none!important}
 @media not all and (any-pointer:coarse){.touch-only{display:none!important}}
 
 /* Paused: the ladder again, let down in front of the mountain, and the goals on a sheet of paper beside it. */
@@ -567,7 +534,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .steps kbd.wide{font-size:calc(var(--k)*.45)}
 .steps i{display:grid;place-items:center;width:var(--k);height:var(--k);background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) drop-shadow(0 2px 2px rgb(23 2 0/.4))}
 .steps svg{width:55%;height:55%;color:#2a0c04}
-.gesture-steps .tuck svg{transform:scaleY(-1)}
 @container ui ((aspect-ratio>1.6) and (max-height:600px)) or ((max-aspect-ratio:11/10) and (min-width:500.1px)){
  .lesson{--print:url("./assets/ui/lesson.webp");--r:1.156}
  .steps .tuck{--x:80%;--y:17%;--room:9em}.steps .left{--x:56%;--y:38%}.steps .right{--x:45.5%;--y:62%}.steps .jump{--x:85%;--y:62%}.steps .brake{--x:14.5%;--y:85%;--room:5.6em}
@@ -630,7 +596,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  body[data-state=playing] .topbar{top:128px}
  .hud-centre{width:max(216px,min(360px,calc(100cqw - 484px)))}
  .park-guide{padding:12px 24px 14px}
- .keys{gap:11px;padding:7px 20px;font-size:14px}.keys kbd{--k:25px}
  .trick-card{padding:11px 34px 12px 30px}.trick-card>strong{font-size:22px}.trick-card[data-long]>strong{font-size:19px}
  .rack{width:420px}
  .photo-rack{width:356px}
@@ -640,7 +605,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 }
 @container (aspect-ratio>11/10) and (max-height:640px){.colophon{display:none}}
 /* Here the keys are wider than the gap between the two boards, so they hang below them. */
-@container (aspect-ratio>11/10) and (max-width:820px){.keys{margin-top:26px}}
 /* No room for a third column: the goals go under the map. */
 @container (aspect-ratio>11/10) and (max-width:1000px){
  .results,.pause-screen{--em:min(1.55cqh,1.03cqw)}
@@ -653,14 +617,12 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 @container (aspect-ratio>11/10) and (max-width:760px){
  .park-guide{padding:10px 20px 12px}
  .park-feature-row{font-size:19px}
- .keys{margin-top:30px}
  .trick-card{padding:11px 28px 12px 22px}
  .trick-top{gap:8px;font-size:13px;white-space:nowrap}
  .trick-card>strong{font-size:19px}.trick-card[data-long]>strong{font-size:17px}
 }
 /* The tricks course has more to say above the rider, so in a low window its keys lie at the foot. */
 @container (aspect-ratio>11/10) and (max-height:700px){
- [data-mode=park] .hud-centre>.keys{position:absolute;top:calc(100cqh - 66px);margin:0}
 }
 
 /* Tall screens: the name hangs over the hearth, the lodge keeps the middle, and the boards hang from a beam below it. */
@@ -696,7 +658,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  body[data-state=playing] .topbar{top:min(118px,30.4cqw);padding:0 calc(var(--er) - 2px) 0 0}
  body[data-state=playing] #sound{display:none}
  .hud-centre{top:100px;width:min(350px,calc(100% - 24px))}
- .keys{gap:9px;padding:6px 16px 7px;font-size:min(16px,3.1cqw)}.keys kbd{--k:min(29px,5.7cqw)}.keys span{gap:4px}
  .hud-centre>.slab,.toast{margin-top:18px}
  .region-sign{padding-top:3em;font-size:9px}
  .region-sign:before{top:-12em;height:15.6em}
@@ -754,13 +715,10 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 /* Small phones, upright. */
 @container (max-aspect-ratio:11/10) and (max-height:700px){
  .hud-centre{top:88px}
- .hud-centre>.keys{position:absolute;top:calc(100cqh - 146px);margin:0}
- .hud:has(.lodge-prompt:not([hidden])) .keys{display:none}
  body[data-state=playing] .topbar{top:104px}
  .park-foot,.park-guide .course,.trick-card>small{display:none}
  .trick-card>strong{font-size:23px}.trick-card[data-long]>strong{font-size:18px}
  .bonus{margin-top:14px}
- .trick-card:not([hidden])~.keys{display:none}
 }
 /* On a log the balance is what counts: where room is short the banner gives up a line, to leave the rider in sight. */
 @container (max-aspect-ratio:11/10) and (max-height:700px){.trick-card:has(.rail-balance:not([hidden]))>.trick-top{display:none}}
@@ -820,9 +778,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hud-line{display:none}
  .distance-panel>.slab,.score-panel>.slab{min-height:7em}
  body[data-state=playing] .topbar{top:116px}
- .play-hint{top:calc(100cqh - 104px);max-width:min(460px,calc(100cqw - 24px))}
- .hud-centre>.keys{position:absolute;top:calc(100cqh - 66px);margin:0}
- .hud:has(.lodge-prompt:not([hidden])) .keys{display:none}
  .bonus{margin-top:12px}
  .park-guide>:not(.park-feature-row),.trick-card>small{display:none}
  .hud-centre>.slab,.toast,.trick-card{margin-top:14px}
@@ -841,7 +796,6 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .result-actions{grid-area:1/2/span 4;grid-template-columns:minmax(0,1fr);align-content:start;gap:1.5em;margin-top:.4em}
  .trail-map{order:1;margin-top:3em}
  .wall>.sheet{order:2;grid-column:2;margin-top:3em}
- .buttons .play-hint{top:calc(100cqh - 160px)}
 }
 body.reduced *,body.reduced *:before,body.reduced *:after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:.001ms!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:.001ms!important}}

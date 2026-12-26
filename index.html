@@ -62,7 +62,6 @@
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15.9 2.9 19.1 6 13.1 12 19.2 18 16 21.2 6.7 12Z"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M8.1 2.9 4.9 6 10.9 12 4.8 18 8 21.2 17.3 12Z"/></symbol>
   <symbol id="i-tuck" viewBox="0 0 24 24"><path d="M3.3 4.8 6.2 2.2 12 8 17.7 2.3 20.6 4.9 12 13.6ZM3.4 12.6 6.2 10 12 15.8 17.8 10.1 20.6 12.7 12 21.5Z"/></symbol>
-  <symbol id="i-brake" viewBox="0 0 24 24"><path d="M9.7 2.4 12 3.4 6.7 21.6 2.4 20.2ZM14.4 2.4 12.1 3.4 17.4 21.6 21.6 20.2Z"/></symbol>
   <symbol id="i-jump" viewBox="0 0 24 24"><path d="M1.6 21.6 1.8 18.7C8.6 18 11.7 14 16.9 13L17 21.6ZM17.9 1.7 23.2 7.2 21 9.2 19.5 7.8 19.4 11.8 16.3 11.9 16.3 7.8 14.8 9.3 12.7 7.2Z"/></symbol>
   <symbol id="i-spin" viewBox="0 0 24 24"><path d="M18.6 8.1C20.8 9.2 22 10.6 22 12.3 22 15.7 17.5 18.2 12 18.2S2 15.7 2 12.3C2 8.9 6.5 6.7 11.4 6.6" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M10.2 1.5 17 6.5 10.6 11.8Z"/></symbol>
   <symbol id="i-flip" viewBox="0 0 24 24"><path d="M5.9 7.6A8 8 0 1 1 4.2 14" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M1.4 10.4 4.6 2.4 10.4 9.2Z"/></symbol>
@@ -80,7 +79,7 @@
  </svg>
  <main id="game" aria-label="Endless Slope">
   <canvas id="world" tabindex="0" aria-label="Alpine ski slope" aria-describedby="game-instructions">Your browser needs WebGL 2 to render the mountain.</canvas>
-  <p id="game-instructions" class="visually-hidden">Walk in the lodge with WASD or arrows, or tap a spot on the floor. Drag to look around. Press E to interact, Q for the cutaway and Escape for the menu. On the mountain, move automatically downhill. Use A and D or the left and right arrows to steer, W or the up arrow to tuck, S or the down arrow to brake, and Space to jump. Escape pauses. Near a refuge cabin, press E to step inside and warm up. On a touchscreen, drag across the snow to steer, push up to tuck, pull down to brake and tap to jump. On-screen buttons can be turned on in Settings.</p>
+  <p id="game-instructions" class="visually-hidden">Walk in the lodge with WASD or arrows, or tap a spot on the floor. Drag to look around. Press E to interact, Q for the cutaway and Escape for the menu. On the mountain, move automatically downhill. Use A and D or the left and right arrows to steer, W or the up arrow to tuck, S or the down arrow to brake, and Space to jump. Escape pauses. Near a refuge cabin, press E to step inside and warm up. On a touchscreen, drag sideways to steer and tap to jump. The rider speeds up when pointed straight downhill and slows down in a held turn.</p>
   <div class="shade" aria-hidden="true"></div>
   <div id="ui" class="ui">
 
@@ -124,7 +123,7 @@
    <div class="corner">
     <button id="help" class="plank small"><span class="name">How to play</span></button>
     <button id="camp-view" class="plank small b"><span class="name">Walk around</span></button>
-    <p class="colophon"><span class="version">Version 0.17.0</span> <a href="https://github.com/Matt-wesney/Endless-Slope" target="_blank" rel="noopener noreferrer">Source code</a></p>
+    <p class="colophon"><span class="version">Version 0.17.1</span> <a href="https://github.com/Matt-wesney/Endless-Slope" target="_blank" rel="noopener noreferrer">Source code</a></p>
    </div>
   </section>
 
@@ -162,17 +161,9 @@
     <div id="recovery-banner" class="slab barn recovery-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <div id="region-sign" class="region-sign hang" role="status" aria-live="polite" aria-atomic="true"><div class="slab"><strong id="region-name"></strong><small id="weather-label"></small></div></div>
     <div class="news" role="status" aria-live="polite"><p id="toast" class="slab toast"></p></div>
-    <p id="play-hint" class="slab play-hint" role="status" hidden></p>
-    <div class="keys descent-keys" aria-hidden="true"><span><kbd>A</kbd><kbd>D</kbd>Carve</span><span><kbd>W</kbd>Tuck</span><span><kbd>S</kbd>Brake</span><span><kbd class="wide">Space</kbd>Jump</span></div>
-    <div class="keys park-keys" aria-hidden="true"><span><kbd class="wide">Space</kbd>Pop</span><span><kbd>A</kbd><kbd>D</kbd>Spin</span><span><kbd>W</kbd>Grab</span><span><kbd>S</kbd>Flip</span></div>
    </div>
    <p id="bonus" class="bonus" aria-hidden="true"><strong></strong><span></span></p>
    <button id="lodge-prompt" class="plank lodge-prompt" hidden><svg aria-hidden="true"><use href="#i-cabin"/></svg><span class="name">Step inside</span><kbd>E</kbd></button>
-   <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><svg class="stick-tuck"><use href="#i-tuck"/></svg><i></i><svg class="stick-brake"><use href="#i-brake"/></svg></div>
-   <div class="touch-controls" aria-label="Touch controls">
-    <div class="touch-steering" role="group" aria-label="Steering"><button class="disc" data-touch="left" aria-label="Steer left"><svg aria-hidden="true"><use href="#i-left"/></svg></button><button class="disc" data-touch="right" aria-label="Steer right"><svg aria-hidden="true"><use href="#i-right"/></svg></button></div>
-    <div class="touch-actions" role="group" aria-label="Rider actions"><button class="disc" data-touch="brake" aria-label="Brake"><svg aria-hidden="true"><use href="#i-brake"/></svg><span>Brake</span></button><button class="disc" data-touch="tuck" aria-label="Tuck to go faster"><svg aria-hidden="true"><use href="#i-tuck"/></svg><span>Tuck</span></button><button class="disc" data-touch="jump" aria-label="Jump"><svg aria-hidden="true"><use href="#i-jump"/></svg><span>Jump</span></button></div>
-   </div>
   </section>
 
   <section id="pause-panel" class="pause-screen scroll" role="dialog" aria-modal="true" hidden aria-labelledby="pause-title">
@@ -254,8 +245,7 @@
      <div class="row range"><label for="sfx-volume">Effects</label><input id="sfx-volume" type="range" min="0" max="100" step="5" value="85"><output id="sfx-volume-value" for="sfx-volume">85%</output></div>
     </fieldset>
     <fieldset><legend>Riding</legend>
-     <label class="row toggle touch-only"><span>On-screen buttons<small>Instead of dragging on the snow</small></span><input id="buttons" type="checkbox"><i></i></label>
-     <label class="row toggle touch-only"><span>Always show the signs<small>Distance, score and buttons stay on screen</small></span><input id="display" type="checkbox"><i></i></label>
+     <label class="row toggle touch-only"><span>Always show the signs<small>Distance, score and pause stay on screen</small></span><input id="display" type="checkbox"><i></i></label>
      <label class="row toggle"><span>Vibration<small>Landings and falls, on phones and gamepads</small></span><input id="rumble" type="checkbox"><i></i></label>
      <label class="row toggle"><span>Reduced motion<small>Steadier camera, fewer flourishes</small></span><input id="reduced" type="checkbox"><i></i></label>
     </fieldset>
@@ -267,7 +257,7 @@
   <section id="help-panel" class="poster" role="dialog" aria-modal="true" hidden aria-labelledby="help-title">
    <header class="poster-head"><h2 id="help-title">How to play</h2><button class="disc" id="close-help" aria-label="Close how to play"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
    <div class="poster-body scroll" tabindex="-1">
-    <p class="lead">You slide downhill on your own. Steer around the trees and rocks, and brake when it gets tight.</p>
+    <p class="lead">You slide downhill on your own. Steer around the trees and rocks. <span class="for-keys">Brake when it gets tight.</span><span class="for-touch">Hold a turn when you want to slow down.</span></p>
     <div class="lesson">
      <div class="steps key-steps" role="group" aria-label="Keyboard controls">
       <div class="tuck"><kbd>W</kbd><span>Tuck for speed</span></div>
@@ -277,18 +267,11 @@
       <div class="brake"><kbd>S</kbd><span>Brake</span></div>
      </div>
      <div class="steps touch-steps gesture-steps" role="group" aria-label="Touch controls">
-      <div class="tuck"><i aria-hidden="true"><svg><use href="#i-tuck"/></svg></i><span>Push up to tuck</span></div>
+      <div class="tuck"><i aria-hidden="true"><svg><use href="#i-tuck"/></svg></i><span>Let go to run straight and fast</span></div>
       <div class="left"><i aria-hidden="true"><svg><use href="#i-left"/></svg></i><span>Drag left</span></div>
       <div class="right"><i aria-hidden="true"><svg><use href="#i-right"/></svg></i><span>Drag right</span></div>
       <div class="jump"><i aria-hidden="true"><svg><use href="#i-jump"/></svg></i><span>Tap to jump</span></div>
-      <div class="brake"><i aria-hidden="true"><svg><use href="#i-brake"/></svg></i><span>Pull down to brake</span></div>
-     </div>
-     <div class="steps touch-steps button-steps" role="group" aria-label="On-screen buttons">
-      <div class="tuck"><i aria-hidden="true"><svg><use href="#i-tuck"/></svg></i><span>Tuck</span></div>
-      <div class="left"><i aria-hidden="true"><svg><use href="#i-left"/></svg></i><span>Carve left</span></div>
-      <div class="right"><i aria-hidden="true"><svg><use href="#i-right"/></svg></i><span>Carve right</span></div>
-      <div class="jump"><i aria-hidden="true"><svg><use href="#i-jump"/></svg></i><span>Jump</span></div>
-      <div class="brake"><i aria-hidden="true"><svg><use href="#i-brake"/></svg></i><span>Brake</span></div>
+      <div class="brake"><i aria-hidden="true"><svg><use href="#i-turn"/></svg></i><span>Hold a turn to slow down</span></div>
      </div>
     </div>
     <div class="poster-text scroll" tabindex="-1">
@@ -306,8 +289,8 @@
     <ul class="moves">
      <li><svg aria-hidden="true"><use href="#i-jump"/></svg><p><b>Pop</b> Jump right at the lip of a kicker or a snow lip.</p></li>
      <li><svg aria-hidden="true"><use href="#i-spin"/></svg><p><b>Spin</b> Steer while you are in the air.</p></li>
-     <li><svg aria-hidden="true"><use href="#i-flip"/></svg><p><b>Flip</b> Brake in the air. Come all the way round.</p></li>
-     <li><svg aria-hidden="true"><use href="#i-grab"/></svg><p><b>Grab</b> Tuck, with a direction or without. Let go to land.</p></li>
+     <li><svg aria-hidden="true"><use href="#i-flip"/></svg><p><b>Flip</b> <span class="for-keys">Brake in the air. Come all the way round.</span><span class="for-touch">Tap in the air, when the jump is high enough.</span></p></li>
+     <li><svg aria-hidden="true"><use href="#i-grab"/></svg><p><b>Grab</b> <span class="for-keys">Tuck, with a direction or without. Let go to land.</span><span class="for-touch">Press and hold in the air. Lean the thumb to choose the grab.</span></p></li>
      <li><svg aria-hidden="true"><use href="#i-rail"/></svg><p><b>Slide</b> Ride onto a log, balance with small turns, jump off.</p></li>
     </ul>
     <p>On the tricks course, different clean tricks build a chain up to ×3.</p>

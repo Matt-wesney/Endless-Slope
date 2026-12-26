@@ -11,6 +11,7 @@ import {normalizeParkJournal,recordParkSession} from './park-progress.js';
 import {loadGoals,currentGoals,settleGoals,goalRating} from './goals.js';
 import {TrailLog,drawTrail,reach} from './trail-map.js';
 import {Dress,choices,figures} from './dress.js';
+import {Thumb} from './thumb.js';
 const $=id=>document.getElementById(id);
 const el={canvas:$('world'),loading:$('loading'),home:$('home'),hud:$('hud'),pause:$('pause'),paused:$('pause-panel'),results:$('results'),settings:$('settings-panel'),photo:$('photo-panel'),help:$('help-panel'),lodge:$('lodge-panel')};
 const read=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}};
@@ -18,7 +19,7 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const parkUI=new ParkUI($);let parkJournal=normalizeParkJournal(null);
 const saved=read('endless-slope.settings',{}),stored=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
 const coarse=matchMedia('(pointer: coarse)').matches,steady=matchMedia('(prefers-reduced-motion: reduce)');
-const prefs={rider:stored.rider==='female'?'female':'male',cameraRevision:1,camera:stored.cameraRevision===1&&['alpine','classic'].includes(stored.camera)?stored.camera:'classic',quality:['low','medium','high','ultra'].includes(stored.quality)?stored.quality:coarse?'medium':'high',picture:stored.picture==='pixel'?'pixel':'crisp',fx:typeof stored.fx==='boolean'?stored.fx:true,audio:typeof stored.audio==='boolean'?stored.audio:true,reduced:typeof stored.reduced==='boolean'?stored.reduced:steady.matches,gear:['ski','board'].includes(stored.gear)?stored.gear:'board',buttons:stored.buttons===true,rumble:stored.rumble!==false,display:stored.display===true,timeOfDay:TIME_OF_DAY.includes(stored.timeOfDay)?stored.timeOfDay:'auto',weather:WEATHER.includes(stored.weather)?stored.weather:'auto',lens:typeof stored.lens==='number'&&Number.isFinite(stored.lens)?clamp(stored.lens,0,1):.7,musicVolume:typeof stored.musicVolume==='number'&&Number.isFinite(stored.musicVolume)?clamp(stored.musicVolume,0,1):.7,sfxVolume:typeof stored.sfxVolume==='number'&&Number.isFinite(stored.sfxVolume)?clamp(stored.sfxVolume,0,1):.85};
+const prefs={rider:stored.rider==='female'?'female':'male',cameraRevision:1,camera:stored.cameraRevision===1&&['alpine','classic'].includes(stored.camera)?stored.camera:'classic',quality:['low','medium','high','ultra'].includes(stored.quality)?stored.quality:coarse?'medium':'high',picture:stored.picture==='pixel'?'pixel':'crisp',fx:typeof stored.fx==='boolean'?stored.fx:true,audio:typeof stored.audio==='boolean'?stored.audio:true,reduced:typeof stored.reduced==='boolean'?stored.reduced:steady.matches,gear:['ski','board'].includes(stored.gear)?stored.gear:'board',rumble:stored.rumble!==false,display:stored.display===true,timeOfDay:TIME_OF_DAY.includes(stored.timeOfDay)?stored.timeOfDay:'auto',weather:WEATHER.includes(stored.weather)?stored.weather:'auto',lens:typeof stored.lens==='number'&&Number.isFinite(stored.lens)?clamp(stored.lens,0,1):.7,musicVolume:typeof stored.musicVolume==='number'&&Number.isFinite(stored.musicVolume)?clamp(stored.musicVolume,0,1):.7,sfxVolume:typeof stored.sfxVolume==='number'&&Number.isFinite(stored.sfxVolume)?clamp(stored.sfxVolume,0,1):.85};
 // The system's own choice of less motion holds until the player makes one here.
 let motionChosen=typeof stored.reduced==='boolean';
 const keepPrefs=()=>write('endless-slope.settings',{...prefs,reduced:motionChosen?prefs.reduced:undefined});
@@ -26,7 +27,7 @@ const figure=value=>{const v=typeof value==='number'||typeof value==='string'?Nu
 let record=0,parkBest=0,gear=prefs.gear,mode='endless',state='loading',previousState='home',renderer,run,seed=1234,markerCount=0,lastTime=0,acc=0,hudClock=0,toastUntil=0,shownError=false,settingsReturnFocus=null,helpReturn='home',helpReturnFocus=null;
 const stream=new ChunkStream();
 const audio=new Soundscape();audio.setEnabled(prefs.audio);audio.setMix(prefs.musicVolume,prefs.sfxVolume);
-const keys=new Set(),touch={steer:0,left:false,right:false,brake:false,tuck:false},input={jump:false},touchPointers=new Map(),touchKeyboard=new Set();
+const keys=new Set(),thumb=new Thumb(),input={jump:false};
 let pointer=null,shownAt=0,padJump=false,padPause=false,lastIdleRender=0,lastControls={brake:false};
 // A visit to a refuge cabin: the descent waits outside while the rider warms up.
 let visit=null,lodgeNear=null,lodgeDwell=0,padLodge=false,pictured='base';const rested=new Set();
@@ -69,8 +70,8 @@ function level(id,value,shown){const e=$(id),low=Number(e.min),high=Number(e.max
 const shown=[...document.querySelectorAll('.row.pick')].map(choices),dress=new Dress();
 function applyPrefs(){
  const body=document.body,percent=v=>Math.round(v*100);
- body.classList.toggle('reduced',!!prefs.reduced);body.classList.toggle('buttons',!!prefs.buttons);body.classList.toggle('steady-display',!!prefs.display);
- for(const id of ['buttons','display','rumble','fx','audio','reduced'])$(id).checked=!!prefs[id];
+ body.classList.toggle('reduced',!!prefs.reduced);body.classList.toggle('steady-display',!!prefs.display);
+ for(const id of ['display','rumble','fx','audio','reduced'])$(id).checked=!!prefs[id];
  for(const id of ['quality','picture','camera','weather'])$(id).value=prefs[id];$('time-of-day').value=prefs.timeOfDay;
  level('lens',percent(prefs.lens),percent(prefs.lens)+'%');$('lens').disabled=!prefs.fx;
  for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']]){level(id,percent(prefs[key]),percent(prefs[key])+'%');$(id).disabled=!prefs.audio}
@@ -88,7 +89,7 @@ function selectRider(rider){
  keepPrefs();
 }
 function selectGear(value){if(gear!==value)audio.ui(value);gear=value;prefs.gear=value;for(const b of document.querySelectorAll('[data-gear]')){let active=b.dataset.gear===gear;b.setAttribute('aria-pressed',String(active))}if((state==='home'||state==='lodge')&&run)run.gear=gear;if(visit)visit.gear=gear;base.gear=gear;keepPrefs()}
-function clearInput(){keys.clear();touchPointers.clear();touchKeyboard.clear();photoDrag=null;touch.steer=0;touch.left=false;touch.right=false;touch.brake=false;touch.tuck=false;input.jump=false;$('touch-stick').hidden=true;pointer=null;padJump=!!gamepad()?.buttons[0]?.pressed;document.querySelectorAll('[data-touch]').forEach(b=>b.classList.remove('held'))}
+function clearInput(){keys.clear();thumb.clear();photoDrag=null;input.jump=false;pointer=null;padJump=!!gamepad()?.buttons[0]?.pressed}
 function show(next,focus=false){
  if(next==='lodge')audio.ui('enter');
  else if(state==='lodge'&&next==='playing')audio.ui('exit');
@@ -126,9 +127,7 @@ function resetRun(newMode,newWorld=true){if(run&&['playing','paused'].includes(s
 function mark(){Object.assign(el.canvas.dataset,{x:run.x.toFixed(3),z:run.z.toFixed(2),air:run.air.toFixed(3),seed:run.seed})}
 function start(newMode=mode,keepDaily=false){if(newMode==='daily'&&!keepDaily)dailyDay=dailyKey();audio.unlock();audio.ui('start');
  // Riding the park again keeps the same course, so a line can be learned.
- resetRun(newMode,!(newMode==='park'&&keepDaily&&mode==='park'));peekInfo=peekAll=0;peek(true,4200);el.hud.classList.remove('settled');
- // Keyboards get the key guide instead; this line is for hands on glass.
- $('play-hint').textContent=prefs.buttons?'Hold an arrow to carve':newMode==='park'?'In the air: drag to spin, pull down to flip, push up to grab':'Drag to carve, push up to tuck, pull down to brake, tap to jump';show('playing')}
+ resetRun(newMode,!(newMode==='park'&&keepDaily&&mode==='park'));peekInfo=peekAll=0;peek(true,4200);show('playing')}
 function toHome(){base.walking=false;base.overhead=false;base.player=walker();resetRun('zen');run.gear=gear;updateHome();show('home',true)}
 function pause(){
  if(state==='paused'){show('playing');return}
@@ -553,33 +552,19 @@ el.canvas.addEventListener('pointerdown',e=>{if(state==='home'||state==='lodge')
  // A touch on the top edge of the screen brings the signs and buttons back; it is not a ride input, not even
  // from a second finger while the first is steering.
  if(e.pointerType!=='mouse'&&!prefs.display&&e.clientY<TOP_EDGE*uiZoom){peek(true);return}
- // A finger on the snow is the whole controller: sideways carves, up tucks, down brakes, a tap jumps.
- // With one thumb already steering, a touch from the other jumps at once.
- const gesture=e.pointerType!=='mouse'&&!prefs.buttons;
- if(gesture&&pointer?.gesture){input.jump=true;return}
- pointer={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false,gesture};el.canvas.setPointerCapture(e.pointerId);touch.steer=0;if(gesture)showStick()});
-// The little compass under the thumb: it appears where the finger lands and shows what a push or a pull will do.
-function showStick(){const s=$('touch-stick'),z=uiZoom;s.style.left=pointer.x/z+'px';s.style.top=pointer.y/z+'px';s.dataset.act=touch.tuck?'tuck':touch.brake?'brake':'';s.hidden=false}
-el.canvas.addEventListener('pointermove',e=>{if(state==='photo'&&photoDrag?.id===e.pointerId){const scale=43/(innerHeight*photoOpts.zoom);editPhoto({panX:clamp(photoDrag.panX-(e.clientX-photoDrag.x)*scale,-12,12),panZ:clamp(photoDrag.panZ-(e.clientY-photoDrag.y)*scale,-12,12)});return}if(pointer?.id===e.pointerId){const reach=Math.min(100,innerWidth*.20);let dx=e.clientX-pointer.x;
-  if(pointer.gesture){let dy=e.clientY-pointer.y;
-   // The anchor trails a thumb that wanders past full lock, so turning back always answers at once.
-   if(Math.abs(dx)>reach){pointer.x+=dx-Math.sign(dx)*reach;dx=Math.sign(dx)*reach}
-   if(Math.abs(dy)>STICK_REACH){pointer.y+=dy-Math.sign(dy)*STICK_REACH;dy=Math.sign(dy)*STICK_REACH}
-   if(Math.hypot(dx,dy)>12)pointer.moved=true;
-   touch.tuck=dy<-STICK_PUSH;touch.brake=dy>STICK_PUSH;showStick()}
-  touch.steer=clamp(dx/reach,-1,1)}});
-const TOP_EDGE=64,STICK_PUSH=30,STICK_REACH=64,TAP_MS=260;
-function stopPointer(e){if(photoDrag?.id===e.pointerId)photoDrag=null;if(pointer?.id===e.pointerId){if(pointer.gesture){if(e.type==='pointerup'&&!pointer.moved&&performance.now()-pointer.t<TAP_MS&&state==='playing')input.jump=true;touch.brake=false;touch.tuck=false;$('touch-stick').hidden=true}pointer=null;touch.steer=0}}el.canvas.addEventListener('pointerup',stopPointer);el.canvas.addEventListener('pointercancel',stopPointer);el.canvas.addEventListener('lostpointercapture',stopPointer);
-for(const b of document.querySelectorAll('[data-touch]')){const action=b.dataset.touch;
- const updateHeld=()=>{const held=touchKeyboard.has(action)||[...touchPointers.values()].includes(action);b.classList.toggle('held',held);if(action!=='jump')touch[action]=held};
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='playing'||(e.pointerType==='mouse'&&e.button!==0))return;b.setPointerCapture(e.pointerId);touchPointers.set(e.pointerId,action);b.classList.add('held');if(action==='jump')input.jump=true;else touch[action]=true});
- const up=e=>{touchPointers.delete(e.pointerId);updateHeld()};
- b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
- b.addEventListener('keydown',e=>{if(state!=='playing'||!['Space','Enter'].includes(e.code))return;e.preventDefault();if(e.repeat)return;touchKeyboard.add(action);if(action==='jump')input.jump=true;updateHeld()});
- b.addEventListener('keyup',e=>{if(!['Space','Enter'].includes(e.code))return;e.preventDefault();touchKeyboard.delete(action);updateHeld()});
- b.addEventListener('blur',()=>{touchKeyboard.delete(action);updateHeld()});
- b.addEventListener('click',e=>{if(state==='playing'&&e.detail===0&&action==='jump')input.jump=true});
+ // Any other touch rides: see thumb.js.
+ el.canvas.setPointerCapture(e.pointerId);
+ if(e.pointerType!=='mouse'){thumb.press(e.pointerId,e.clientX,e.clientY,run,performance.now());thumbJump();return}
+ pointer={id:e.pointerId,x:e.clientX,steer:0}});
+const TOP_EDGE=64,lock=()=>Math.min(100,innerWidth*.20);
+function thumbJump(){if(thumb.jump){thumb.jump=false;input.jump=true}}
+el.canvas.addEventListener('pointermove',e=>{if(state==='photo'&&photoDrag?.id===e.pointerId){const scale=43/(innerHeight*photoOpts.zoom);editPhoto({panX:clamp(photoDrag.panX-(e.clientX-photoDrag.x)*scale,-12,12),panZ:clamp(photoDrag.panZ-(e.clientY-photoDrag.y)*scale,-12,12)});return}
+ thumb.move(e.pointerId,e.clientX,e.clientY,lock());if(pointer?.id===e.pointerId)pointer.steer=clamp((e.clientX-pointer.x)/lock(),-1,1)});
+function stopPointer(e){
+ if(photoDrag?.id===e.pointerId)photoDrag=null;if(pointer?.id===e.pointerId)pointer=null;
+ thumb.release(e.pointerId,run,performance.now(),e.type==='pointerup'&&state==='playing');thumbJump();
 }
+for(const event of ['pointerup','pointercancel','lostpointercapture'])el.canvas.addEventListener(event,stopPointer);
 function gamepad(){try{return [...navigator.getGamepads()].find(x=>x?.connected)}catch{return null}}
 // Away from the snow the bottom button does what the biggest board says.
 let padDown=false;
@@ -587,10 +572,11 @@ function padPress(){
  const down=!!gamepad()?.buttons[0]?.pressed,fresh=down&&!padDown&&performance.now()-shownAt>600;padDown=down;if(!fresh)return;
  if(state==='home'&&!base.walking)start('endless');else if(state==='paused')pause();else if(state==='results')start(mode,true);
 }
-function controls(){const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');let steer=Number(right)-Number(left),brake=keys.has('KeyS')||keys.has('ArrowDown')||touch.brake,tuck=keys.has('KeyW')||keys.has('ArrowUp')||touch.tuck;
+function controls(dt){const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');let steer=Number(right)-Number(left),brake=keys.has('KeyS')||keys.has('ArrowDown'),tuck=keys.has('KeyW')||keys.has('ArrowUp');
  const p=gamepad();if(p){let axis=p.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;if(Math.abs(axis)>.12||p.buttons.some(b=>b.pressed))padUsed=performance.now();brake||=!!p.buttons[6]?.pressed;tuck||=!!p.buttons[7]?.pressed;const j=!!p.buttons[0]?.pressed;if(j&&!padJump)input.jump=true;padJump=j}else padJump=false;
- if(touch.left||touch.right)steer=Number(touch.right)-Number(touch.left);
- return {steer:Math.abs(touch.steer)>.03?touch.steer:steer,brake,tuck,jump:input.jump}
+ if(hands==='touch'&&!(p&&performance.now()-padUsed<4000)){const t=thumb.ride(run,dt,performance.now());steer=t.steer||steer;brake||=t.brake;tuck||=t.tuck}
+ else if(pointer&&Math.abs(pointer.steer)>.03)steer=pointer.steer;
+ return {steer,brake,tuck,jump:input.jump}
 }
 for(const b of riderButtons)b.addEventListener('click',()=>selectRider(b.dataset.rider));
 for(const b of document.querySelectorAll('[data-gear]'))b.addEventListener('click',()=>selectGear(b.dataset.gear));
@@ -600,12 +586,12 @@ $('sound').onclick=$('pause-sound').onclick=()=>{prefs.audio=!prefs.audio;applyP
 const firstGesture=()=>{if(state==='loading')return;removeEventListener('pointerdown',firstGesture,true);removeEventListener('keydown',firstGesture,true);audio.unlock()};
 addEventListener('pointerdown',firstGesture,true);addEventListener('keydown',firstGesture,true);
 const startsDescent=new Set(['start','zen','park','daily','retry','restart']);
-document.addEventListener('click',e=>{const b=e.target instanceof Element&&e.target.closest('button');if(b&&!b.dataset.touch&&!startsDescent.has(b.id))audio.ui('click');
+document.addEventListener('click',e=>{const b=e.target instanceof Element&&e.target.closest('button');if(b&&!startsDescent.has(b.id))audio.ui('click');
  // After a click the keys belong to the ride again. A button reached by keyboard keeps its focus.
  if(b&&e.detail>0&&state==='playing')el.canvas.focus({preventScroll:true})});
 for(const [id,key] of [['music-volume','musicVolume'],['sfx-volume','sfxVolume']])$(id).oninput=e=>{prefs[key]=clamp(Number(e.target.value)/100,0,1);applyPrefs()};
 for(const id of ['camera','picture'])$(id).onchange=e=>{prefs[id]=e.target.value;applyPrefs()};
-$('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced','buttons','display','rumble'])$(id).onchange=e=>{prefs[id]=e.target.checked;if(id==='reduced')motionChosen=true;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
+$('quality').onchange=e=>{prefs.quality=e.target.value;applyPrefs()};for(const id of ['fx','audio','reduced','display','rumble'])$(id).onchange=e=>{prefs[id]=e.target.checked;if(id==='reduced')motionChosen=true;applyPrefs();if(id==='audio'&&prefs.audio)audio.unlock()};
 steady.addEventListener?.('change',()=>{if(!motionChosen){prefs.reduced=steady.matches;applyPrefs()}});
 $('time-of-day').onchange=e=>{prefs.timeOfDay=e.target.value;applyPrefs()};$('weather').onchange=e=>{prefs.weather=e.target.value;applyPrefs()};$('lens').oninput=e=>{prefs.lens=clamp(Number(e.target.value)/100,0,1);applyPrefs()};
 // The interface is laid out for a 1280 by 720 window and grows with a larger one, so it keeps
@@ -627,7 +613,7 @@ el.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(Error(
 function frame(now){if(shownError)return;try{
  const dt=lastTime?Math.min(.10,(now-lastTime)/1000):0;lastTime=now;const pressed=!!gamepad()?.buttons[9]?.pressed;if(pressed&&!padPause&&['playing','paused'].includes(state))pause();padPause=pressed;padPress();
  const north=!!gamepad()?.buttons[3]?.pressed;if(north&&!padLodge){if(state==='lodge')leaveLodge();else if(state==='playing'&&lodgeNear)enterLodge(lodgeNear.cabin)}padLodge=north;const active=state==='playing',ev=[];
- if(active){acc=Math.min(acc+dt,.20);const c=controls();lastControls=c;let first=true;
+ if(active){acc=Math.min(acc+dt,.20);const c=controls(dt);lastControls=c;let first=true;
  while(acc>=STEP){run.tick(STEP,{...c,jump:first&&c.jump});if(first&&state==='playing')input.jump=false;first=false;ev.push(...run.drain());acc-=STEP;if(run.crashed||run.finished)break}
  if(state==='playing')events(ev);if((run.crashed||run.finished)&&state==='playing'){renderer.render(run,dt,true,ev);finish();requestAnimationFrame(frame);return}
  }else acc=0;
@@ -639,14 +625,14 @@ function frame(now){if(shownError)return;try{
   lastIdleRender=now;
  }
  else if(active||photoDirty||(state!=='photo'&&now-lastIdleRender>150)){renderer.render(run,active?dt:0,active,ev);lastIdleRender=now;photoDirty=false}
- if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='home'&&shownDay!==dailyKey())updateHome();if(state==='playing'){const b=biome(run.z);updateHUD();tellNews();if(b!==lastRegion&&!run.park&&!toastUntil){announceRegion(REGIONS[b]);if(lastRegion>=0){audio.ui('region');peek()}lastRegion=b}el.hud.classList.toggle('settled',run.time>12)}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
+ if(state==='home'||state==='playing'){hudClock+=dt;if(hudClock>.075){if(state==='home'&&shownDay!==dailyKey())updateHome();if(state==='playing'){const b=biome(run.z);updateHUD();tellNews();if(b!==lastRegion&&!run.park&&!toastUntil){announceRegion(REGIONS[b]);if(lastRegion>=0){audio.ui('region');peek()}lastRegion=b}}hudClock=0;const stats=stream.snapshot();document.body.dataset.worker=String(stats.worker);document.body.dataset.streamReady=String(stats.ready);document.body.dataset.streamHits=String(stats.hits)}}
  if(state==='playing'){
   // A cabin within reach offers its door; gliding gently onto the porch walks in.
   const found=nearestCabin(run.world,run.x,run.z),open=found&&!rested.has(found.cabin.id)&&!run.crashed&&mode!=='park'?found:null;
   lodgeNear=open;$('lodge-prompt').hidden=!open;lodgeDwell=open&&invited(open,run.speed)?lodgeDwell+dt:0;
   if(lodgeDwell>.3)enterLodge(open.cabin);
  }
- if(state==='playing'){trail.sample(run);$('play-hint').hidden=run.time>8||toastUntil>now||run.recovery>0||!!lodgeNear;mark();if(run.recovery>0)$('toast').classList.remove('visible')}
+ if(state==='playing'){trail.sample(run);mark();if(run.recovery>0)$('toast').classList.remove('visible')}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
  if(regionUntil&&(now>regionUntil||run.recovery>0||!$('trick-card').hidden)){$('region-sign').classList.remove('visible');regionUntil=0}
  fitInterface();syncPeek(now);light(now);
