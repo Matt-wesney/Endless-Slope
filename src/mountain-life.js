@@ -3,6 +3,7 @@
 import {Sculpt,blend,ease} from './sculpt.js';
 import {hash,route,scenicGround,lakeAt,creekDistance,CHUNK,HALF} from './world.js';
 import {createRiderParts,poseRider} from './rider.js';
+import {wayOffset} from './features.js';
 
 const SNOW=[.94,.965,.98],SHADE=[.76,.84,.89],OAK=[.46,.29,.17],GRAIN=[.68,.47,.29],IRON=[.16,.20,.22],CREAM=[.91,.85,.68],RED=[.75,.23,.17],TEAL=[.18,.43,.45],GOLD=[.84,.58,.24];
 const TAU=Math.PI*2;
@@ -168,19 +169,23 @@ export function mountainLifeItems(index,seed,existing=[]){
  return out;
 }
 // A sparse world-space procession, rather than camera-relative spawns. The
-// same guest keeps the same lane/colour and moves continuously between chunks.
-const GUEST_SPACING=106,GUEST_SPEED=6.1;
+// same guest keeps the same side/colour and moves continuously between chunks.
+// They read the mountain as the rider does: along the way that every set piece leaves free.
+const GUEST_SPACING=106,GUEST_SPEED=6.1,GIVE_WAY=1.7;
+const lineDown=(z,seed,side,out,phase)=>route(z,seed)+wayOffset(z,seed)+side*(out+.32*Math.sin(phase));
 function guestAt(id,time,seed,ground=false){
- const z=id*GUEST_SPACING+time*GUEST_SPEED+hash(id,2,seed+1301)*20,side=id%2?1:-1,phase=z*.039+hash(id,3,seed+1301)*TAU;
- const x=route(z,seed)+side*(5.25+.78*Math.sin(phase)),dz=.10;
- const line=t=>route(t,seed)+side*(5.25+.78*Math.sin(t*.039+hash(id,3,seed+1301)*TAU));
- return {id, x,z,y:ground?scenicGround(x,z,seed)+.09:0,scale:1.05,rot:Math.atan2(line(z+dz)-line(z-dz),2*dz),variant:(id%2+2)%2};
+ const z=id*GUEST_SPACING+time*GUEST_SPEED+hash(id,2,seed+1301)*20,side=id%2?1:-1,phase=hash(id,3,seed+1301)*TAU,dz=.10;
+ const line=t=>lineDown(t,seed,side,1.15,t*.039+phase),x=line(z);
+ return {id,x,z,y:ground?scenicGround(x,z,seed)+.09:0,scale:1.05,rot:Math.atan2(line(z+dz)-line(z-dz),2*dz),variant:(id%2+2)%2};
 }
 export function mountainGuests(run,reduced=false){
  if(run.park||run.mode==='park')return [];
  const time=reduced?0:run.time||0,from=Math.floor((run.z-160-time*GUEST_SPEED)/GUEST_SPACING),to=Math.ceil((run.z+80-time*GUEST_SPEED)/GUEST_SPACING),list=[];
  for(let id=from;id<=to;id++){
   const p=guestAt(id,time,run.seed,true);if(id<1||p.z<run.z-150||p.z>run.z+65)continue;
+  // A faster rider coming up behind is heard, and let by.
+  const apart=p.x-run.x,near=Math.max(0,1-((p.z-run.z)/10)**2),aside=Math.max(0,GIVE_WAY-Math.abs(apart))*near*near;
+  if(aside){p.x+=(Math.sign(apart)||1)*aside;p.y=scenicGround(p.x,p.z,run.seed)+.09}
   list.push(p);
  }
  return list;
@@ -193,9 +198,8 @@ export function mountainTracks(run,reduced=false){
  for(const side of [-1,1]){
   marks.push({air:true});
   for(let z=begin;z<=end;z+=1.5){
-   const phase=z*.052+run.seed%19,x=route(z,run.seed)+side*(2.9+1.0*Math.sin(phase));
-   const ahead=route(z+.1,run.seed)+side*(2.9+Math.sin((z+.1)*.052+run.seed%19));
-   marks.push({x,z,h:Math.atan2(ahead-x,.1),surface:'packed',strength:.13,edge:.1,air:z<85});
+   const at=t=>lineDown(t,run.seed,side,.8,t*.052+run.seed%19),x=at(z);
+   marks.push({x,z,h:Math.atan2(at(z+.1)-x,.1),surface:'packed',strength:.13,edge:.1,air:z<85});
   }
  }
  for(const p of mountainGuests(run,reduced)){

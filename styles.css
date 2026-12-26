@@ -87,7 +87,7 @@ body:is([data-state=settings],[data-state=help]) .shade{opacity:1;background:lin
 /* A slice of a log is a button for a single picture. */
 .disc{--d:52px;display:grid;place-items:center;align-content:center;width:var(--d);height:var(--d);color:var(--burnt);pointer-events:auto;transition:translate .12s var(--ease)}
 .disc:before{inset:-4.2%;background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) var(--cast)}
-.disc svg{width:46%;height:46%;filter:url(#burn)}
+.disc svg{width:calc(var(--d)*.46);height:calc(var(--d)*.46);filter:url(#burn)}
 /* Wooden keycaps. */
 kbd{--k:32px;display:inline-grid;place-items:center;min-width:var(--k);height:var(--k);padding:0 .2em .1em;color:var(--burnt);font:400 calc(var(--k)*.52)/1 var(--sign);text-shadow:0 1px 0 rgb(255 236 196/.6);vertical-align:middle}
 kbd.wide{min-width:calc(var(--k)*2.5)}
@@ -159,7 +159,7 @@ body.walking :is(.home-menu,.corner){display:none}
 .home:not(.refuge) :is(.logo,.trail-sign,.rail){animation:hang .75s var(--drop) both}
 #start{animation-delay:.07s}#daily{animation-delay:.14s}#zen{animation-delay:.21s}#park{animation-delay:.28s}.home .rail{animation-delay:.35s!important}
 @keyframes hang{from{transform:translateY(-60em) rotate(-2deg)}}
-body:is([data-from=settings],[data-from=help],[data-from=photo]) :is(.logo,.trail-sign,.rail,.pause-screen .ladder,.pause-screen .goals){animation-duration:.28s!important;animation-delay:0s!important}
+body:is([data-from=settings],[data-from=help],[data-from=photo]) :is(.logo,.trail-sign,.rail,.pause-screen .ladder,.hanger){animation-duration:.28s!important;animation-delay:0s!important}
 /* The peg rail: who rides, and on what. The two that are chosen hang in the light. */
 .rail{position:absolute;left:2.4em;top:55.2em;display:flex;width:39.6em;padding:2.3em 2.2em 0}
 .rail:before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:5.4em;background:url("./assets/ui/pegs.webp") center/100% 100%;filter:brightness(1.12) var(--cast)}
@@ -338,8 +338,9 @@ body:not([data-mode=park]) .park-keys,body[data-mode=park] .descent-keys{display
  .buttons .touch-controls{position:absolute;left:var(--el);right:var(--er);bottom:var(--eb);display:flex;justify-content:space-between;align-items:flex-end;user-select:none;-webkit-user-select:none}
  .touch-controls>div{display:flex;gap:clamp(6px,2cqw,12px)}
  .touch-controls .disc{--d:clamp(50px,16cqw,70px);touch-action:none}
- .touch-controls .disc:has(span) svg{width:36%;height:36%}
- .touch-controls .disc span{font:800 12px/12px var(--text)}
+ .touch-controls .disc:has(span){gap:1px;padding-bottom:calc(var(--d)*.07)}
+ .touch-controls .disc:has(span) svg{width:calc(var(--d)*.36);height:calc(var(--d)*.36)}
+ .touch-controls .disc span{font:800 max(11px,calc(var(--d)*.185))/1 var(--text)}
  .touch-controls .disc.held{translate:0 3px;scale:.94}
  .touch-controls .disc.held:before{filter:brightness(1.05) sepia(.5) saturate(2.2) drop-shadow(0 0 10px rgb(255 160 60/.8))}
  .buttons .lodge-prompt{bottom:calc(var(--eb) + 86px)}
@@ -360,7 +361,8 @@ body[data-hands=touch] :is(.keys,.lodge-prompt kbd,#walk-action kbd,#walk-view k
 
 /* Paused: the ladder again, let down in front of the mountain, and the goals on a sheet of paper beside it. */
 body:is([data-state=paused],[data-state=results],[data-state=settings],[data-state=help]) :is(.hud,.topbar){visibility:hidden}
-.pause-screen,.results{position:absolute;inset:0;z-index:6;overflow:hidden auto;scrollbar-width:none;font-size:min(1.39cqh,.79cqw);pointer-events:auto}
+.pause-screen,.results{--em:min(1.39cqh,.79cqw);position:absolute;inset:0;z-index:6;overflow:hidden auto;scrollbar-width:none;font-size:var(--em);pointer-events:auto}
+.results{--em:min(max(9.4px,1.39cqh),.79cqw)}
 .pause-screen .ladder{font-size:1em;min-height:100%;align-content:start;padding:6.4em 0 2em;row-gap:1.55em;animation:hang .62s var(--drop) both}
 .pause-screen .ropes{height:52em}
 .head-sign p{margin-top:.15em;font:700 max(13px,1.5em)/1.25 var(--text);text-wrap:balance}
@@ -374,7 +376,13 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .pause-screen .shelf .name{font-size:max(14.5px,1.75em)}
 .pause-screen .shelf .disc{--d:max(42px,5em);flex-shrink:0}
 .goals{padding:22px 28px 18px;font-size:15.5px;font-weight:650}
-.pause-screen .goals{position:absolute;left:46em;top:6.6em;width:max(320px,36em);rotate:1.1deg;animation:pinned .4s .3s var(--ease) both}
+/* The goals come down beside it, like a poster on a slat. */
+.hanger{--ropes:9.6em;position:absolute;left:47em;top:0;width:max(330px,37em);padding-top:var(--ropes);transform-origin:50% -6em;animation:hang .7s .09s var(--drop) both}
+.hanger:has(>[hidden]){display:none}
+.hanger:before{content:"";position:absolute;left:3.4em;right:3.4em;top:-60em;height:calc(60em + var(--ropes) - .6em);background:var(--rope) 0 100%/1.2em auto repeat-y,var(--rope) 100% 100%/1.2em auto repeat-y;filter:var(--hour) brightness(.86) drop-shadow(.3em .5em .4em rgb(var(--fall)/.6))}
+.hanger:after{content:"";position:absolute;left:-1.6em;right:-1.6em;top:calc(var(--ropes) - 2.9em);height:4.9em;background:url("./assets/ui/snow-b.webp") 50% 0/97% 2.7em no-repeat,url("./assets/ui/beam.webp") 50% 100%/100% 3.3em no-repeat;filter:var(--hour) var(--cast)}
+.hanger .goals{padding-top:calc(1.4em + 14px)}
+.hanger .goals:after{display:none}
 @keyframes pinned{from{opacity:0;transform:scale(1.12) rotate(2deg)}}
 .goals:after{content:"";position:absolute;left:50%;top:-1px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#f7a07e,#c13a18 45%,#6d1405);box-shadow:0 3px 3px rgb(23 2 0/.45)}
 /* Three goals at a time, and how far along they are. A finished one is ticked off in red pencil. */
@@ -395,10 +403,14 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 @keyframes tick{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 
 /* The end of a run: the notice board at the foot of the trail, with your line drawn on the piste map. */
-.kiosk{position:relative;width:118em;margin:0 auto;padding:9.4em 0 5em;animation:raise .7s var(--drop) both}
+.kiosk{position:relative;width:118em;min-height:100%;margin:0 auto;padding:9.4em 0 5em;animation:raise .7s var(--drop) both}
 @keyframes raise{from{transform:translateY(40em)}}
 .roof{position:absolute;left:-2.6em;right:-2.6em;top:-1.6em;height:16.8em;background:url("./assets/ui/roof.webp") center/100% 100%;filter:var(--hour) drop-shadow(0 1em .8em rgb(var(--fall)/.55));pointer-events:none}
-.kiosk .post{z-index:1;top:8.4em;bottom:-2em}
+.kiosk .post{z-index:1;top:8.4em;bottom:0}
+/* With nothing pinned up on the right, the board is a smaller one. */
+.kiosk:not(:has(.sheet:not([hidden]))){width:86em}
+.kiosk:not(:has(.sheet:not([hidden]))) .wall{grid-template-columns:33em minmax(0,1fr)}
+.kiosk:not(:has(.sheet:not([hidden]))) .roof{height:14em;top:0}
 .wall{position:relative;isolation:isolate;display:grid;grid-template-columns:33em minmax(0,1fr) 31em;gap:0 3.2em;align-items:start;margin:0 2em;padding:7.4em 4.6em 4.4em;color:var(--paint);text-shadow:0 1.5px 0 rgb(23 2 0/.6)}
 .wall:before,.rack:before{content:"";position:absolute;z-index:-1;inset:0;background:url("./assets/ui/panel.webp") top center/60em auto;filter:var(--hour) brightness(.94) drop-shadow(0 1em 1.2em rgb(var(--fall)/.6))}
 .trail-map{position:relative;isolation:isolate;width:33em;height:39.4em;rotate:-.9deg}
@@ -435,7 +447,7 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .result-stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:1.1em 1.4em}
 .result-stats small{display:block;font:700 max(12.5px,1.4em)/1.2 var(--text);opacity:.86}
 .result-stats strong{font:400 max(19px,2.4em)/1.1 var(--sign);white-space:nowrap}
-.result-stats .hero{grid-column:1/-1}
+.result-stats .hero{grid-column:1/-1;margin-bottom:.5em}
 .result-stats .hero small{position:absolute;clip-path:inset(50%)}
 .result-stats .hero strong{display:block;color:var(--lamp);font-size:9.2em;line-height:.92;text-shadow:.02em .025em 0 var(--soot),.035em .05em 0 var(--soot),.05em .075em .08em rgb(23 2 0/.7)}
 .result-note,.best-trick{font:600 max(14px,1.6em)/1.3 var(--text);text-wrap:pretty}
@@ -463,13 +475,14 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 /* Settings and photo mode: a rack of dark boards between two posts, under a beam. */
 .rack{position:absolute;z-index:6;left:calc(var(--el) + 6px);top:18px;bottom:0;display:flex;flex-direction:column;width:486px;padding:0 34px;isolation:isolate;color:var(--paint);font-weight:600;text-shadow:0 1.5px 0 rgb(23 2 0/.55);pointer-events:auto;animation:lower .5s var(--drop) both}
 @keyframes lower{from{transform:translateY(-100%)}}
-.rack:before{inset:30px 20px 0;background-size:600px auto}
+.rack:before{inset:30px 20px 0;background:url("./assets/ui/rack.webp") 0 0/max(600px,100%) auto}
 .rack>.post{--w:40px;z-index:-1;top:34px;bottom:-12px}
 .rack-head{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;height:62px;margin:0 -44px 8px;padding:0 34px 0 40px}
 .rack-head:before{content:"";position:absolute;z-index:-1;inset:-3px -6px;background:url("./assets/ui/beam.webp") center/100% 100%;filter:var(--hour) drop-shadow(0 6px 6px rgb(var(--fall)/.6))}
 .rack-head h2{font:400 31px/1 var(--sign)}
 .rack-head .disc,.poster-head .disc{--d:46px}
-.rack-body{flex:1 1 auto;min-height:0;padding:4px 14px 16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgb(255 200 140/.35) transparent}
+.rack-body,.poster-body{mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.rack-body{flex:1 1 auto;min-height:0;padding:4px 14px 24px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgb(255 200 140/.35) transparent}
 .rack-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;flex-shrink:0;padding:14px 14px max(20px,env(safe-area-inset-bottom))}
 .rack-foot .plank:last-child{flex:1}
 .rack fieldset{min-width:0}
@@ -574,14 +587,17 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 
 /* Photo mode: the picture sits in paper corners, like a page of an album. */
 .photo-mode{position:absolute;inset:0;z-index:6}
-.photo-rack{width:404px}
+.photo-rack{width:424px}
 .photo-rack .row.range{grid-template-columns:78px 1fr 50px}
-.photo-rack .words button{padding:0 9px}
-.photo-rack .plank{--h:48px}
-#photo-reset{flex:0 0 auto;padding:0 22px}
+.photo-rack .row{min-height:46px}
+.photo-rack .pick{padding:3px 0}
+.photo-rack .words button{padding:0 8px}
+.photo-rack .rack-foot{flex-wrap:nowrap}
+.photo-rack .plank{--h:48px;padding:0 20px}
+#photo-reset{flex:0 0 auto}
 #photo-status{position:absolute;left:50%;bottom:-8px;translate:-50%;rotate:-.6deg}
 .photo-actions{position:absolute;z-index:7;right:var(--er);top:var(--et);display:flex;gap:16px}
-.photo-frame{position:absolute;inset:100px 46px 46px 484px}
+.photo-frame{position:absolute;inset:100px 46px 46px 504px}
 .photo-frame i{filter:var(--hour) brightness(var(--lift)) drop-shadow(0 3px 4px rgb(var(--fall)/.6));position:absolute;width:44px;height:44px;background:#f3e6c8;clip-path:polygon(0 0,100% 0,0 100%)}
 .photo-frame i:nth-child(1){top:0;left:0}
 .photo-frame i:nth-child(2){top:0;right:0;rotate:90deg}
@@ -604,17 +620,19 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .keys{gap:11px;padding:7px 20px;font-size:14px}.keys kbd{--k:25px}
  .trick-card{padding:11px 34px 12px 30px}.trick-card>strong{font-size:22px}
  .rack{width:420px}
- .photo-rack{width:350px}
- .photo-frame{left:412px}
+ .photo-rack{width:356px}
+ .photo-rack .plank{--h:44px;padding:0 14px}
+ .photo-frame{left:418px}
+ .trail-map text{display:none}
 }
 @container (aspect-ratio>11/10) and (max-height:640px){.colophon{display:none}}
 /* No room for a third column: the goals go under the map. */
 @container (aspect-ratio>11/10) and (max-width:1000px){
- .results,.pause-screen{font-size:min(1.55cqh,1.03cqw)}
+ .results,.pause-screen{--em:min(1.55cqh,1.03cqw)}
+ .results{--em:min(max(9.4px,1.55cqh),1.03cqw)}
  .kiosk{width:92em}
  .wall{grid-template-columns:33em minmax(0,1fr)}
  .wall>.sheet{grid-column:1/-1;margin-top:30px}
- .pause-screen .goals{left:46em}
 }
 
 /* Tall screens: the name hangs over the hearth, the lodge keeps the middle, and the boards hang from a beam below it. */
@@ -654,15 +672,16 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .hud-centre>.slab,.toast{margin-top:18px}
  .region-sign{padding-top:3em;font-size:9px}
  .region-sign:before{top:-12em;height:15.6em}
- .pause-screen{font-size:min(2.42cqw,1.36cqh)}
+ .pause-screen{--em:min(2.42cqw,1.36cqh)}
  .pause-screen .ladder{position:relative;left:auto;min-height:0;margin:0 auto;padding-bottom:0}
- .pause-screen .goals{position:relative;left:auto;top:auto;width:min(36em,92%);margin:24px auto 28px}
+ .hanger{--ropes:4.4em;position:relative;left:auto;width:min(35.4em,92%);margin:0 auto 26px}
+ .hanger:before{left:4.4em;right:4.4em;top:-1em;height:4.8em}
  .pause-screen .ropes{height:50em}
- .results{font-size:min(2.42cqw,1.5cqh)}
- .kiosk{width:100%;max-width:41.3em;padding:5em 0 3em}
- .roof{left:-.6em;right:-.6em;top:0;height:7.4em}
+ .results{--em:min(2.42cqw,1.5cqh)}
+ .kiosk,.kiosk:not(:has(.sheet:not([hidden]))){width:100%;max-width:41.3em;padding:5em 0 3em}
+ .roof,.kiosk:not(:has(.sheet:not([hidden]))) .roof{left:-.6em;right:-.6em;top:0;height:7.4em}
  .kiosk .post{--w:2.7em;top:3.4em}
- .wall{grid-template-columns:minmax(0,1fr);gap:1.4em;margin:0 1em;padding:4.4em 2.6em 3em}
+ .wall,.kiosk:not(:has(.sheet:not([hidden]))) .wall{grid-template-columns:minmax(0,1fr);gap:1.4em;margin:0 1em;padding:4.4em 2.6em 3em}
  .result-main{gap:.8em}
  .result-stats .hero strong{font-size:7.6em}
  .result-actions{gap:1.7em 1.2em;margin-top:.6em}
@@ -674,6 +693,10 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .photo-frame{inset:88px 24px calc(54% + 26px)}
  #photo-location{display:none}
  .walk-top kbd{display:none}
+ .walk-top{gap:10px}
+ .walk-top .plank{padding:0 15px}
+ /* The pause button hangs in front of these two; what they say keeps clear of it. */
+ .park-guide,.trick-card{padding-right:66px}
  .refuge .shelf{justify-content:center}
  .refuge #lodge-status:empty{display:none}
  .rack>.post{--w:30px}
@@ -723,14 +746,21 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .rail{left:0;top:34.6em;width:39.6em}
  .corner{gap:8px 10px}
  .corner .plank.small{--h:40px}
- .refuge .ladder,.pause-screen{font-size:min(2.02cqh,.98cqw)}
+ .refuge .ladder{font-size:min(2.02cqh,.98cqw)}
+ .pause-screen{--em:min(2.02cqh,.98cqw)}
  .refuge .ladder{padding-top:2.4em;row-gap:1.4em}
  .refuge .head-sign,.pause-screen .head-sign{min-height:6.6em;padding-top:.7em}
  .head-sign h2,.pause-screen h2{font-size:3em}
  .pause-screen .ladder{padding-top:3em;row-gap:1.35em}
- .pause-screen .goals{left:42.6em;top:3.6em;width:min(330px,calc(100% - 44.6em))}
+ .hanger{--ropes:5.4em;left:44em;width:min(340px,calc(100% - 47em))}
+ .hanger .goals{padding:calc(1em + 12px) 22px 12px}
+ .hanger .goals li{min-height:36px;padding:5px 0 4px}
+ .hanger .goals li .tick{top:1px}
+ .pause-screen .shelf .plank{white-space:normal}
+ .pause-screen .shelf .name{font-size:13px;line-height:.98}
  .pause-screen .ladder>.plank{--h:max(40px,4.9em)}
- .results{font-size:min(2.2cqh,1.06cqw)}
+ .results{--em:min(2.2cqh,1.06cqw)}
+ .trail-map text{display:none}
  .kiosk{padding-top:5.4em}
  .roof{height:12em}
  .wall{padding-top:6em}

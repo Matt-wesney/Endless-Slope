@@ -13,13 +13,14 @@ const browser=await chromium.launch({channel:'chrome'}),only=(process.env.ONLY||
 const VIEWS=[['desktop',1280,800],['compact',1000,650],['wide',1920,1080],['tablet',600,800,1],['phone',390,844,1],['mini',320,568,1],['landscape',844,390,1],['small',761,600],['tiny',640,480],['low',1280,560],['se',667,375,1]];
 // Layout faults a glance can miss: things off the screen, clipped words, controls too small or on top of each other.
 const audit=()=>{
- const faults=[],W=innerWidth,H=innerHeight,name=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().split(/\s+/).join('.'):'')+' "'+(e.textContent||'').trim().slice(0,24)+'"';
+ const faults=[],W=innerWidth,H=innerHeight,name=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().split(/\s+/).join('.'):'')+' "'+(e.textContent||'').trim().replace(/\s+/g,' ').slice(0,24)+'"';
  const seen=e=>{if(!e.getClientRects().length||e.closest('.visually-hidden,[hidden]'))return false;for(let n=e;n&&n.id!=='ui';n=n.parentElement){const s=getComputedStyle(n);if(s.visibility==='hidden'||Number(s.opacity)<.05)return false}return true};
  const box=e=>e.getBoundingClientRect(),scroller=e=>e.closest('.scroll'),items=[...document.querySelectorAll('#ui *')].filter(seen);
  for(const e of items){
   const b=box(e),own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()),inner=scroller(e);
   if((own||e.matches('button,select,input,kbd'))&&(b.left<-1||b.right>W+1||(!inner&&(b.top<-1||b.bottom>H+1))))faults.push('off screen: '+name(e)+' '+[b.left,b.top,b.right,b.bottom].map(Math.round));
-  if(own&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&e.clientWidth)faults.push('clipped: '+name(e)+' '+e.scrollWidth+'>'+e.clientWidth);
+  // Measured on the letters themselves: the wood under them is wider than its button on purpose.
+  if(own&&getComputedStyle(e).display!=='inline'&&e.clientWidth)for(const n of e.childNodes)if(n.nodeType===3&&n.textContent.trim()){const r=document.createRange();r.selectNodeContents(n);const t=r.getBoundingClientRect();if(t.width&&(t.left<b.left-1.5||t.right>b.right+1.5)&&!e.matches('.disc span'))faults.push('spills: '+name(e)+' by '+Math.round(Math.max(b.left-t.left,t.right-b.right)))}
   if(e.matches('button,select,summary')&&(b.height<39.5||b.width<39.5))faults.push('small: '+name(e)+' '+Math.round(b.width)+'x'+Math.round(b.height));
   // Letters stay on the wood: a name keeps clear of both ends of its plank.
   if(e.matches('.plank,.ride-sign')){const end=b.height*(e.matches('.plank')?.22:.12),n=[...e.querySelectorAll('.name,kbd,svg')].filter(seen).map(box);for(const q of n)if(q.left<b.left+end||q.right>b.right-end)faults.push('off the plank: '+name(e)+' by '+Math.round(Math.max(b.left+end-q.left,q.right-b.right+end)))}

@@ -4,8 +4,8 @@ import os, sys
 import numpy as np
 from PIL import Image
 SOURCE, TARGET, S = sys.argv[1], 'assets/ui', 3
-QUALITY = {'logo': 86, 'map': 84, 'panel': 66, 'roof': 78, 'paper': 62, 'banner': 66, 'pennant': 66, 'post': 72, 'post-top': 76}
-SCALE = {'panel': 2 / 3, 'paper': 2 / 3, 'roof': .8}      # shown larger than they were laid out, or without detail
+QUALITY = {'logo': 86, 'map': 84, 'panel': 66, 'rack': 66, 'roof': 78, 'paper': 62, 'banner': 66, 'pennant': 66, 'post': 72, 'post-top': 76}
+SCALE = {'panel': 2 / 3, 'rack': 2 / 3, 'paper': 2 / 3, 'roof': .8}      # shown larger than they were laid out, or without detail
 ease = lambda n: (lambda t: t * t * (3 - 2 * t))((np.arange(n) + .5) / n)
 def fold(a, m, axis):
     """A repeat with `m` samples of itself on both sides: the far border is faded in at the near edge."""
@@ -14,9 +14,15 @@ def even(a, sigma):
     """Takes the lamp's falloff out of a repeating surface, and leaves its own light and dark boards alone."""
     from scipy import ndimage as ndi
     lum = a[..., :3].mean(-1); low = ndi.gaussian_filter(lum, sigma, mode='wrap'); a[..., :3] *= (low.mean() / low)[..., None]; return a
+def whole(a, rows=4):
+    """The same wall in whole boards: every row is moved along until its joint is at the edge, under a post."""
+    lum = a[..., :3].mean(-1); step = a.shape[0] // rows; first = int(lum.mean(1)[:step].argmin()); out = a.copy()
+    for r in range(rows):
+        y = np.arange(first + r * step + 2 * S, first + (r + 1) * step - 2 * S + 1) % a.shape[0]; out[y] = np.roll(a[y], -int(lum[y].mean(0).argmin()), 1)
+    return out
 def pieces(name, im):
     a = np.asarray(im).astype(float)
-    if name == 'panel': a = even(fold(fold(a, 24 * S, 0), 24 * S, 1), 90 * S); return {'panel': a}
+    if name == 'panel': a = even(fold(fold(a, 24 * S, 0), 24 * S, 1), 90 * S); return {'panel': a, 'rack': whole(a)}
     if name == 'post':
         # The sawn top stays; below it the log goes on for as long as the page needs.
         cap, soft, run = 18 * S, 46 * S, 390 * S; body = a[cap:cap + run].copy(); k = ease(soft)[:, None, None]; body[:soft] = a[cap + run:cap + run + soft] * (1 - k) + body[:soft] * k; return {'post-top': a[:cap + soft], 'post': body}
