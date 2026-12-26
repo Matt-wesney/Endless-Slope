@@ -157,6 +157,7 @@ function finish(){
  for(const [id,[plain,parked]] of Object.entries(RESULT_LABELS))$('result-'+id).previousElementSibling.textContent=park?parked:plain;
  $('result-mode').textContent=mode==='daily'?'Daily, '+new Date(dailyDay+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}):TRAILS[mode];
  $('record-label').textContent=isRecord?'New best':'';$('result-note').textContent=note;
+ const trick=!park&&run.bestTrick>0?run.bestTrickName:'';$('result-trick').hidden=!trick;$('result-trick').lastElementChild.textContent=trick?'Best trick: '+trick+', '+format(run.bestTrick)+' points.':'';
  $('result-medal').toggleAttribute('hidden',!medal);if(medal)$('result-medal').dataset.medal=medal;
  $('result-distance').textContent=park?format(score):format(distance)+' m';$('result-score').textContent=park?(run.bestTrick?format(run.bestTrick):'—'):format(score);
  $('result-time').textContent=clock(run.time);$('result-speed').textContent=format((run.topSpeed??run.speed)*3.6)+' km/h';

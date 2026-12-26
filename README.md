@@ -59,7 +59,17 @@ A ride keeps the screen clear: distance and chances on the left, speed and score
 
 Each run begins in a cleared starter lane to give you a moment to find the controls. Braking slows the ride; it does not stop the downhill motion.
 
-@@FLOW@@
+### Riding well
+
+A turn held on its edge stores energy. Change edges at the right moment and it comes back as a push down the hill. Hold on too long at speed and the edge breaks loose. A board stores more, skis turn quicker.
+
+**Flow** fills as you ride well: linked turns, flags, close passes and clean landings. It multiplies your score by up to ×4. Braking, skidding and drifting drain it, and a fall empties it.
+
+**Flags** mark a good line. Each one taken in a row is worth more than the last, up to 200 points. Leave one behind and the line starts over.
+
+The trail is laid out in pieces to read and ride: trees and boulders in midstream, rows to weave through, trunks to jump. There is always a way through, and the pieces close up as you get further down. Every mountain also has wind lips to launch from and fallen logs to slide, so tricks work in every mode. Zen keeps the lips, logs and flags and leaves out the obstacles.
+
+**Goals** come in sets of three, rated like trails from green to double black. They carry over from run to run, and finishing a set opens the next.
 
 ### The tricks course
 
@@ -113,7 +123,7 @@ Choose **Sound** in the settings to switch everything on or off, then set **Musi
 
 ## Photo mode and shared mountains
 
-Press **P** during a run or open photo mode from the pause board. The mountain holds still while you compose. Choose either camera, adjust framing, exposure, regional palette, time of day, weather, and lens character, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving restores your riding conditions.
+Press **P** during a run or open photo mode from the pause board. The mountain holds still while you compose. Choose either camera, adjust framing, exposure, regional palette, time of day, weather and lens strength, drag to pan, then save a PNG without the interface. Photo choices are temporary; leaving restores your riding conditions.
 
 Share a particular world with a URL such as [this seeded mountain](https://dovvnloading.github.io/Endless-Slope/?seed=1234). Seeds are integers from 1 through 2147483646. Daily Mountain always uses its daily seed instead.
 
@@ -186,7 +196,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `src/camera.js`: steady panorama perspective and overhead orthographic views, responsive framing, and frozen photo composition.
 - `src/landscape.js`: seeded mountain ranges, stitched distant terrain, and lightweight forest silhouettes.
 - `src/sculpt.js`: a small modelling kit of smooth surfaces (balls, rounded blocks, lathes, limbs, rings, ropes) with normals taken from their own shape.
-- `src/scenery.js` and `src/assets.js` model the forest, granite, cabins, lanterns and markers.
+- `src/scenery.js` and `src/assets.js` model the forest, granite, cabins, lanterns and flags.
 - `src/rider-model.js` sculpts both riders and their gear. `src/rider.js` poses the joints for carving, walking, grabs, sitting and cabin interactions.
 - `src/lodge.js` handles entry, movement, collision, pathfinding and the two cameras.
 - `src/lodge-model.js` builds the interior and grounds. `src/lodge-renderer.js` and `src/lodge-shaders.js` draw them with material maps, firelight, shadows, steam and snow.
@@ -207,7 +217,7 @@ The workflow uses the existing Pages settings and respects environment protectio
 - `assets/ui/`: the typeface and the riders' portraits.
 - `tools/hearth/`: the source of the pixel typeface used until 0.16. It is no longer part of the game.
 
-The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and freeze in Photo Studio and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
+The living mountain includes five blended regions, procedural conifers, clearings, selectable weather and time of day, terrain-space snow tracks, powder spray, layered snowfall, cabin smoke, articulated riders, air tricks, near misses, flow and goals. Furnished trail lay-bys hold timber benches, route maps, parked skis, a flask and cup, a draped scarf, or a patrol toboggan. Bootprints lead in from the trail. Faint older ski lines and a few other skiers give the descent a sense of everyday mountain traffic. Scenic skiers use continuous seeded routes, leave their own tracks, and hold still in photo mode and with reduced motion. Refuge cabins have glowing windows, frosted sills, shutters, stacked firewood, roof snow, and icicles, and can be entered. Trail lanterns, stepping stones, a snowman by each cabin, signs, and small cairns add detail without adding collision hazards. Terrain, snow, lighting, and movement are stylized real-time approximations. Snow tracks do not simulate full snow volumes.
 
 @@NOTES@@
 
