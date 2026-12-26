@@ -23,6 +23,10 @@
   <symbol id="t-daily" viewBox="0 0 24 24"><path d="M2.6 2.6h18.8v18.8H2.6z"/></symbol>
   <symbol id="t-zen" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.4"/></symbol>
   <symbol id="t-park" viewBox="0 0 24 24"><rect x=".6" y="5" width="22.8" height="14" rx="7"/></symbol>
+  <symbol id="t-double" viewBox="0 0 24 24"><path d="M6.4 5.2 12.2 12l-5.8 6.8L.6 12ZM17.6 5.2 23.4 12l-5.8 6.8L11.8 12Z"/></symbol>
+  <symbol id="k-stumble" viewBox="0 0 12 12"><path d="m2.5 2.5 7 7m0-7-7 7"/></symbol>
+  <symbol id="k-cabin" viewBox="0 0 12 12"><path d="M1 6 6 1.7 11 6M2.6 5.2v5.1h6.8V5.2"/></symbol>
+  <symbol id="k-trick" viewBox="0 0 12 12"><path d="M2 10C2 5.5 4.5 3 10 3M7.2.8 10 3 7.6 5.6"/></symbol>
   <!-- Everything else: one 24-unit grid, one line weight. -->
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3.5 9.3v5.4h3.7L12 18.8V5.2L7.2 9.3zM15.6 8.9a4.4 4.4 0 0 1 0 6.2M18.3 6.2a8.2 8.2 0 0 1 0 11.6"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3.5 9.3v5.4h3.7L12 18.8V5.2L7.2 9.3zM16 9.3l5.4 5.4m0-5.4L16 14.7"/></symbol>
@@ -48,6 +52,9 @@
   <symbol id="i-flip" viewBox="0 0 24 24"><path d="M5 7.6A8.5 8.5 0 1 1 3.5 12.4M4.6 3.2v4.6h4.6"/></symbol>
   <symbol id="i-grab" viewBox="0 0 24 24"><path d="M3 14.5c1 2.3 3 3.5 5.5 3.5h7c2.5 0 4.5-1.2 5.5-3.5"/><path d="M12 3v7.5M8.5 11.5v3.2m3.5-4v4m3.5-3.2v3.2"/></symbol>
   <symbol id="i-rail" viewBox="0 0 24 24"><path d="M2.5 12.5h19M6.5 12.5V20m11-7.5V20M8 7.5h8"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21.5V3h12.5l-3.5 4.7 3.5 4.8H6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 3c0 5 12.5 4.5 12.5 9.5S4 16.5 4 21.5M8 3c0 4 12.5 3.5 12.5 9.5S8 17.5 8 21.5"/></symbol>
+  <symbol id="i-done" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="m-medal" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23"/><circle cx="24" cy="24" r="18" fill="none" stroke="#0e2326" stroke-opacity=".35" stroke-width="2"/><rect x="12" y="17.5" width="24" height="13" rx="6.5" fill="#0e2326"/></symbol>
  </svg>
  <main id="game" aria-label="Endless Slope">
@@ -115,7 +122,7 @@
     <div class="signs" role="group" aria-label="Choose a trail">
      <button class="sign big" id="start" data-trail="endless" title="Three chances, no finish line"><svg class="trail" aria-hidden="true"><use href="#t-endless"/></svg><span class="name">Endless</span><span class="note"><span class="note-new">Three chances</span><span class="note-best">Best <span id="home-best">—</span></span></span></button>
      <button class="sign" id="daily" data-trail="daily" title="One mountain a day, the same for everyone"><svg class="trail" aria-hidden="true"><use href="#t-daily"/></svg><span class="name">Daily<span class="extra"> mountain</span></span><span class="note"><time id="daily-date"></time><span id="daily-best"></span></span></button>
-     <button class="sign" id="zen" data-trail="zen" title="Falls never end the run"><svg class="trail" aria-hidden="true"><use href="#t-zen"/></svg><span class="name">Zen</span><span class="note">You can't lose</span></button>
+     <button class="sign" id="zen" data-trail="zen" title="Nothing ends the ride"><svg class="trail" aria-hidden="true"><use href="#t-zen"/></svg><span class="name">Zen</span><span class="note">You can't lose</span></button>
      <button class="sign" id="park" data-trail="park" title="1,500 metres of kickers and rails"><svg class="trail" aria-hidden="true"><use href="#t-park"/></svg><span class="name">Tricks<span class="extra"> course</span></span><span class="note"><span class="note-new">Kickers and rails</span><span class="note-best">Best <span id="park-best"></span></span></span></button>
     </div>
     <div class="kit">
@@ -141,14 +148,14 @@
     <span id="mode-label" class="visually-hidden">Endless</span>
     <div class="distance-value"><span id="distance" data-meters="0">0</span><small>m</small></div>
     <div class="hud-line">
-     <span class="resolve" role="group" aria-label="Chances"><span id="resolve-meter" aria-hidden="true"><svg class="resolve-pip"><use href="#t-endless"/></svg><svg class="resolve-pip"><use href="#t-endless"/></svg><svg class="resolve-pip"><use href="#t-endless"/></svg></span><span id="resolve-label"><span id="resolve-count" class="visually-hidden">3 chances</span><span id="resolve-next"></span></span></span>
+     <span class="resolve" role="group" aria-label="Chances"><span id="resolve-meter" aria-hidden="true"><i class="resolve-pip"></i><i class="resolve-pip"></i><i class="resolve-pip"></i></span><span id="resolve-label"><span id="resolve-count" class="visually-hidden">3 chances</span><span id="resolve-next"></span></span></span>
      <span id="region">Whispering Pines</span>
     </div>
     <div class="course" hidden aria-hidden="true"><i id="resolve-progress"></i></div>
    </div>
    <div class="figures">
     <div class="speed-panel"><div class="figure"><strong id="speed">0</strong><span>km/h</span></div><div class="tracks" aria-hidden="true"><i id="speed-bar"></i></div><small id="surface-label">Fresh powder</small></div>
-    <div class="score-panel"><div class="figure"><strong id="score">0</strong><span id="combo">×1.0</span></div><div id="chain-meter" class="chain-meter" hidden><div class="tracks" aria-hidden="true"><i id="chain-fill"></i></div></div><small id="chain-caption">Style</small></div>
+    <div class="score-panel" id="score-panel"><div class="figure"><strong id="score">0</strong><span id="combo">×1.0</span></div><div id="chain-meter" class="chain-meter"><div class="tracks" aria-hidden="true"><i id="chain-fill"></i></div></div><small id="chain-caption">Flow</small></div>
    </div>
    <div class="hud-centre">
     <div id="park-guide" class="park-guide" hidden aria-label="Tricks course guide">
@@ -187,10 +194,11 @@
      <button id="end-run" class="sign back" data-trail="plain"><span class="name">Finish this run</span></button>
      <button id="quit" class="sign back" data-trail="plain"><span class="name">Back to the lodge</span></button>
     </div>
+    <section id="pause-goals" class="goals" aria-label="Goals"></section>
     <div class="links">
-     <button id="pause-settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
-     <button id="pause-photo"><svg aria-hidden="true"><use href="#i-camera"/></svg>Photo mode</button>
-     <button id="pause-help"><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
+     <button id="pause-settings">Settings</button>
+     <button id="pause-photo">Photo mode</button>
+     <button id="pause-help">How to play</button>
     </div>
    </div>
   </section>
@@ -198,32 +206,33 @@
   <section id="results" class="board result-board" role="dialog" aria-modal="true" hidden aria-labelledby="result-title">
    <div class="board-body">
     <header class="result-head">
-     <h2 id="result-title"><svg class="trail" id="result-trail" aria-hidden="true"><use href="#t-endless"/></svg><span>Endless</span></h2>
+     <h2 id="result-title" data-trail><span class="badge"><svg class="trail" aria-hidden="true"><use href="#t-endless"/></svg></span><span id="result-mode">Endless</span></h2>
      <p id="record-label" class="flag"></p>
      <svg id="result-medal" class="result-medal" aria-hidden="true" hidden><use href="#m-medal"/></svg>
     </header>
     <div class="result-stats">
      <div class="hero"><small>Distance</small><strong id="result-distance">0 m</strong></div>
-     <div><small>Style</small><strong id="result-score">0</strong></div>
+     <div><small>Score</small><strong id="result-score">0</strong></div>
      <div><small>Time</small><strong id="result-time">0:00</strong></div>
      <div><small>Top speed</small><strong id="result-speed">0 km/h</strong></div>
-     <div><small>Markers</small><strong id="result-markers">0</strong></div>
+     <div><small>Flags</small><strong id="result-markers">0</strong></div>
      <div><small>Stumbles</small><strong id="result-crashes">0</strong></div>
     </div>
     <p class="board-note" id="result-note"></p>
     <figure class="trail-map" aria-label="Your line down the mountain"><svg id="result-map" aria-hidden="true"></svg></figure>
-    <section id="park-report" class="park-report" hidden aria-label="Your park line">
-     <p class="park-best"><small>Best moment</small><strong id="park-report-name"></strong></p>
-     <dl><div><dt>Chain</dt><dd id="park-report-chain">×1</dd></div><div><dt>Clean landings</dt><dd id="park-report-landings">0</dd></div><div><dt>Different tricks</dt><dd id="park-report-variety">0</dd></div></dl>
-     <p id="park-report-advice"></p>
-     <details id="park-report-details"><summary id="park-report-goals">0 of 6 skills learned</summary><p id="park-report-records" class="park-records"></p><ul id="park-goals"></ul></details>
-    </section>
     <div class="signs post">
      <button id="retry" class="sign big" data-trail><svg class="trail" aria-hidden="true"><use href="#t-endless"/></svg><span class="name">Ride again</span><span class="note" id="retry-note"></span></button>
      <button id="result-home" class="sign back" data-trail="plain"><span class="name">Back to the lodge</span></button>
     </div>
     <div class="links"><button id="share-run"><svg aria-hidden="true"><use href="#i-share"/></svg><span>Share this mountain</span></button></div>
     <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
+    <section id="result-goals" class="goals" aria-label="Goals"></section>
+    <section id="park-report" class="park-report" hidden aria-label="Your park line">
+     <p class="park-best"><small>Best moment</small><strong id="park-report-name"></strong></p>
+     <dl><div><dt>Chain</dt><dd id="park-report-chain">×1</dd></div><div><dt>Clean landings</dt><dd id="park-report-landings">0</dd></div><div><dt>Different tricks</dt><dd id="park-report-variety">0</dd></div></dl>
+     <p id="park-report-advice"></p>
+     <details id="park-report-details"><summary id="park-report-goals">0 of 6 skills learned</summary><p id="park-report-records" class="park-records"></p><ul id="park-goals"></ul></details>
+    </section>
    </div>
   </section>
 
@@ -232,6 +241,7 @@
    <div class="board-body scroll">
     <fieldset><legend>Picture</legend>
      <div class="row"><label for="quality">Graphics</label><select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></div>
+     <div class="row"><label for="picture">Style</label><select id="picture"><option value="crisp">Sharp</option><option value="pixel">Pixel art</option></select></div>
      <div class="row"><label for="camera">Camera</label><select id="camera"><option value="classic">Overhead</option><option value="alpine">Panorama</option></select></div>
      <label class="row toggle"><span>Lens effects<small>Bloom, light shafts, soft focus and grain</small></span><input id="fx" type="checkbox"><i></i></label>
      <div class="row range"><label for="lens">Lens strength</label><input id="lens" type="range" min="0" max="100" step="10" value="70"><output id="lens-value" for="lens">70%</output></div>
@@ -275,20 +285,22 @@
      <div class="tap"><svg aria-hidden="true"><use href="#i-jump"/></svg><span>Tap to jump</span></div>
     </div>
     <ul class="rules">
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-flow"/></svg><p><b>Flow.</b> Link turns in a steady rhythm, skim past trees and land tricks. Flow multiplies your score, up to ×4. Braking, skidding and falling lose it.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-flag"/></svg><p><b>Flags.</b> Each one you take in a row is worth more than the last.</p></li>
      <li><svg class="trail" aria-hidden="true"><use href="#t-endless"/></svg><p><b>Three chances.</b> Endless and Daily end on your last one. Ride 300 m without a hit to win one back.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-cabin"/></svg><p><b>Cabins.</b> Glide up slowly<span class="for-keys"> or press <kbd>E</kbd></span> to step inside. The fire gives a chance back.</p></li>
      <li class="for-keys"><svg class="stroke" aria-hidden="true"><use href="#i-pause"/></svg><p><kbd>Esc</kbd> pauses. <kbd>P</kbd> opens photo mode. Arrow keys steer too.</p></li>
      <li class="for-touch"><svg class="stroke" aria-hidden="true"><use href="#i-pause"/></svg><p>Touch the top of the screen for pause and photo mode.</p></li>
     </ul>
-    <h3><svg class="trail" aria-hidden="true"><use href="#t-park"/></svg>Tricks course</h3>
+    <h3>In the air</h3>
     <ul class="moves">
-     <li><svg class="stroke" aria-hidden="true"><use href="#i-jump"/></svg><p><b>Pop</b> Jump right at the lip of a kicker.</p></li>
-     <li><svg class="stroke" aria-hidden="true"><use href="#i-spin"/></svg><p><b>Spin</b> Carve while you are in the air.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-jump"/></svg><p><b>Pop</b> Jump right at the lip of a kicker or a snow lip.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-spin"/></svg><p><b>Spin</b> Steer while you are in the air.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-flip"/></svg><p><b>Flip</b> Brake in the air. Come all the way round.</p></li>
      <li><svg class="stroke" aria-hidden="true"><use href="#i-grab"/></svg><p><b>Grab</b> Tuck, with a direction or without. Let go to land.</p></li>
-     <li><svg class="stroke" aria-hidden="true"><use href="#i-rail"/></svg><p><b>Rail</b> Ride onto it, balance with small turns, jump off.</p></li>
+     <li><svg class="stroke" aria-hidden="true"><use href="#i-rail"/></svg><p><b>Rail</b> Ride onto a log, balance with small turns, jump off.</p></li>
     </ul>
-    <p class="board-note">Link different clean tricks to build a chain up to ×3.</p>
+    <p class="board-note">On the tricks course, different clean tricks build a chain up to ×3.</p>
     <h3>With a controller</h3>
     <p class="board-note">Left stick steers, right trigger tucks, left trigger brakes. The bottom button jumps and the top one enters a cabin.</p>
    </div>
@@ -317,7 +329,7 @@
     </div>
     <div class="refuge-actions" role="group" aria-label="Things to do in the cabin">
      <button id="lodge-warm"><svg aria-hidden="true"><use href="#i-fire"/></svg><span><strong>Warm up</strong><small>Gives one chance back</small></span></button>
-     <button id="lodge-cocoa"><svg aria-hidden="true"><use href="#i-mug"/></svg><span><strong>Sip cocoa</strong><small>+60 style</small></span></button>
+     <button id="lodge-cocoa"><svg aria-hidden="true"><use href="#i-mug"/></svg><span><strong>Sip cocoa</strong><small>+60 points</small></span></button>
      <button id="lodge-cat"><svg aria-hidden="true"><use href="#i-paw"/></svg><span><strong>Pet the cat</strong><small>Fast asleep</small></span></button>
      <button id="lodge-gear"><svg aria-hidden="true"><use href="#i-ski"/></svg><span><strong>Take skis</strong><small>By the door</small></span></button>
     </div>

@@ -27,7 +27,7 @@ small{font-size:inherit}
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
 svg{display:block;flex-shrink:0;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-svg.trail,.resolve-pip,.result-medal{fill:currentColor;stroke:none}
+svg.trail,.result-medal{fill:currentColor;stroke:none}
 kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:5px;background:var(--snow);color:var(--ink);box-shadow:0 2px 0 rgb(0 0 0/.42);font:600 14px/1 var(--type)}
 
 /* The picture. */
@@ -77,10 +77,10 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .sign .note{margin-left:auto;text-align:right;white-space:nowrap}
 .sign .note>*+*{margin-left:10px}
 .sign .note>:empty,.sign .note:empty{display:none}
-.sign[data-trail=daily]{--c:var(--blue)}
-.sign[data-trail=zen]{--c:var(--green)}
-.sign[data-trail=park]{--c:var(--orange)}
-.sign[data-trail=lodge]{--c:var(--red)}
+[data-trail=daily]{--c:var(--blue)}
+[data-trail=zen]{--c:var(--green)}
+[data-trail=park]{--c:var(--orange)}
+[data-trail=lodge]{--c:var(--red)}
 .sign[data-trail=plain]{--c:color-mix(in srgb,var(--ink) 34%,var(--snow));gap:0;padding-left:50px}
 .sign.back{padding:0 22px 0 50px}
 .sign.back:before{transform:scaleX(-1)}
@@ -89,6 +89,9 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 .sign:focus-visible{--band:15px}
 .sign kbd{background:var(--ink);color:var(--snow);box-shadow:none}
 .signs{display:grid;gap:var(--gap)}
+/* Trail markings are printed on white, as on the mountain, wherever the board behind them is dark. */
+.badge{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:5px;background:var(--snow);color:var(--c,var(--black))}
+.badge svg{width:19px;height:19px}
 
 /* Everything that is pressed but goes nowhere. */
 .button{height:48px;padding:0 24px;border-radius:5px;background:var(--snow);color:var(--ink);font-weight:600;font-size:18px;white-space:nowrap;pointer-events:auto;transition:background .15s}
@@ -152,8 +155,8 @@ body:is([data-state=loading],[data-state=home]):not(.walking) .brand{display:blo
 body:not([data-state=home]) .update-chip,body:is([data-state=results],[data-state=photo],[data-state=loading]) .topbar{display:none}
 
 /* Riding. The snow about to come under the skis is at the foot of the picture, so the figures keep to the sky. */
-body{--figure:var(--snow);--haze:8 15 34;--plate:var(--snow);--on-plate:var(--ink)}
-body[data-light=day]{--figure:var(--ink);--haze:240 246 250;--plate:var(--ink);--on-plate:var(--snow)}
+body{--figure:var(--snow);--full:#ffab57;--haze:8 15 34;--plate:var(--snow);--on-plate:var(--ink)}
+body[data-light=day]{--figure:var(--ink);--full:#b14b00;--haze:240 246 250;--plate:var(--ink);--on-plate:var(--snow)}
 .hud{position:absolute;inset:0;z-index:3;color:var(--figure);transition:color .8s}
 body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 .hud:before{content:"";position:absolute;inset:0 0 auto;height:170px;background:linear-gradient(rgb(var(--haze)/.82),rgb(var(--haze)/.54) 42%,rgb(var(--haze)/0));transition:opacity .35s}
@@ -165,9 +168,9 @@ body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 .resolve{display:flex;align-items:center;gap:9px}
 .resolve:has(#resolve-meter[hidden]):has(#resolve-next:empty){display:none}
 #resolve-meter{display:flex;gap:4px}
-.resolve-pip{--back:0%;width:16px;height:16px}
-/* A spent chance is an outline that fills again, from the foot, as clean metres go by. */
-.resolve-pip.spent{background:linear-gradient(0deg,currentColor var(--back),transparent 0);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);fill:color-mix(in srgb,currentColor 30%,transparent)}
+/* A chance is the trail's own marking. A spent one fills again, from the foot, as clean metres go by. */
+.resolve-pip{--back:100%;width:17px;height:17px;background:linear-gradient(0deg,currentColor var(--back),color-mix(in srgb,currentColor 30%,transparent) 0);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+[data-mode=daily] .resolve-pip{width:14px;height:14px;margin-right:2px;clip-path:none}
 .course{width:210px;height:7px;margin-top:9px;background:linear-gradient(color-mix(in srgb,currentColor 26%,transparent) 0 2px,transparent 0 5px,color-mix(in srgb,currentColor 26%,transparent) 0)}
 .course i{display:block;height:100%;width:0;background:linear-gradient(currentColor 0 2px,transparent 0 5px,currentColor 0)}
 .figures{position:absolute;right:calc(var(--er) + 206px);top:calc(var(--et) - 6px);display:flex;gap:34px}
@@ -177,8 +180,7 @@ body[data-state=playing] .topbar{color:var(--figure);transition:color .8s}
 .figures .tracks{margin:6px 0 5px}
 .figures small{display:block;font-weight:500;line-height:18px;white-space:nowrap}
 .score-panel{min-width:132px}
-.chain-meter+small{margin-top:0}
-.chain-meter[hidden]+small{margin-top:8px}
+.score-panel.full :is(#combo,.tracks,small){color:var(--full)}
 
 .hud-centre{position:absolute;left:50%;top:calc(var(--et) - 6px);display:grid;justify-items:center;gap:8px;width:min(350px,calc(100% - 24px));transform:translateX(-50%)}
 .plate{padding:8px 15px;border-radius:5px;background:var(--plate);color:var(--on-plate);font-weight:600;text-align:center;text-wrap:balance}
@@ -265,14 +267,30 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .pause-board .board-body{overflow:visible}
 .pause-board h2{font-size:48px;font-weight:700}
 .pause-board .signs{margin:26px 0 0 calc(var(--hang)*-1)}
-.pause-board .links{flex-direction:column;align-items:flex-start;margin:14px 0 0 calc(var(--gauge) + 14px)}
+.pause-board .links{gap:0 20px;margin:10px 0 0 calc(var(--gauge) + 14px)}
+
 .sign.back{width:78%}
 #restart{width:88%}
+
+/* Three goals at a time, and how far along they are. */
+.goals{margin:18px 0 0 calc(var(--gauge) + 14px);padding-top:14px;box-shadow:inset 0 1px var(--hair)}
+.board .goals h3{margin:0 0 4px}
+.goals h3 small{margin-left:auto;color:var(--soft);font-size:16px;font-weight:400}
+.goals .badge{width:26px;height:26px}
+.goals .badge svg{width:17px;height:17px}
+.goals li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;min-height:34px;padding:5px 0;line-height:1.25}
+.goals li small{color:var(--soft);white-space:nowrap}
+.goals li .stroke{width:20px;height:20px;color:#6fd397;stroke-width:3}
+.goals li.done span{color:var(--soft)}
+.goals li .flag{grid-area:1/2;background:#25a05a}
+.goals li:has(.flag) span{color:var(--snow)}
+.goals li:has(.flag) .stroke{display:none}
+.goals .tracks{grid-column:1/-1;height:5px;background:linear-gradient(var(--hair) 0 1.5px,transparent 0 3.5px,var(--hair) 0)}
+.goals .tracks i{background:linear-gradient(currentColor 0 1.5px,transparent 0 3.5px,currentColor 0)}
 
 /* The day ticket: the figures, and the line that made them running down into the post. */
 .result-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:34px}
 .result-head h2{display:flex;align-items:center;gap:10px;font-size:22px}
-.result-head h2 svg{width:20px;height:20px}
 .flag{padding:4px 10px 5px;border-radius:4px;background:var(--red);color:#fff;font-weight:600;line-height:1.2}
 .flag:empty{display:none}
 .result-medal{width:52px;height:52px;margin:-8px 0 -8px auto}
@@ -286,6 +304,16 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .result-board .board-note{margin-top:12px}
 .trail-map{height:196px;margin-top:14px}
 .trail-map svg{width:100%;height:100%;overflow:visible;stroke-linejoin:round;stroke-linecap:butt}
+.trail-map path{stroke-dasharray:1 2;animation:lay 1.7s cubic-bezier(.45,.05,.35,1) .3s both}
+.trail-map .snow{stroke:var(--snow)}
+.trail-map .gap{stroke:var(--pine)}
+.trail-map .mark{animation:mark .3s 1.8s both}
+.trail-map circle{fill:var(--red);stroke:var(--pine);stroke-width:3}
+.trail-map .cabin circle{fill:var(--snow)}
+.trail-map .cabin{color:var(--ink)}
+.trail-map .trick circle{fill:var(--orange)}
+.trail-map .trick{color:var(--ink)}
+@keyframes mark{from{opacity:0}}
 .result-board .signs{margin:0 0 0 calc(var(--hang)*-1)}
 .result-board .signs.post:before{top:-1px}
 .result-board .links{margin:10px 0 0 calc(var(--gauge) + 14px)}
@@ -314,7 +342,7 @@ body:is([data-state=paused],[data-state=results],[data-state=settings],[data-sta
 .row.range{display:grid;grid-template-columns:112px 1fr 46px}
 .row output{text-align:right;color:var(--soft)}
 .settings-board .board-note{margin-top:18px;font-size:14px}
-select{appearance:none;-webkit-appearance:none;min-width:0;max-width:62%;height:40px;margin:3px 0;padding:0 36px 0 13px;border:0;border-radius:5px;font-weight:500;text-overflow:ellipsis;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f5f8fa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.500 4.500-4.500'/%3E%3C/svg%3E") right 13px center no-repeat,#214347}
+select{appearance:none;-webkit-appearance:none;min-width:0;max-width:62%;height:40px;margin:3px 0;padding:0 36px 0 13px;border:0;border-radius:5px;font-weight:500;text-overflow:ellipsis;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f5f8fa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") right 13px center no-repeat,#214347}
 option{background:var(--pine);color:var(--snow)}
 @media(hover:hover){select:hover{background-color:#2b5358}}
 input[type=range]{--fill:50%;appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
@@ -415,7 +443,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .figure{justify-content:flex-end}
  .figure strong{font-size:26px}
  .figures .tracks,.figures small{display:none}
- .score-panel .chain-meter:not([hidden]) .tracks{display:block}
+ .score-panel .tracks{display:block}
  .topbar{top:calc(var(--et) + 66px);padding-top:0}
  body:is([data-state=home],[data-state=lodge]) .topbar{top:0;padding-top:calc(var(--et) - 6px)}
  .hud-centre{top:calc(var(--et) + 78px)}
@@ -476,8 +504,9 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .pause-board h2{font-size:34px}
  .pause-board .board-note{display:none}
  .pause-board .signs{margin-top:14px}
- .pause-board .links{flex-direction:row;gap:0 14px;margin-top:6px}
- .pause-board .links svg{display:none}
+ .pause-board .links{gap:0 16px;margin-top:4px}
+ .pause-board .board-body{display:flex;flex-direction:column}
+ .pause-board .goals{order:1;margin-top:6px}
  .result-stats .hero strong{font-size:52px}
  .trail-map{height:130px}
  .refuge .home-menu{width:min(340px,40cqw)}
