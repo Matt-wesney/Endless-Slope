@@ -34,14 +34,6 @@ function crags(s,palette,specs){
  });
 }
 
-// Snow heaped against the foot of them, running out below the ground.
-function heap(s,x,z,w,d,h){
- s.surface(16,5,(u,t)=>{
-  const a=u*Math.PI*2,r=t*1.5;
-  return {p:[x+w*r*Math.cos(a),h-(h+1.3)*ease(0,1.5,r)+.05*t*Math.sin(a*3+x),z+d*r*Math.sin(a)],out:[0,1,0],c:blend(snow,blueSnow,.25*t)};
- });
-}
-
 function serac(){
  const s=new Sculpt();
  // A transverse break in the ice, splitting the tilted upper slab into
@@ -57,8 +49,6 @@ function serac(){
   [1.64,1.33,1.09,.98,2.08,.27,.39,11],
   [3.03,1.10,.83,.91,3.23,.35,-.45,6]
  ]);
- heap(s,-1.83,1.72,1.85,1.0,.72);
- heap(s,2.54,1.86,1.7,.9,.40);
  return s.finish();
 }
 
@@ -84,7 +74,11 @@ function buttress(){
   paint:(p,t,a)=>blend(ice[2],glaze,.55+.30*Math.cos(a*2)-.2*t)
  });
  s.ball([.17,6.08,.70],[1.66,.36,.86],snow,{around:18,up:6,warp:([u,v,t],p)=>[u,v+.10*p[0]+.05*Math.sin(4*p[2]+u*2),t],paint:(p,n)=>blend(blueSnow,snow,.35+.74*n[1])});
- heap(s,.19,1.9,2.1,1.15,.5);
+ // Broken ice lies buried where it lands.
+ s.surface(16,5,(u,t)=>{
+  const a=u*Math.PI*2,r=t*1.5;
+  return {p:[.19+1.8*r*Math.cos(a),.34-1.64*ease(0,1.5,r)+.05*t*Math.sin(a*3),1.95+1.1*r*Math.sin(a)],out:[0,1,0],c:snow};
+ });
  return s.finish();
 }
 

@@ -47,7 +47,7 @@ sheet('slide',['logslide0g3','rail0g3'],{metres:26,spacing:8,tall:3});
 sheet('kicker',['kicker0g3','kicker1g3'],{metres:26,spacing:10,tall:4.4});
 sheet('cabins',['cabin0','rest0','rest1','wayboard0'],{metres:30,spacing:7.4,tall:6});
 sheet('resort',['liftTower0','chalet0','chalet1','bellTower0'],{metres:46,spacing:11.5,tall:15});
-sheet('peaks',['serac0','buttress0'],{metres:33,spacing:13,tall:10,yaw:.3});
+sheet('peaks',['serac0','buttress0'],{metres:33,spacing:13,tall:10,yaw:.3,flag:-2});
 // The same tree at every level of detail, at the size it is seen.
 for(const v of [0,1,2,3,4,5])add('handover-'+v,{kind:'sheet',keys:['tree'+v,'treeMid'+v,'treeLOD'+v,'treeVista'+v]});
 for(const camera of ['classic','alpine']){
