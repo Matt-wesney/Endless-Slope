@@ -25,7 +25,7 @@ const audit=()=>{
   // Letters stay on the wood: a name keeps clear of both ends of its plank.
   if(e.matches('.plank,.ride-sign')){const end=b.height*(e.matches('.plank')?.22:.12),n=[...e.querySelectorAll('.name,kbd,svg')].filter(seen).map(box);for(const q of n)if(q.left<b.left+end||q.right>b.right-end)faults.push('off the plank: '+name(e)+' by '+Math.round(Math.max(b.left+end-q.left,q.right-b.right+end)))}
  }
- const parts=items.filter(e=>e.matches('button,.slab,.sheet,.logo,.trick-card,.keys,.trail-map,.rail,.pennant,.result-stats>div,.walk-bottom>*,.colophon,.tag,.compass>div'));
+ const parts=items.filter(e=>e.matches('button,.slab,.sheet,.logo,.trick-card,.keys,.trail-map,.rail,.pennant,.result-stats>div,.walk-bottom>*,.colophon,.tag,.steps>div'));
  for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){const a=parts[i],b=parts[j];if(a.contains(b)||b.contains(a)||a.matches('.trail-sign .tag,.ride-sign .tag')||b.matches('.trail-sign .tag,.ride-sign .tag')||a.matches('.sheet')!==b.matches('.sheet')&&a.closest('.results')&&!(a.matches('.trail-map')||b.matches('.trail-map')))continue;const p=box(a),q=box(b),w=Math.min(p.right,q.right)-Math.max(p.left,q.left),h=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(w>3&&h>3)faults.push('overlap: '+name(a)+' and '+name(b)+' '+Math.round(w)+'x'+Math.round(h))}
  if(document.documentElement.scrollWidth>innerWidth)faults.push('page scrolls sideways');
  return faults;
@@ -73,7 +73,13 @@ async function icons(){
  await page.evaluate(async()=>{await document.fonts.load('600 16px "National Park"');const ids=[...document.querySelectorAll('.sprite symbol')].map(s=>s.id);document.body.innerHTML=document.querySelector('.sprite').outerHTML+'<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;padding:16px;background:#b9814d;color:#2a0c04;height:470px;align-content:start">'+ids.map(id=>'<div style="display:flex;align-items:end;gap:8px"><svg style="width:72px;height:72px"><use href="#'+id+'"/></svg><svg><use href="#'+id+'"/></svg></div>').join('')+'</div>'});
  await page.screenshot({path:out+'/icons.png'});await page.close();
 }
-const jobs=[];if(!only.length||only.includes('desktop'))jobs.push(['icons',icons]);for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);
+// The app's own icon in every file it ships in, on a light and a dark surface, at the sizes it is really seen.
+async function appIcons(scale){
+ const page=await browser.newPage({viewport:{width:1240,height:860},deviceScaleFactor:scale});await page.goto(url);
+ await page.evaluate(()=>{const row=(src,sizes,round='')=>'<div style="display:flex;gap:22px;align-items:center;height:200px;padding:0 20px">'+sizes.map(s=>'<img src="'+src+'" width='+s+' height='+s+' style="'+round+'">').join('')+'</div>',set=row('/favicon.svg',[180,64,48,32,24,16])+row('/favicon.ico',[64,48,32,24,16])+row('/assets/icons/icon-512.png',[180,96])+'<div style="display:flex">'+row('/assets/icons/maskable-512.png',[150],'border-radius:50%')+row('/assets/icons/apple-touch-icon.png',[150],'border-radius:34px')+'</div>';document.head.innerHTML='';document.body.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr"><div style="background:#f3f3f3">'+set+'</div><div style="background:#202124">'+set+'</div></div>';document.body.style.cssText='margin:0;overflow:hidden;position:static'});
+ await page.waitForLoadState('networkidle');await page.screenshot({path:out+'/app-icons-'+scale+'x.png'});await page.close();
+}
+const jobs=[];if(!only.length||only.includes('desktop'))jobs.push(['icons',icons],['app icons',()=>appIcons(1)],['app icons',()=>appIcons(2)]);for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);
 const workers=Array.from({length:6},async()=>{while(jobs.length){const [name,run]=jobs.shift();try{await run()}catch(e){report.push('FLOW '+name+': '+String(e.message).split('\n').slice(0,24).join(' | '))}}});await Promise.all(workers);
 // Phones side by side, so one picture shows a whole flow.
 const sheet=await browser.newPage();

@@ -355,8 +355,8 @@ body[data-hands=touch][data-state=playing]:not(.steady-display) :is(.top-actions
 body[data-hands=touch][data-state=playing]:not(.steady-display).peek-info :is(.distance-panel,.score-panel,.park-guide),body[data-hands=touch][data-state=playing]:not(.steady-display).peek-all .top-actions,body[data-hands=touch][data-state=playing]:not(.steady-display) .park-guide.feature-near{opacity:1;translate:0;transition:translate .6s var(--drop),opacity .12s}
 body[data-hands=touch][data-state=playing]:not(.steady-display).peek-all :is(.top-actions,.top-actions *){pointer-events:auto}
 /* Instructions speak to the hands that were used last. */
-body[data-hands=touch] :is(.keys,.lodge-prompt kbd,#walk-action kbd,#walk-view kbd,.for-keys,.key-compass),body[data-hands=keys] :is(.for-touch,.touch-compass,.play-hint){display:none!important}
-.buttons .gesture-compass,body:not(.buttons) .button-compass{display:none!important}
+body[data-hands=touch] :is(.keys,.lodge-prompt kbd,#walk-action kbd,#walk-view kbd,.for-keys,.key-steps),body[data-hands=keys] :is(.for-touch,.touch-steps,.play-hint){display:none!important}
+.buttons .gesture-steps,body:not(.buttons) .button-steps{display:none!important}
 @media not all and (any-pointer:coarse){.touch-only{display:none!important}}
 
 /* Paused: the ladder again, let down in front of the mountain, and the goals on a sheet of paper beside it. */
@@ -542,24 +542,25 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 /* How to play: one big sheet of paper, nailed up. */
 .poster{position:absolute;z-index:6;left:calc(var(--el) + 6px);top:26px;bottom:22px;display:flex;flex-direction:column;width:min(600px,calc(100% - 40px));isolation:isolate;color:var(--ink);font-weight:550;pointer-events:auto;rotate:-.35deg;animation:lower .5s var(--drop) both}
 .poster:before{content:"";position:absolute;z-index:-1;inset:-6px;border:24px solid transparent;border-image:url("./assets/ui/paper.webp") 48 fill/24px;filter:var(--hour) brightness(var(--lift)) var(--cast)}
-.poster:after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - 16px),rgb(110 66 28/.13) calc(50% - 1px),rgb(255 250 232/.4) calc(50% + 1px),transparent calc(50% + 12px)),linear-gradient(transparent calc(33% - 14px),rgb(110 66 28/.12) calc(33% - 1px),rgb(255 250 232/.38) calc(33% + 1px),transparent calc(33% + 11px)),linear-gradient(transparent calc(67% - 14px),rgb(110 66 28/.12) calc(67% - 1px),rgb(255 250 232/.38) calc(67% + 1px),transparent calc(67% + 11px)),radial-gradient(130% 120% at 72% 30%,rgb(255 246 220/.22),rgb(96 48 16/.26))}
+.poster:after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - 16px),rgb(110 66 28/.13) calc(50% - 1px),rgb(255 250 232/.4) calc(50% + 1px),transparent calc(50% + 12px)),linear-gradient(transparent calc(33% - 14px),rgb(110 66 28/.12) calc(33% - 1px),rgb(255 250 232/.38) calc(33% + 1px),transparent calc(33% + 11px)),linear-gradient(transparent calc(67% - 14px),rgb(110 66 28/.12) calc(67% - 1px),rgb(255 250 232/.38) calc(67% + 1px),transparent calc(67% + 11px)),radial-gradient(130% 120% at 72% 30%,rgb(255 246 220/.22),rgb(96 48 16/.26))}
 .poster-head{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;padding:22px 26px 6px 40px}
+.poster-head .disc,.poster-foot .plank{position:relative;z-index:2}
 .poster-head h2{color:var(--pencil);font:400 40px/1 var(--sign)}
 .poster-body{flex:1 1 auto;min-height:0;padding:4px 34px 18px 40px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgb(43 42 53/.4) transparent}
 .poster-foot{flex-shrink:0;padding:8px 40px max(24px,env(safe-area-inset-bottom))}
 .poster-foot .plank{width:100%}
 .poster h3{margin:22px 0 9px;color:var(--pencil);font:400 25px/1.1 var(--sign)}
 .lead{font-size:18px;font-weight:650;line-height:1.36;text-wrap:pretty}
-.compass{display:grid;grid-template:". up ." "left down right" "tap tap tap"/1fr 1fr 1fr;gap:12px 6px;margin:20px 0 4px;font-weight:700;text-align:center}
-.compass>div{display:grid;justify-items:center;align-content:start;gap:8px;line-height:1.2}
-.compass kbd{--k:50px}
-.compass kbd.wide{min-width:min(230px,100%);font-size:21px}
-.compass svg{width:34px;height:34px}
-.up{grid-area:up}.left{grid-area:left}.right{grid-area:right}.down{grid-area:down}.tap{grid-area:tap}.thumb{grid-area:thumb}
-.gesture-compass{grid-template:"up up up" "left thumb right" "down down down" "tap tap tap"/1fr 92px 1fr;align-items:center}
-.gesture-compass .up svg{transform:scaleY(-1)}
-.thumb i{width:80px;height:80px;background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) drop-shadow(0 3px 3px rgb(23 2 0/.4))}
-.button-compass{grid-template:none;grid-template-columns:repeat(5,1fr)}
+/* The ski-school picture: one rider, five moments along one line, and beside each the key that does it. */
+.lesson{position:relative;isolation:isolate;aspect-ratio:592/512;margin:-2px -30px 8px -36px;font-weight:750;line-height:1.12;text-align:center}
+.lesson:before{content:"";position:absolute;z-index:-1;inset:0;background:url("./assets/ui/lesson.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift))}
+.steps>div{position:absolute;left:var(--x);top:var(--y);display:grid;justify-items:center;gap:5px;width:max-content;max-width:var(--room,9em);translate:-50% -50%;text-shadow:0 0 3px #fff8ee,0 0 8px #fff8ee}
+.steps .tuck{--x:79.5%;--y:17%}.steps .left{--x:54%;--y:38.6%}.steps .right{--x:48%;--y:61.6%}.steps .jump{--x:84.5%;--y:63%}.steps .brake{--x:15.5%;--y:85.6%}
+.steps kbd{--k:44px;text-shadow:inherit}
+.steps kbd.wide{min-width:112px;font-size:20px}
+.steps i{display:grid;place-items:center;width:44px;height:44px;background:url("./assets/ui/slice.webp") center/100% 100%;filter:var(--hour) brightness(var(--lift)) drop-shadow(0 2px 2px rgb(23 2 0/.4))}
+.steps svg{width:24px;height:24px;color:#2a0c04}
+.gesture-steps .tuck svg{transform:scaleY(-1)}
 .rules{display:grid;gap:12px}
 .rules li,.moves li{display:flex;gap:14px;align-items:flex-start}
 .rules svg,.moves svg{width:28px;height:28px}
@@ -719,6 +720,15 @@ input[type=range]:disabled{opacity:.4;cursor:default}
  .poster-foot{padding:6px 26px max(18px,env(safe-area-inset-bottom))}
 }
 @keyframes rise-rack{from{transform:translateY(100%)}}
+/* On a narrow sheet the same lesson is printed upright. */
+@container (max-width:500px){
+ .lesson{aspect-ratio:364/458;margin:0 -19px 8px -23px;font-size:14.5px}
+ .lesson:before{background-image:url("./assets/ui/lesson-tall.webp")}
+ .steps>div{gap:3px}
+ .steps .tuck{--x:83%;--y:13.6%;--room:6em}.steps .left{--x:49%;--y:31.6%}.steps .right{--x:49%;--y:52.6%}.steps .jump{--x:89%;--y:56%;--room:4.6em}.steps .brake{--x:70%;--y:92%}
+ .steps kbd{--k:36px}.steps kbd.wide{min-width:76px;font-size:16px}
+ .steps i{width:36px;height:36px}.steps svg{width:20px;height:20px}
+}
 @media(max-aspect-ratio:11/10){
  body:is([data-state=home],[data-state=lodge]) .shade{background:linear-gradient(0deg,rgb(var(--fall)/.86) 12%,rgb(var(--fall)/.5) 38%,rgb(var(--fall)/0) 56%),linear-gradient(rgb(var(--fall)/.6),rgb(var(--fall)/0) 24%)}
  body:is([data-state=settings],[data-state=help]) .shade{background:linear-gradient(0deg,rgb(var(--fall)/.7),rgb(var(--fall)/0) 70%)}
