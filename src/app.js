@@ -121,7 +121,9 @@ function resetRun(newMode,newWorld=true){if(run&&['playing','paused'].includes(s
  // Boards that lead back to the snow are painted as the trail they lead to.
  for(const id of ['resume','retry','lodge-leave','result-title'])$(id).dataset.trail=mode;
  $('result-title').querySelector('use').setAttribute('href','#t-'+mode);
- updateHUD()}
+ mark();updateHUD()}
+// Where the rider is, written on the canvas from the first moment of a run.
+function mark(){Object.assign(el.canvas.dataset,{x:run.x.toFixed(3),z:run.z.toFixed(2),air:run.air.toFixed(3),seed:run.seed})}
 function start(newMode=mode,keepDaily=false){if(newMode==='daily'&&!keepDaily)dailyDay=dailyKey();audio.unlock();audio.ui('start');
  // Riding the park again keeps the same course, so a line can be learned.
  resetRun(newMode,!(newMode==='park'&&keepDaily&&mode==='park'));peekInfo=peekAll=0;peek(true,4200);el.hud.classList.remove('settled');
@@ -159,8 +161,9 @@ const RESULT_LABELS={distance:['Distance','Score'],score:['Score','Best trick'],
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 // What a run has earned is kept however it ends: at a finish, at a crash, on the pause board or with the tab.
 // It is always reckoned from what was held when the run began, so doing it twice changes nothing.
+// The park's journal counts rides: one given up before its first trick is not a ride.
 let held={goals,record,parkBest,daily:null,journal:null};
-function bank(){
+function bank(ended=false){
  const won={best:false,learned:[],completed:[],promoted:false};if(!(run.distance>0))return won;
  const distance=Math.round(run.distance),score=Math.round(run.score);recall();
  if(mode==='endless'){won.best=distance>held.record;if(distance>record){record=distance;write('endless-slope.best',record)}}
@@ -169,7 +172,7 @@ function bank(){
   dailyRecords=challengeRecord(dailyRecords,dailyDay,result).records;write('endless-slope.daily',dailyRecords);
  }else if(mode==='park'){
   won.best=score>held.parkBest;if(score>parkBest){parkBest=score;write('endless-slope.park',parkBest)}
-  held.journal??=parkJournal;const session=recordParkSession(held.journal,run);won.learned=session.newGoals;parkJournal=session.journal;write('endless-slope.park-journal',parkJournal);
+  if(ended||score>0){held.journal??=parkJournal;const session=recordParkSession(held.journal,run);won.learned=session.newGoals;parkJournal=session.journal;write('endless-slope.park-journal',parkJournal)}
  }
  if(mode!=='zen'){const settled=settleGoals(held.goals,run);won.completed=settled.completed;won.promoted=settled.promoted;goals=loadGoals({done:[...goals.done,...settled.book.done]});write('endless-slope.goals',goals)}
  return won;
@@ -180,7 +183,7 @@ function finish(){
  // The readouts are brought up to date first, with the goals as this run leaves them: a finished set makes
  // way for the next as soon as the run is settled.
  readouts();
- const distance=Math.round(run.distance),score=Math.round(run.score),park=mode==='park',medal=park?medalFor(run.score):null,list=goalList(),won=bank(),isRecord=won.best;
+ const distance=Math.round(run.distance),score=Math.round(run.score),park=mode==='park',medal=park?medalFor(run.score):null,list=goalList(),won=bank(true),isRecord=won.best;
  let note='';
  if(mode==='endless')note=!held.record?'That is the distance to beat.':isRecord?format(distance-held.record)+' m further than ever before.':format(held.record-distance)+' m short of your best, '+format(held.record)+' m.';
  else if(mode==='daily')note=isRecord?'Your best on this mountain. A new one opens at midnight UTC.':'Your best today is '+format(held.daily?.distance||0)+' m.';
@@ -642,7 +645,7 @@ function frame(now){if(shownError)return;try{
   lodgeNear=open;$('lodge-prompt').hidden=!open;lodgeDwell=open&&invited(open,run.speed)?lodgeDwell+dt:0;
   if(lodgeDwell>.3)enterLodge(open.cabin);
  }
- if(state==='playing'){trail.sample(run);$('play-hint').hidden=run.time>8||toastUntil>now||run.recovery>0||!!lodgeNear;el.canvas.dataset.x=run.x.toFixed(3);el.canvas.dataset.z=run.z.toFixed(2);el.canvas.dataset.air=run.air.toFixed(3);el.canvas.dataset.seed=String(run.seed);if(run.recovery>0)$('toast').classList.remove('visible')}
+ if(state==='playing'){trail.sample(run);$('play-hint').hidden=run.time>8||toastUntil>now||run.recovery>0||!!lodgeNear;mark();if(run.recovery>0)$('toast').classList.remove('visible')}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0}
  if(regionUntil&&(now>regionUntil||run.recovery>0||!$('trick-card').hidden)){$('region-sign').classList.remove('visible');regionUntil=0}
  fitInterface();syncPeek(now);light(now);

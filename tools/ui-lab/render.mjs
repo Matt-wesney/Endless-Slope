@@ -10,7 +10,7 @@ const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.u
  try{const data=await readFile(join(root,p));s.writeHead(200,{'Content-Type':MIME[extname(p)]||'application/octet-stream'});s.end(data)}catch{s.writeHead(404);s.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({channel:'chrome'}),only=(process.env.ONLY||'').split(',').filter(Boolean),report=[],shots=[];
-const VIEWS=[['desktop',1280,800],['compact',1000,650],['wide',1920,1080],['tablet',600,800,1],['phone',390,844,1],['mini',320,568,1],['landscape',844,390,1],['small',761,600],['tiny',640,480],['low',1280,560],['se',667,375,1]];
+const VIEWS=[['desktop',1280,800],['compact',1000,650],['wide',1920,1080],['tablet',600,800,1],['phone',390,844,1],['mini',320,568,1],['se-up',375,667,1],['landscape',844,390,1],['small',761,600],['tiny',640,480],['low',1280,560],['se',667,375,1]];
 // Layout faults a glance can miss: things off the screen, clipped words, controls too small or on top of each other.
 const audit=()=>{
  const faults=[],W=innerWidth,H=innerHeight,name=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().split(/\s+/).join('.'):'')+' "'+(e.textContent||'').trim().replace(/\s+/g,' ').slice(0,24)+'"';
@@ -28,6 +28,7 @@ const audit=()=>{
  const parts=items.filter(e=>e.matches('button,.slab,.sheet,.logo,.trick-card,.keys,.trail-map,.rail,.pennant,.result-stats>div,.walk-bottom>*,.colophon,.tag,.steps>div'));
  for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){const a=parts[i],b=parts[j];if(a.contains(b)||b.contains(a)||a.matches('.trail-sign .tag,.ride-sign .tag')||b.matches('.trail-sign .tag,.ride-sign .tag')||a.matches('.sheet')!==b.matches('.sheet')&&a.closest('.results')&&!(a.matches('.trail-map')||b.matches('.trail-map')))continue;const p=box(a),q=box(b),w=Math.min(p.right,q.right)-Math.max(p.left,q.left),h=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(w>3&&h>3)faults.push('overlap: '+name(a)+' and '+name(b)+' '+Math.round(w)+'x'+Math.round(h))}
  if(document.documentElement.scrollWidth>innerWidth)faults.push('page scrolls sideways');
+ if(document.body.dataset.state==='playing'&&window.__rider){const r=window.__rider;for(const e of items)if(e.closest('.hud,.topbar')&&e.matches('.slab,.trick-card,.keys,.toast,.recovery-banner,.play-hint,button,.resolve-pip,.tag')){const b=box(e),w=Math.min(b.right,r[2])-Math.max(b.left,r[0]),h=Math.min(b.bottom,r[3])-Math.max(b.top,r[1]);if(w>1&&h>1)faults.push('COVERS THE RIDER: '+name(e)+' by '+Math.round(h)+' of '+Math.round(r[3]-r[1])+' (ends '+Math.round(b.bottom)+', head '+Math.round(r[1])+')')}}
  return faults;
 };
 async function open([view,width,height,touch],store={},settings={}){
@@ -61,6 +62,8 @@ const flows={
   await p.locator('#results').evaluate(e=>e.scrollTop=9999);await p.shot('results-end');await p.act('#result-home');await p.act('#zen');await p.pass(300);await p.ride(310);await p.stop();await p.pass(200);await p.act('#end-run');await p.pass(300);await p.shot('results-short',2400);await p.done()},
  async park(v){const p=await open(v,best,{timeOfDay:'day'});await p.ready();await p.act('#park');await p.pass(1500);await p.shot('park',700);
   await p.pose({time:22,z:640,score:5200,chain:2.5,chainTime:7,speed:19,grind:{type:'rail',x:0,z:640,rot:0,grade:.16},railBalance:.4,railStyle:'Boardslide',trickPreview:{name:'Switch 180 on · Boardslide',points:930,landing:'clean'}});await p.shot('park-rail');
+  await p.pose({grind:null,air:3,speed:20,trickPreview:{name:'Switch frontside 720 · Backflip · Melon',points:2310,landing:'clean'}});await p.shot('park-air');
+  await p.pose({air:0,trickPreview:null,time:24,lastTrick:2310,lastTrickName:'Switch frontside 720 · Backflip · Melon',lastTrickDetail:{name:'Switch frontside 720 · Backflip · Melon',points:2310,quality:'stomped',variety:1.1,takeoff:'perfect'}},['trick']);await p.shot('park-landed');
   await p.pose({grind:null,trickPreview:null});await p.ride(1500);await p.pose({score:9400,bestTrick:2310,bestTrickName:'Switch frontside 720 · Backflip · Melon',tricks:11,bails:1,bestChain:3,topSpeed:24});await p.stop();await p.pass(200);await p.act('#end-run');await p.pass(300);await p.shot('park-results',2400);await p.locator('#results').evaluate(e=>e.scrollTop=9999);await p.shot('park-results-end');await p.done()},
  async daily(v){const p=await open(v,{},{timeOfDay:'day'});await p.ready();await p.act('#daily');await p.pass(1200);await p.pose({time:30,z:900,distance:930,speed:24,score:4100,combo:3.1,flow:.7,lives:1,cleanDistance:200});await p.pass(4000);await p.pose({lastFlag:200,line:9},['collect']);await p.shot('ride-day',120);
   await p.evaluate(async()=>{const {doorOf}=await import('/src/lodge.js'),r=window.__run;r.world.ensure(20);const c=[...r.world.chunks.values()].flatMap(c=>c.items).find(o=>o.type==='cabin'),d=doorOf(c);r.x=d.x;r.z=d.z+1.2;r.speed=12});await p.pass(150);await p.shot('door');

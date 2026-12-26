@@ -21,7 +21,7 @@ No account, no install, no runtime libraries. Plays offline.
 </tr>
 <tr>
 <td width="50%"><img src="docs/readme/results.webp" alt="The notice board at the end of a run, with the rider's own line drawn on a painted piste map"></td>
-<td width="50%"><img src="docs/readme/lodge-cutaway.png" alt="The lodge, its reading nook and the snowy path to the bridge"></td>
+<td width="50%"><img src="docs/readme/lodge-cutaway.webp" alt="The lodge from above at nightfall, lit by the fire, among snow-laden firs beside the creek"></td>
 </tr>
 </table>
 
@@ -225,7 +225,7 @@ The living mountain includes five blended regions, procedural conifers, clearing
 
 - **Interface.** Everything you press or read is now something the lodge could have made. Painted boards on ropes lead to the snow, pine planks do the rest, and two snowy boards hold the figures over the ride. Three lanterns are your chances, and a fall blows one out. A run ends at a notice board with your line drawn on a painted piste map. How to play is a ski-school poster that shows every move along one line, and the app has a new icon carved in the same workshop. The colours come from frames of the game, and outside the wood takes the light of the hour. Settings, photo mode and goals are on the pause board. Every screen has its own layout for wide, tall and small windows.
 - **Riding.** Turns store energy and pay it back when you change edges. Flow multiplies the score in Endless, Daily and Zen. Flags are worth more in a row, close passes pay by how close they were, and wind lips and fallen logs bring tricks to every mode. Endless and Daily now have trees, boulders and trunks in the lane, laid out in pieces with a way through each. Ten rated sets of goals carry over from run to run.
-- **Picture.** The mountain is drawn sharp, at the resolution of the screen. Snow, ice, granite, tracks, spray, sky and all ten lights of the day are redone, and so are the forest, the cabins and the cable cars. Finn and Mira have new legs, boots and bindings, and in a grab the hand closes on the edge of the board or ski.
+- **Picture.** The mountain is drawn sharp, at the resolution of the screen. Snow, ice, granite, tracks, spray, sky and all ten lights of the day are redone, and so are the forest, the cabins, the cable cars and the wood around the lodge. Finn and Mira have new legs, boots and bindings, and in a grab the hand closes on the edge of the board or ski.
 - The old pixel picture is a choice in the settings. Records and settings from earlier versions are kept.
 
 **0.16.0** adds 54 Sound recordings and variations to the effects mix. Ski runners and snowboard rumble respond to edge pressure. Passing obstacles pan to the side of the rider, lift cables grow louder near crossings, and local weather changes the wind and snowfall. The lodge has footsteps, gear, cocoa and cat sounds. Use the effects slider to adjust these layers independently of the score.
