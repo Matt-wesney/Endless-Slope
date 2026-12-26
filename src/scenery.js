@@ -245,11 +245,11 @@ export function boulder(variant,lod=false,{steep=false}={}){
  }));
  settled(s,fall,()=>s.surface(lod?6:18,lod?2:3,(u,t,i,j)=>{
   const e=u*2-1,a=e*2+.3*Math.sin(v*2.3+1),x=Math.sin(a),z=-Math.cos(a),swell=Math.cos(e*Math.PI/2)**2*(1+.16*Math.sin(a*3+v*2.1)),low=r=>ground(x*r,z*r);
-  // It lies across a crevice, not into it.
-  const base=[-.3,-.15,0,.15,.3].map(k=>edge(a+k,low(.8))).reduce((m,r)=>Math.max(m,r)),wide=.34*swell,high=.42*swell;
-  if(!j){const y=low(base)+high;return {p:[x*(edge(a,y)-.05),y,z*(edge(a,y)-.05)],out:[0,1,0],c:DRIFT}}
+  // It lies across a crevice, not into it, and its two ends sink away beside the stone.
+  const near=k=>edge(a+k*ease(0,.3,swell),low(.8)),base=Math.max(near(-.3),near(-.15),near(0),near(.15),near(.3)),wide=.34*swell,high=.42*swell-.34*ease(.20,.02,swell);
+  if(!j){const y=low(base)+high,r=edge(a,y)-.05;return {p:[x*r,y,z*r],out:[0,1,0],c:DRIFT}}
   const [far,up]=(lod?[[.6,.14],[1.7,0]]:[[.32,.36],[1,0],[1.9,0]])[j-1],r=base-.04+(wide+.04)*far;
-  return {p:[x*r,low(r)+high*up-(j===(lod?2:3)?.28:0),z*r],out:[0,1,0],c:DRIFT};
+  return {p:[x*r,low(r)+(high>0?high*up:high)-(j===(lod?2:3)?.28:0),z*r],out:[0,1,0],c:DRIFT};
  },{wrap:false}),(x,y,z)=>ease(0,.30,y-ground(x,z)));
  return s.finish();
 }
