@@ -421,8 +421,8 @@ void main(){
   albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm*(1.0-vFur));
   albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),(grey-granite)*(1.0-vFur));
   // Snow in the tone of the ground keeps to it, whatever tint the model was dealt.
-  float cast=tint.r/max(tint.b,.01);
-  albedo*=mix(1.0,pow(.955/max(brightest,.01),1.45),snow*smoothstep(.972,.980,cast)*(1.0-smoothstep(.990,.998,cast)));
+  float hue=tint.r/max(tint.b,.01);
+  albedo*=mix(1.0,pow(.955/max(brightest,.01),1.45),snow*smoothstep(.972,.980,hue)*(1.0-smoothstep(.990,.998,hue)));
   if(granite>.01){
    // Broken granite is pale: warm in the sun, blue where it faces away, and open there too, for the
    // bright snow all round lights it from below. Frost has mottled it, meltwater has run down its
