@@ -1,40 +1,31 @@
 import http from 'node:http';
-import {readFile,mkdir,writeFile,copyFile} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {extname,join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 const root=resolve('.'),MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.webmanifest':'application/manifest+json','.ico':'image/x-icon'};
-const out='artifacts/ui-lab';await mkdir(out+'/assets',{recursive:true});await mkdir('assets/ui',{recursive:true});
+const out='artifacts/ui-lab';await mkdir(out,{recursive:true});
 const stage=await readFile('tools/ui-lab/stage.js');
 const server=http.createServer(async(q,s)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p==='/')p='/index.html';
  if(p==='/src/renderer.js'){s.writeHead(200,{'Content-Type':MIME['.js']});s.end(stage);return}
  try{const data=await readFile(join(root,p));s.writeHead(200,{'Content-Type':MIME[extname(p)]||'application/octet-stream'});s.end(data)}catch{s.writeHead(404);s.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({channel:'chrome'}),only=(process.env.ONLY||'').split(',').filter(Boolean),report=[],shots=[];
-// Shipped assets made here: the typeface, its licence and the two portraits.
-const font='node_modules/@fontsource-variable/signika/';
-await copyFile(font+'files/signika-latin-wght-normal.woff2','assets/ui/signika.woff2');await copyFile(font+'LICENSE','assets/ui/signika-license.txt');
-{const page=await browser.newPage();await page.goto(url+'docs/readme/rider.png');
- for(const [name,file,x,y,size] of [['finn','rider',556,222,180],['mira','female-rider',556,222,180]]){
-  const data=await page.evaluate(async([src,x,y,size])=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(i,x,y,size,size,0,0,128,128);return c.toDataURL('image/webp',.88)},['/docs/readme/'+file+'.png',x,y,size]);
-  await writeFile('assets/ui/'+name+'.webp',Buffer.from(data.split(',')[1],'base64'));
- }
- await page.close();for(const f of ['signika.woff2','signika-license.txt','finn.webp','mira.webp'])await copyFile('assets/ui/'+f,out+'/assets/'+f)}
-
 const VIEWS=[['desktop',1280,800],['compact',1000,650],['wide',1920,1080],['tablet',600,800,1],['phone',390,844,1],['mini',320,568,1],['landscape',844,390,1],['small',761,600],['tiny',640,480],['low',1280,560],['se',667,375,1]];
 // Layout faults a glance can miss: things off the screen, clipped words, controls too small or on top of each other.
 const audit=()=>{
  const faults=[],W=innerWidth,H=innerHeight,name=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).trim().split(/\s+/).join('.'):'')+' "'+(e.textContent||'').trim().slice(0,24)+'"';
  const seen=e=>{if(!e.getClientRects().length||e.closest('.visually-hidden,[hidden]'))return false;for(let n=e;n&&n.id!=='ui';n=n.parentElement){const s=getComputedStyle(n);if(s.visibility==='hidden'||Number(s.opacity)<.05)return false}return true};
- const box=e=>e.getBoundingClientRect(),scroller=e=>e.closest('.scroll,.pause-board,.result-board'),items=[...document.querySelectorAll('#ui *')].filter(seen);
+ const box=e=>e.getBoundingClientRect(),scroller=e=>e.closest('.scroll'),items=[...document.querySelectorAll('#ui *')].filter(seen);
  for(const e of items){
   const b=box(e),own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()),inner=scroller(e);
   if((own||e.matches('button,select,input,kbd'))&&(b.left<-1||b.right>W+1||(!inner&&(b.top<-1||b.bottom>H+1))))faults.push('off screen: '+name(e)+' '+[b.left,b.top,b.right,b.bottom].map(Math.round));
   if(own&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&e.clientWidth)faults.push('clipped: '+name(e)+' '+e.scrollWidth+'>'+e.clientWidth);
   if(e.matches('button,select,summary')&&(b.height<39.5||b.width<39.5))faults.push('small: '+name(e)+' '+Math.round(b.width)+'x'+Math.round(b.height));
-  if(e.matches('.sign')){const n=e.querySelector('.name'),t=e.querySelector('.note'),last=t&&t.getClientRects().length&&t.textContent.trim()?t:n;if(last&&n){const lb=box(last),nb=box(n);if(lb.right>b.right-b.height*.5-6&&!e.matches('.back'))faults.push('runs into the point: '+name(e)+' by '+Math.round(lb.right-(b.right-b.height*.5-6)));if(last===t&&lb.left<nb.right+6)faults.push('name meets note: '+name(e))}}
+  // Letters stay on the wood: a name keeps clear of both ends of its plank.
+  if(e.matches('.plank,.ride-sign')){const end=b.height*(e.matches('.plank')?.22:.12),n=[...e.querySelectorAll('.name,kbd,svg')].filter(seen).map(box);for(const q of n)if(q.left<b.left+end||q.right>b.right-end)faults.push('off the plank: '+name(e)+' by '+Math.round(Math.max(b.left+end-q.left,q.right-b.right+end)))}
  }
- const parts=items.filter(e=>e.matches('button,select,.distance-value,.hud-line,.figures>div,.hud-centre>*,.board,.logotype,.walk-bottom>*,.colophon'));
- for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){const a=parts[i],b=parts[j];if(a.contains(b)||b.contains(a)||a.closest('.board')!==b.closest('.board'))continue;const p=box(a),q=box(b),w=Math.min(p.right,q.right)-Math.max(p.left,q.left),h=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(w>3&&h>3)faults.push('overlap: '+name(a)+' and '+name(b)+' '+Math.round(w)+'x'+Math.round(h))}
+ const parts=items.filter(e=>e.matches('button,.slab,.sheet,.logo,.trick-card,.keys,.trail-map,.rail,.pennant,.result-stats>div,.walk-bottom>*,.colophon,.tag,.compass>div'));
+ for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){const a=parts[i],b=parts[j];if(a.contains(b)||b.contains(a)||a.matches('.trail-sign .tag,.ride-sign .tag')||b.matches('.trail-sign .tag,.ride-sign .tag')||a.matches('.sheet')!==b.matches('.sheet')&&a.closest('.results')&&!(a.matches('.trail-map')||b.matches('.trail-map')))continue;const p=box(a),q=box(b),w=Math.min(p.right,q.right)-Math.max(p.left,q.left),h=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(w>3&&h>3)faults.push('overlap: '+name(a)+' and '+name(b)+' '+Math.round(w)+'x'+Math.round(h))}
  if(document.documentElement.scrollWidth>innerWidth)faults.push('page scrolls sideways');
  return faults;
 };
@@ -44,7 +35,7 @@ async function open([view,width,height,touch],store={},settings={}){
  await context.addInitScript(([store,settings])=>{if(sessionStorage.lab)return;sessionStorage.lab=1;localStorage.setItem('endless-slope.settings',JSON.stringify({audio:false,cameraRevision:1,...settings}));for(const [k,v] of Object.entries(store))localStorage.setItem(k,JSON.stringify(v))},[store,settings]);
  await page.clock.install({time:new Date('2026-12-26T10:00:00Z')});
  page.touch=!!touch;page.view=view;
- page.shot=async(name,wait=420)=>{await page.waitForTimeout(wait);const faults=await page.evaluate(audit);for(const f of faults)report.push(view+' '+name+': '+f);const path=out+'/'+view+'-'+name+'.jpg';await page.screenshot({path,type:'jpeg',quality:90});shots.push([view,name,width,height])};
+ page.shot=async(name,wait=760)=>{await page.waitForTimeout(wait);const faults=await page.evaluate(audit);for(const f of faults)report.push(view+' '+name+': '+f);const path=out+'/'+view+'-'+name+'.jpg';await page.screenshot({path,type:'jpeg',quality:90});shots.push([view,name,width,height])};
  page.ready=async()=>{await page.goto(url+'?seed=1234');await page.waitForFunction(()=>document.body.dataset.ready==='true',null,{timeout:30000})};
  page.pass=ms=>page.clock.runFor(ms);
  // Hold the run still in a chosen moment, or carry it a long way down in a few seconds.
@@ -74,8 +65,8 @@ const flows={
  async touch(v){if(!v[3])return;const p=await open(v,best,{buttons:true,display:true});await p.ready();await p.click('#start');await p.pass(1200);await p.shot('buttons',900);await p.done()}
 };
 async function icons(){
- const page=await browser.newPage({viewport:{width:1180,height:400},deviceScaleFactor:1});await page.goto(url);
- await page.evaluate(async()=>{await document.fonts.load('600 16px Signika');const ids=[...document.querySelectorAll('.sprite symbol')].map(s=>s.id);document.body.innerHTML=document.querySelector('.sprite').outerHTML+'<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;padding:16px;background:#0f292c;height:400px;align-content:start">'+ids.map(id=>'<div style="display:flex;align-items:end;gap:8px;font-size:12px"><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'" style="width:72px;height:72px"><use href="#'+id+'"/></svg><svg class="'+(/^[tm]-/.test(id)?'trail':'')+'"><use href="#'+id+'"/></svg></div>').join('')+'</div>'});
+ const page=await browser.newPage({viewport:{width:1180,height:470},deviceScaleFactor:1});await page.goto(url);
+ await page.evaluate(async()=>{await document.fonts.load('600 16px "National Park"');const ids=[...document.querySelectorAll('.sprite symbol')].map(s=>s.id);document.body.innerHTML=document.querySelector('.sprite').outerHTML+'<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;padding:16px;background:#b9814d;color:#2a0c04;height:470px;align-content:start">'+ids.map(id=>'<div style="display:flex;align-items:end;gap:8px"><svg style="width:72px;height:72px"><use href="#'+id+'"/></svg><svg><use href="#'+id+'"/></svg></div>').join('')+'</div>'});
  await page.screenshot({path:out+'/icons.png'});await page.close();
 }
 const jobs=[];if(!only.length||only.includes('desktop'))jobs.push(['icons',icons]);for(const v of VIEWS)if(!only.length||only.includes(v[0]))for(const [name,flow] of Object.entries(flows))jobs.push([v[0]+'/'+name,()=>flow(v)]);
