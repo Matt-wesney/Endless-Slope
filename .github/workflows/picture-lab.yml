@@ -1,0 +1,31 @@
+# Temporary: renders review shots for the picture work. Removed before merge.
+name: Picture lab
+on:
+  push:
+    branches: [gfx/picture]
+permissions:
+  contents: read
+concurrency:
+  group: picture-lab
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1
+      - run: node tools/picture-lab.mjs
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.shard }}
+          path: artifacts/picture-lab/
+          if-no-files-found: ignore

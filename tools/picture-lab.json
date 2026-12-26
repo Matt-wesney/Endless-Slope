@@ -1,0 +1,13 @@
+{
+ "scenes":[
+  "(classic|alpine)-(pines|meadow|basin|granite|outskirts)-day",
+  "(classic|alpine)-pines-(golden|blue|night)",
+  "(classic|alpine)-snow-day",
+  "(classic|alpine)-auto-(dusk|moon|aurora)",
+  "(classic|alpine)-pines-day-2x",
+  "classic-mobile-day","alpine-mobile-night",
+  "classic-seq-day",
+  "(classic|alpine)-close-(carve|powder|skid)"
+ ],
+ "options":{}
+}
