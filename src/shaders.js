@@ -401,7 +401,7 @@ void main(){
    n=normalize(n-slope*lies*(1.0-smoothstep(.55,.95,depth))*.16*(1.0-smoothstep(.05,.14,pixel)));
    // Each stand has its own cast, from blue spruce to a warmer fir.
    float comb=noise(vec2(atan(vLocal.z,vLocal.x)*26.0,length(vLocal.xz)*5.0+vLocal.y*4.0))-.5;
-   vec3 needle=pow(mix(tint,vec3(.150,.236,.184),smoothstep(.05,.45,depth)),vec3(2.2))*(1.0-.35*smoothstep(.30,.5,depth))*(1.0-.40*under)*(1.0+comb*close*.8);
+   vec3 needle=pow(mix(tint,vec3(.170,.268,.212),smoothstep(.05,.45,depth)),vec3(2.2))*(1.0-.25*smoothstep(.30,.5,depth))*(1.0-.40*under)*(1.0+comb*close*.8);
    needle*=mix(vec3(.88,.99,1.10),vec3(1.12,1.03,.84),noise(p*.045+7.0));
    vec3 trunk=albedo*(.72+.50*noise(vec2(atan(vLocal.z,vLocal.x)*7.0,vLocal.y*2.6)));
    albedo=mix(mix(needle,trunk,bark),mix(vec3(.70,.80,.94),vec3(.893,.930,.964),smoothstep(.48,.80,depth)),lies);
@@ -436,7 +436,7 @@ void main(){
  // Powder scatters light: wrap the terminator and let cyan bleed into the
  // penumbra, where the red has already been absorbed by the snowpack.
  // Everything else is lit softly too, like painted wood and wool.
- float wrap=mix((uKind>.5&&uKind<2.5)||uKind>3.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
+ float wrap=mix(uKind>.5&&uKind<2.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
  vec3 ramp=mix(vec3(shade),pow(vec3(shade),vec3(1.0,.74,.52)),snow);
  float occlusion=vCanopy*(1.0-groove*.30);
  vec3 dome=mix(uBounce,uAmbient,.5+.5*n.y)*occlusion;
@@ -470,6 +470,8 @@ void main(){
   // A soft sheen and a rim of sky light give made things a toy-like finish.
   lit+=uSunLight*pow(nh,36.0)*.045*sunlit*(1.0-snow);
   lit+=albedo*uAmbient*pow(1.0-nv,3.0)*.55;
+  // Race cloth is dyed to be found: it turns the blue of the shade into its own.
+  lit+=albedo*luma(uAmbient)*1.5*smoothstep(.58,.66,tint.r-max(tint.g,tint.b))*step(uKind,1.5);
  }
  if(ice>.01){
   // Polished ice mirrors the sky at grazing angles and holds a hard sun glint.

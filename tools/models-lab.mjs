@@ -59,7 +59,10 @@ for(const camera of ['classic','alpine']){
 }
 for(const rider of ['male','female'])for(const gear of ['board','ski'])for(const timeOfDay of ['day','night'])add('rider-'+rider+'-'+gear+'-'+timeOfDay,{kind:'rider',rider,gear,timeOfDay});
 add('stats',{kind:'stats'});
-const all=[...S,...S.map(s=>({...s,name:'before-'+s.name,before:true}))];
+// Places on the merged trail, for seed 1234: short approaches to lips, logs and flag rows.
+for(const camera of ['classic','alpine'])for(const [place,z] of Object.entries({lip0:115,lip2:1365,lip2b:2537,log:311,logb:1187,'flags-a':428,'flags-b':1585,'flags-c':3215}))for(const timeOfDay of ['day','golden','blue','night'])add(camera+'-'+place+'-'+timeOfDay,{kind:'game',camera,z,timeOfDay,back:20});
+for(const [place,z] of Object.entries({lip0:115,log:311,'flags-a':428}))for(const timeOfDay of ['day','night'])add('classic-mobile-'+place+'-'+timeOfDay,{kind:'game',camera:'classic',z,timeOfDay,back:20,viewport:{width:390,height:844},quality:'medium'});
+const all=[...S,...S.map(s=>({...s,name:'before-'+s.name,from:'before'})),...S.map(s=>({...s,name:'merged-'+s.name,from:'merged'}))];
 const picks=(plan.shots||[]).map(p=>new RegExp('^(?:'+p+')$'));
 const chosen=all.filter(s=>picks.some(p=>p.test(s.name)));
 const area=s=>(s.viewport||{width:1280,height:800}).width*(s.viewport||{width:1280,height:800}).height*(s.dsf||2)**2/1e6;
@@ -76,12 +79,12 @@ const serve=async root=>{
  await new Promise((done,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',done)});
  return {server,url:'http://127.0.0.1:'+server.address().port+'/',root};
 };
-servers.now=await serve('.');if(existsSync('before'))servers.before=await serve('before');
+servers.now=await serve('.');for(const other of ['before','merged'])if(existsSync(other))servers[other]=await serve(other);
 const fixture='<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#283b48}canvas{display:block;width:100%;height:100%}</style><canvas id="scene"></canvas>';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 let failed=0;
 for(const spec of mine){
- const from=spec.before?servers.before:servers.now,started=Date.now(),notes=[];
+ const from=servers[spec.from||'now'],started=Date.now(),notes=[];
  const viewport=spec.kind==='sheet'?{width:1500,height:500}:spec.kind==='stats'?{width:320,height:200}:spec.kind==='rider'?{width:500,height:500}:spec.viewport||{width:1280,height:800};
  const context=await browser.newContext({viewport,deviceScaleFactor:spec.kind!=='game'?1:spec.dsf||2,serviceWorkers:'block'});
  const page=await context.newPage();page.setDefaultTimeout(400000);
@@ -117,12 +120,14 @@ for(const spec of mine){
      const events=run.drain();camera=planCamera(camera,run,dt,canvas.clientWidth/canvas.clientHeight,null,{view:options.camera});
      renderer.cameraState=camera;if(run.z>to-40)renderer.particlesStep(run,dt,true,events,weatherAt(run.z,seed,null,options));
     }
+    // Obstacles stand in the lane of the merged trail: if one got in the way, just stand there.
+    if(run.crashed||run.z<to-1){const still=new Run(seed,gear,'zen');still.z=to;still.x=route(to,seed);still.distance=to;still.time=37;still.speed=17;still.world.ensure(to);renderer.cameraState=null;return {run:still,camera:null}}
     return {run,camera};
    };
    const png=()=>canvas.toDataURL('image/png').split(',')[1];
    const report={images:{},triangles:{}};
    if(spec.kind==='game'){
-    const {run,camera}=ride(spec.z);
+    const {run,camera}=ride(spec.z,{back:spec.back});
     if(spec.photo)renderer.photo={zoom:1,panX:run.x-(camera?.x??run.x),panZ:spec.camera==='alpine'?-10:-6,...spec.photo};
     report.triangles[spec.name]=count(()=>renderer.render(run,0,false));
     report.images['']=png();

@@ -15,18 +15,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           ref: main
           path: before
+      - uses: actions/checkout@v4
+        with:
+          path: merged
+          fetch-depth: 0
+      # Judge the models in the light and on the trail they will ship with.
+      - run: |
+          cd merged
+          git config user.name lab
+          git config user.email lab@example.invalid
+          for b in gfx/picture game/riding; do git merge -q -X ours -m "$b" "origin/$b" || { git status --short | grep -v '^[AMD] ' ; exit 1; }; done
       - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.56.1
       - run: node tools/models-lab.mjs
         env:
           SHARD: ${{ matrix.shard }}
-          SHARDS: 8
+          SHARDS: 10
       - uses: actions/upload-artifact@v4
         if: always()
         with:

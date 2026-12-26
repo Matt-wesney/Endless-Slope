@@ -5,8 +5,9 @@ import {Sculpt,blend,ease} from './sculpt.js';
 
 const TAU=Math.PI*2,GOLDEN=TAU*.381966;
 export const SNOW=[.935,.955,.975],SNOW_SHADE=[.83,.895,.955];
-export const NEEDLE=[.200,.308,.236],NEEDLE_DEEP=[.080,.134,.112];
-const NEEDLE_TIP=[.335,.448,.302],BARK=[.44,.35,.285],BARK_DARK=[.27,.215,.185],HEART=[.82,.68,.49],RING=[.66,.50,.34];
+export const NEEDLE=[.215,.332,.258],NEEDLE_DEEP=[.100,.165,.142];
+export const BARK=[.44,.35,.285],BARK_DARK=[.27,.215,.185];
+const NEEDLE_TIP=[.350,.470,.318],HEART=[.82,.68,.49],RING=[.66,.50,.34];
 const ROCK=[.52,.53,.55],ROCK_DARK=[.36,.37,.41];
 
 // The conifers of the mountain by habit of growth: height and reach in metres,
@@ -14,16 +15,16 @@ const ROCK=[.52,.53,.55],ROCK_DARK=[.36,.37,.41];
 // boughs, and how loosely set; how boughs lift, sag, turn up at the tip and
 // spread, how far their twigs hang, and how much snow they hold.
 export const CONIFERS=[
- {h:5.15,r:1.34,foot:.40,taper:.86,whorls:13,arms:7.2,loose:.55,lift:.10,sag:.58,tip:.08,wide:.44,hang:.50,load:.74,bend:.09},          // Engelmann spruce, boughs hanging
- {h:5.95,r:1.02,foot:.22,taper:.72,whorls:17,arms:6.4,loose:.40,lift:.04,sag:.48,tip:.02,wide:.48,hang:.28,load:.96,bend:.07},          // subalpine fir, a narrow spire
- {h:4.60,r:1.66,foot:.28,taper:.98,whorls:11,arms:7.6,loose:.24,lift:.18,sag:.40,tip:.18,wide:.44,hang:.22,load:.74,bend:.05},          // silver fir, broad and layered
- {h:6.10,r:1.46,foot:.84,taper:.80,whorls:14,arms:6.8,loose:.80,lift:.12,sag:.66,tip:.06,wide:.44,hang:.58,load:.60,bend:.14,gaps:.26}, // old spruce, its trunk showing
- {h:4.75,r:1.48,foot:.46,taper:.84,whorls:12,arms:7.0,loose:.55,lift:.12,sag:.48,tip:.10,wide:.44,hang:.34,load:.64,bend:.55,wind:.62}, // shaped by the wind
- {h:4.55,r:1.62,foot:.50,taper:.58,whorls:10,arms:7.2,loose:.60,lift:.10,sag:.56,tip:.06,wide:.46,hang:.42,load:.80,bend:.10,broken:1}, // a veteran with a broken top
- {h:4.30,r:1.40,foot:.04,taper:.78,whorls:7,arms:6.2,loose:.45,lift:.08,sag:.66,tip:0,wide:.52,hang:.38,load:1.08,bend:.12,young:1},    // young, half buried
- {h:3.85,r:1.30,foot:.04,taper:.84,whorls:6,arms:6.2,loose:.45,lift:.06,sag:.72,tip:0,wide:.54,hang:.42,load:1.18,bend:.10,young:1,bow:.62}, // young, bowed under its snow
- {h:5.60,r:1.22,foot:.18,taper:.74,whorls:13,arms:6.2,loose:.40,lift:.04,sag:.74,tip:0,wide:.56,hang:.44,load:1.34,bend:.10},           // plastered white by storms, tall
- {h:4.75,r:1.54,foot:.20,taper:.86,whorls:11,arms:6.8,loose:.40,lift:.08,sag:.66,tip:0,wide:.54,hang:.40,load:1.28,bend:.12}            // and broad
+ {h:5.15,r:1.38,foot:.40,taper:.86,whorls:12,arms:7.0,loose:.55,lift:.10,sag:.58,tip:.08,wide:.36,hang:.62,load:.74,bend:.09},          // Engelmann spruce, boughs hanging
+ {h:5.95,r:1.06,foot:.22,taper:.72,whorls:16,arms:6.2,loose:.40,lift:.04,sag:.48,tip:.02,wide:.42,hang:.34,load:.94,bend:.07},          // subalpine fir, a narrow spire
+ {h:4.60,r:1.72,foot:.28,taper:.98,whorls:10,arms:7.6,loose:.24,lift:.18,sag:.40,tip:.18,wide:.36,hang:.26,load:.76,bend:.05},          // silver fir, broad and layered
+ {h:6.10,r:1.50,foot:.84,taper:.80,whorls:14,arms:6.6,loose:.80,lift:.12,sag:.66,tip:.06,wide:.36,hang:.70,load:.60,bend:.14,gaps:.24}, // old spruce, its trunk showing
+ {h:4.75,r:1.52,foot:.46,taper:.84,whorls:12,arms:6.8,loose:.55,lift:.12,sag:.48,tip:.10,wide:.36,hang:.42,load:.64,bend:.55,wind:.62}, // shaped by the wind
+ {h:4.55,r:1.66,foot:.50,taper:.58,whorls:10,arms:7.0,loose:.60,lift:.10,sag:.56,tip:.06,wide:.38,hang:.52,load:.80,bend:.10,broken:1}, // a veteran with a broken top
+ {h:4.30,r:1.44,foot:.04,taper:.78,whorls:8,arms:6.6,loose:.45,lift:.10,sag:.60,tip:0,wide:.42,hang:.46,load:.80,bend:.12,young:1},     // young, half buried
+ {h:3.85,r:1.36,foot:.04,taper:.84,whorls:7,arms:6.6,loose:.45,lift:.08,sag:.64,tip:0,wide:.44,hang:.50,load:.92,bend:.10,young:1,bow:.62}, // young, bowed under its snow
+ {h:5.60,r:1.24,foot:.18,taper:.74,whorls:13,arms:6.2,loose:.40,lift:.04,sag:.74,tip:0,wide:.52,hang:.46,load:1.34,bend:.10},           // plastered white by storms, tall
+ {h:4.75,r:1.56,foot:.20,taper:.86,whorls:11,arms:6.8,loose:.40,lift:.08,sag:.66,tip:0,wide:.50,hang:.42,load:1.28,bend:.12}            // and broad
 ];
 // The generator plants six kinds. Where a tree stands decides the rest: small
 // ones are young, high snowfields load their crowns, and only big old trees
@@ -66,7 +67,7 @@ export function conifer(kind,level=0){
  const spread=v=>1.9*Math.sqrt(v)*(1.12-v);
  const twig=(v,turn,len,wide,hang,snow,tone=1)=>{
   const c=Math.cos(turn)*len/L,w=Math.sin(turn)*len,o=Math.sign(turn),half=wide*.5;
-  const root=[v,0,0,0,snow[0],.10*tone],tip=[v+c,w,-hang*len,o*.7,snow[2],tone],edge=k=>[v+c*.52-k*Math.sin(turn)*half/L,w*.52+k*Math.cos(turn)*half,-hang*len*.38,o*.35+k*.5,snow[1],.60*tone];
+  const root=[v,0,0,0,snow[0],.10*tone],tip=[v+c,w,-hang*len,o*.7,snow[2],tone],edge=k=>[v+c*.62-k*Math.sin(turn)*half/L,w*.62+k*Math.cos(turn)*half,-hang*len*.48,o*.35+k*.5,snow[1],.66*tone];
   tri(root,edge(-1),tip);tri(root,tip,edge(1));
  };
  for(let ring=0,i=0;ring<f.whorls;ring++){
@@ -80,10 +81,11 @@ export function conifer(kind,level=0){
   L=Math.max(.13,reach(q)*blown*(.78+.38*rnd(i,3)));by=y+L*.10;
   lift=f.lift+(rnd(i,6)-.5)*.18+q*q*.34;sag=f.sag*(.80+.40*rnd(i,7))*(1-.35*q);roll=(rnd(i,8)-.5)*.40;
   const light=(.78+.28*q)*(.88+.24*rnd(i,9));fresh=blend(NEEDLE,NEEDLE_TIP,.25+.75*rnd(i,10)).map(c=>c*light);
-  // Snow lies unevenly: here a bough has shed its load, there it is buried.
-  // The thin twigs at the top never hold much.
-  const bare=load<1.2&&rnd(i,11)<.16,held=bare?.22:Math.min(1.1,load*(.62+.72*rnd(i,24)))*(1-(load>1.2?.15:.42)*ease(.72,1,q)),W=L*f.wide*(.90+.28*rnd(i,4)+.25*q),hang=f.hang*(.75+.5*rnd(i,12));
-  const thick=(.030+.062*L)*Math.min(1.3,held*1.25),along=[Math.min(1,.30+held),Math.min(.97,.06+.56*held+(load>1.2?.30:0)),load>1.2?.34:0];
+  // Snow lies unevenly: one bough has shed its load, the next carries one long
+  // drift. Toward the top, where boughs are short, it closes into a white crown.
+  const luck=rnd(i,11),bare=load<1.2&&luck<.17,crowned=bare?0:ease(.52,.80,q)*Math.min(1,load*1.3);
+  const held=bare?.16:Math.max(luck>.86?1.05:Math.min(1.1,load*(.66+.56*rnd(i,24))),crowned),W=L*f.wide*(.90+.28*rnd(i,4)+.25*q+.30*crowned),hang=f.hang*(.75+.5*rnd(i,12));
+  const thick=(.030+.062*L)*Math.min(1.3,held*1.25),along=[Math.min(1,.30+held),Math.min(.97,.06+.56*held+(load>1.2?.30:0)+.25*crowned),load>1.2?.34:.30*crowned];
   const detail=level+(L<[.34,.42,0][level]?1:0);
   if(detail===0){
    const pairs=Math.max(5,Math.min(9,Math.round(L*8.5))),gap=.80/pairs;
@@ -93,10 +95,10 @@ export function conifer(kind,level=0){
    }
    twig(.84,.05*(rnd(i,23)-.5)+.001,L*.26,gap*L,.10,[along[1],along[1]*.5,0]);
    // The snow lies along the spine as one pillow and thins out over the fingers.
-   const cover=.40+.44*Math.min(1,held)+.12*rnd(i,13),span=(.34+.28*held)*(.85+.3*rnd(i,15));
+   const cover=.46+.46*Math.min(1,held)+.08*rnd(i,13),span=(.24+.24*held)*(.8+.4*rnd(i,15))+.34*crowned,edge=held<.5?.34:.64+.24*crowned;
    const row=j=>[-1,-.6,0,.6,1].map((u,k)=>{
-    const v=.05+[0,.24,.50,.76,1][j]*cover,b=W*spread(v)*span*[0,1,1,.94,.62][j]*(.9+.2*rnd(i*8+k*3+j,16));
-    return [v,u*b,.012+thick*[.2,.86,1,.74,.12][j]*[0,.84,1,.84,0][k]-hang*Math.abs(u)*b*.9,u*1.15,j===4?.30:[.34,.97,1,.97,.34][k]*(j?1:.7),.55];
+    const v=.05+[0,.24,.50,.78,1][j]*cover,b=W*spread(v)*span*[0,1,1.05,1,.66][j]*(.84+.32*rnd(i*8+k*3+j,16));
+    return [v,u*b,.012+thick*[.2,.86,1,.74,.12][j]*[0,.84,1,.84,0][k]-hang*Math.abs(u)*b*.9,u*1.15,j===4?edge*.92:[edge,.97,1,.97,edge][k]*(j?1:.8),.55];
    });
    for(let j=1,last=row(0);j<5;j++){
     const next=row(j);
@@ -131,7 +133,7 @@ export function conifer(kind,level=0){
  if(!f.broken&&level<2)s.lathe([[.065,0],[.04,.28],[0,.58]],null,{base:[0,h-.50,0],around:level?4:6,warp:bent,paint:(p,v)=>blend(NEEDLE,SNOW,v<.3?.9:.1)});
  // Snow drifts up round the foot and runs out level. The young stand in it to their waists.
  const heap=f.young?1.10:.62,rise=f.young?.38:.13;
- if(level<2)s.lathe([[heap*1.7,-.19],[heap*1.25,-.16],[heap*.8,rise*.25],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>SNOW});
+ if(level<2)s.lathe([[heap*1.5,f.young?-.36:-.19],[heap*1.12,f.young?-.18:-.13],[heap*.74,rise*.30],[heap*.36,rise*.86],[0,rise]],null,{around:level?8:14,shape:a=>1+.10*Math.sin(a*3+seed),paint:()=>SNOW});
  const mesh=new Float32Array(size+s.data.length);mesh.set(out.subarray(0,size));mesh.set(s.data,size);return mesh;
 }
 // The six kinds the generator plants, near or, with `lod`, in outline.

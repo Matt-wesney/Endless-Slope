@@ -3,7 +3,7 @@
 // Build the models once at start-up.
 import {hash} from './world.js';
 import {Sculpt,blend,ease} from './sculpt.js';
-import {CONIFERS,conifer,growth,boulder,fallenLog,stump,SNOW,SNOW_SHADE} from './scenery.js';
+import {CONIFERS,conifer,growth,boulder,fallenLog,stump,SNOW,SNOW_SHADE,BARK,BARK_DARK} from './scenery.js';
 import {distantPine} from './landscape.js';
 import {KICKERS,RAIL,GRADES,kickerRise,railRise} from './park.js';
 import {addWildModels} from './alpine-wilds.js';
@@ -150,11 +150,28 @@ function cabin(){
  return s.finish();
 }
 
-// A trail marker: a candy-striped pole, a small pennant and a warm light on top.
-function marker(){
+// Race orange: just short of glowing. The shader keeps it burning in the shade.
+const FLAG=[1.04,.30,.12],FLAG_FOLD=[.96,.21,.08];
+// A race flag. Its cloth streams from a slalom pole and lies back on the wind,
+// so it shows its whole breadth to a camera overhead as well as to one below.
+function marker(v){
+ const s=new Sculpt(),phase=v*2.1;
+ s.lathe([[0,-.10],[.056,-.10],[.050,.70],[.050,.84],[.042,1.60],[0,1.62]],null,{around:7,paint:(p,t,a,j)=>j===3?CREAM:FLAG});
+ s.ball([0,1.66,0],.062,EMBER,{around:8,up:5});
+ const from=s.data.length;
+ s.surface(14,6,(u,t)=>{
+  const wave=Math.sin(u*5.6+phase),back=ease(0,.30,u)*1.0+.14*wave*u,d=(t-.5)*.70*(1-.14*u),reach=1.10*u*(1-.27*(1-Math.abs(2*t-1))*ease(.5,1,u));
+  return {p:[.045+reach,1.27-.09*u*u+.05*wave*u-d*Math.cos(back),.17*ease(0,.45,u)+.07*Math.sin(u*4.3+phase+1)*u+d*Math.sin(back)],out:[0,.8,.6],c:blend(FLAG,FLAG_FOLD,.5+.5*Math.sin(u*5.6+phase+1.9)*ease(0,.2,u))};
+ },{wrap:false});
+ // Thin cloth lets the light through, so it is shaded as if it faced the sky.
+ for(let i=from;i<s.data.length;i+=9){const n=[s.data[i+3]*.55-.16,s.data[i+4]*.55+.58,s.data[i+5]*.55+.06],e=Math.hypot(...n);for(let q=0;q<3;q++)s.data[i+3+q]=n[q]/e}
+ s.lathe([[.40,-.12],[.28,.0],[.13,.075],[0,.09]],SNOW,{around:9});
+ return s.finish();
+}
+// A plain banded pole with a lamp on it, for the ends of a rail.
+function wand(){
  const s=new Sculpt();
  s.lathe([[0,0],[.075,0],[.062,.06],[.052,1.30],[0,1.33]],null,{around:8,paint:p=>Math.floor(p[1]/.16)%2?CHERRY:CREAM});
- s.surface(6,4,(u,v)=>{const x=.05+u*.52,sag=.03*Math.sin(u*Math.PI*1.6),half=.15*(1-u*.82);return {p:[x,1.08+(v-.5)*2*half+sag,.03*Math.sin(u*4)],out:[0,0,1],c:blend(CHERRY,[.93,.45,.30],u)}},{wrap:false});
  s.ball([0,1.42,0],.115,EMBER,{around:10,up:6});
  s.ball([0,1.535,0],[.10,.045,.10],SNOW,{around:8,up:4});
  s.ball([0,.03,0],[.22,.07,.22],SNOW,{around:8,up:4});
@@ -296,6 +313,64 @@ function rail(pole,GRADE){
  }
  return s.finish();
 }
+// A wind lip: snow packed by the wind into a smooth ramp in the shape of a kicker. It breaks off
+// in a crest that curls over its own blue shade and sweeps back uphill at both ends into the slope.
+function lip(v,GRADE){
+ const k=KICKERS[v],s=new Sculpt(),half=k.width/2,L=k.length,reach=half+2.4,z0=-L-2.2,rows=16;
+ const shoulder=x=>1-ease(half-.05,reach-.3,Math.abs(x)),crest=x=>.16-2.7*Math.pow(Math.max(0,Math.abs(x)-half)/(reach-half),1.5)+.05*Math.sin(x*2.3+v);
+ // Below the crest: how far forward and how far down each row lies, the last of them as a share of the height.
+ const curl=[[.12,.02],[.22,.09],[.25,.19],[.19,.29],[.05,.36],[-.10,.42]],wall=[[-.16,.55],[-.13,.36],[.02,.19],[.36,.06],[.95,0],[1.6,0]];
+ const shade=[SNOW,SNOW,[.80,.89,.98],[.55,.72,.93],[.38,.57,.86],[.34,.52,.82],[.36,.55,.84],[.44,.62,.88],[.62,.77,.94],[.82,.90,.97],SNOW,SNOW];
+ s.surface(34,rows+12,(u,t,i,j)=>{
+  const x=(u*2-1)*reach,edge=crest(x),high=kickerRise(v,Math.min(0,edge))*shoulder(x),size=Math.min(1,high/.75),rim=ease(reach-.6,reach,Math.abs(x));
+  let y,z,c;
+  if(j<=rows){
+   z=z0+(edge-z0)*Math.pow(j/rows,.82);
+   const drawn=.016*Math.sin(x*5.1+Math.sin(z*.7+x)*1.3)*ease(z0,z0+2,z);
+   y=kickerRise(v,Math.min(0,Math.max(z,-L)))*shoulder(x)-.30*Math.max(rim,1-ease(z0,z0+1.4,z));
+   c=blend(SNOW_SHADE,SNOW,.80+12*drawn+.3*ease(-1.2,-.1,z));y+=drawn*.5*shoulder(x);
+  }else{
+   const n=j-rows-1,[dz,dy]=n<6?curl[n]:wall[n-6];
+   z=edge+dz*size;y=n<6?high-dy*size:high*dy;y-=.30*Math.max(rim,n===11?1:0);
+   c=blend(SNOW,shade[n],size);
+  }
+  return {p:[x,-GRADE*z+y,z],out:j<=rows+1?[0,1,0]:j>rows+9?[0,1,.4]:j>rows+3&&j<rows+7?[0,-.3,1]:[0,.1,1],c};
+ },{wrap:false});
+ return s.finish();
+}
+// A big fallen trunk to slide: bark along its flanks, worn to bare wood on top, its limbs snapped
+// off short. Snow has drifted in against both sides and up on to the butt end.
+function logslide(GRADE){
+ const s=new Sculpt(),a=-RAIL.length/2,b=RAIL.length/2,girth=z=>.40-.13*(z-a)/RAIL.length,bend=z=>.05*Math.sin(z*.42+1);
+ const centre=z=>-GRADE*z+RAIL.top-girth(z);
+ s.surface(20,34,(u,t,i,j)=>{
+  const angle=(u*2-1)*Math.PI,z=j<33?a-.5+(b-a+.5)*j/32:b+.05,over=Math.abs(angle)+.16*Math.sin(z*1.7+angle)+.09*Math.sin(z*4.3+angle*2),worn=1-ease(.52,.80,over);
+  // The far end is torn: long splinters of pale heartwood.
+  const torn=j>31?ease(31,34,j):0,r=girth(z)*(1-torn*.55)+(1-worn)*(.022*Math.sin(angle*9+1.4*Math.sin(z*1.1))+.018*Math.sin(z*3.1+angle*2));
+  const tip=j>32?.16+.44*Math.max(0,Math.sin(angle*3+1))*Math.max(0,Math.sin(angle*7)+.3):0;
+  const grain=.5+.5*Math.sin(angle*26+2*Math.sin(z*.8)),bark=blend(BARK_DARK,BARK,.45+.55*Math.sin(angle*9+1.4*Math.sin(z*1.1)));
+  const lying=ease(.55,.80,over)*(1-ease(1.15,1.45,over))*ease(-.1,.5,Math.sin(z*1.13+(angle>0?2:0))+.35*Math.sin(z*3.7));
+  return {p:[bend(z)+r*Math.sin(angle),centre(z)+r*Math.cos(angle)-(j>32?tip*GRADE:0),z+tip],out:[Math.sin(angle),Math.cos(angle),torn],c:blend(blend(blend(bark,blend(PEEL_DARK,PEEL,.35+.65*grain),worn),PEEL,torn),SNOW,lying*(1-torn))};
+ });
+ s.surface(8,1,(u,t)=>{const angle=u*Math.PI*2,r=girth(b)*.45*(1-t);return {p:[bend(b)+r*Math.sin(angle),centre(b)+r*Math.cos(angle),b+.05-.12*t],out:[0,0,1],c:PEEL_DARK}});
+ for(let i=0;i<9;i++){
+  const z=a+2.1+i*1.72+.5*hash(i,3,71),side=i%2?1:-1,r=girth(z),long=.34+.62*hash(i,5,71),y=centre(z)+r*.15,x=bend(z)+side*r*.8;
+  const tip=[x+side*long*.86,y+long*(.10-.34*hash(i,7,71)),z+long*.55];
+  s.limb([x,y,z],tip,.085-.02*hash(i,9,71),.045,null,{around:7,paint:(p,v)=>v>.86?PEEL_DARK:blend(BARK_DARK,BARK,.4+.4*Math.sin(p[2]*9))});
+  if(long>.62)s.limb([x+side*long*.5,y+(tip[1]-y)*.55,z+long*.32],[x+side*long*.72,y+(tip[1]-y)*.6+.16,z+long*.62],.032,.016,BARK_DARK,{around:5});
+ }
+ for(const side of [-1,1])s.surface(5,30,(u,t)=>{
+  const z=a-.6+(b-a+1.1)*t,bank=.27+.09*Math.sin(z*.83+side)+.06*Math.sin(z*2.1+side*2),x=bend(z)+side*(girth(z)*.72+u*(.86+.16*Math.sin(z*.6+side))),ends=1-ease(b-1.2,b+.4,z);
+  return {p:[x,-GRADE*z+bank*ends*(1-u)*(1-u*.35)-.24*ease(.72,1,u),z],out:[side*.3,1,0],c:blend(SNOW,SNOW_SHADE,.5*(1-ease(0,.25,u)))};
+ },{wrap:false});
+ // The drift that carries a rider up on to it.
+ const z0=a-RAIL.ramp-1.3,z1=a+.9;
+ s.surface(16,18,(u,t)=>{
+  const w=1.55+.16*Math.sin(t*5+u*2),x=(u*2-1)*w,z=z0+(z1-z0)*t,top=1-ease(.38,w-.1,Math.abs(x)),edge=(1-ease(z0,z0+.9,z))+ease(w-.4,w,Math.abs(x));
+  return {p:[x,-GRADE*z+railRise(Math.min(z,a))*top*(1-ease(a+.1,z1,z)*.6)-.26*Math.min(1,edge),z],out:[0,1,0],c:blend(SNOW_SHADE,SNOW,.55+.45*top)};
+ },{wrap:false});
+ return s.finish();
+}
 // The gate at each end of the course: two log posts, a beam under a ridge of
 // snow, a string of lights, bunting, and a board: chevrons to start, chequers to finish.
 function gate(finish){
@@ -337,13 +412,16 @@ export function createModels(){
  CONIFERS.forEach((_,i)=>{['tree','treeMid','treeLOD'].forEach((key,level)=>map.set(key+i,conifer(i,level)));map.set('treeVista'+i,distantPine(i))});
  for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));
  for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}
- for(let i=0;i<3;i++){map.set('tuft'+i,tuft(i));map.set('marker'+i,marker())}
+ for(let i=0;i<3;i++){map.set('tuft'+i,tuft(i));map.set('marker'+i,marker(i))}
  map.set('cabin0',cabin());map.set('lantern0',lantern());map.set('sign0',sign());map.set('cairn0',cairn());map.set('snowman0',snowman());
  for(let i=0;i<3;i++)map.set('paver'+i,paver(i));
- // The park is sculpted only when a rider first comes to it, one piece for each size and grade met.
+ // Things to ride are sculpted only when a rider first comes to them, one for each size and grade met.
  const built=map.get.bind(map);
  map.get=key=>{
-  if(!map.has(key)){const m=/^(kicker|rail|gate)(\d)(?:g(\d))?$/.exec(key);if(m)map.set(key,m[1]==='kicker'?kicker(+m[2],GRADES[+m[3]]):m[1]==='rail'?rail(marker(),GRADES[+m[3]]):gate(m[2]==='1'))}
+  if(!map.has(key)){
+   const m=/^(kicker|lip|rail|logslide|gate)(\d)(?:g(\d))?$/.exec(key),grade=m&&GRADES[+m[3]];
+   if(m)map.set(key,{kicker:()=>kicker(+m[2],grade),lip:()=>lip(+m[2],grade),rail:()=>rail(wand(),grade),logslide:()=>logslide(grade),gate:()=>gate(m[2]==='1')}[m[1]]());
+  }
   return built(key);
  };
  // The mesh for an item seen from `distance`: trees step down through four

@@ -5,21 +5,23 @@ import {Sculpt,blend,ease,hex} from './sculpt.js';
 const TAU=Math.PI*2,{cos,sin}=Math;
 const colour=c=>typeof c==='string'?hex(c):c;
 const dye=(c,n)=>colour(c).map(x=>x*n);
-const red='c23d2e',scarlet='ec5032',wine='7b2824',blue='225363',teal='30747b',ocean='143643';
+const red='c23d2e',wine='7b2824',blue='225363',teal='30747b',ocean='143643';
 const charcoal='202637',black='141723',brass='f8b650',honey='e9a02c',ivory='ffeaca',snow='fff7df';
 const hide='9f5030',tan='d88b4b',hair='51291e',root='301e20',face='f3b58c',flush='e37b65';
 
 // Keep the same dyes across parts that move independently. The pack, cap
 // and trailing scarf carry each palette through to the downhill camera.
+// Forty pixels tall and seen from above, a rider is a cap, bright shoulders,
+// one band across chest and sleeves, and two legs that must not sink to black.
 const ember={
- shell:red,yoke:scarlet,seam:wine,folds:['a43328','ae392b','b33229','ab3829','ac352b','ae3726'],
- pants:blue,reinforcement:ocean,piping:teal,knit:ivory,stripe:teal,hat:honey,
- webbing:ocean,edge:teal,canvas:teal,flap:'27626b',pocket:'327479',gusset:blue
+ shell:'cd352a',yoke:'f4663c',band:ivory,seam:wine,folds:['a93126','b5372a','bb3429','b2372a','b3352b','b63827'],
+ pants:'337d9c',pad:'225f7c',reinforcement:ocean,piping:'62b3bd',knit:ivory,stripe:teal,hat:'f1a92c',boot:'a9632f',glove:'b0692f',
+ webbing:ocean,edge:'4aa3a6',canvas:'2c8790',flap:'226f7a',pocket:'379aa0',gusset:'286780'
 };
 const spruce={
- shell:'188c87',yoke:'57c5af',seam:'11434e',folds:['166364','127376','176766','186c6b','18646b','176267'],
- pants:'533858',reinforcement:'322539',piping:'bf687c',knit:'b93556',stripe:ivory,hat:'d54363',
- webbing:'633529',edge:'edaa56',canvas:'d68036',flap:'eb9f42',pocket:'c3632d',gusset:'ad4e2a'
+ shell:'12908c',yoke:'62d2ba',band:'fff0d2',seam:'11434e',folds:['146d6e','127b7d','17706f','187572','176c72','176a6e'],
+ pants:'8a4f88',pad:'673a6b',reinforcement:'3a2943',piping:'ee93a3',knit:'c4385b',stripe:ivory,hat:'dd4768',boot:'c07a4e',glove:'a94a52',
+ webbing:'633529',edge:'edaa56',canvas:'df8534',flap:'f3a743',pocket:'cb672d',gusset:'b5522b'
 };
 
 // Profiles have separate widths and depths, with a centre offset for the
@@ -57,14 +59,14 @@ function mountain(s,x,y,z,size,sign){
 }
 
 function jacket(s,kit,packed){
- const {shell,yoke,seam,folds,knit,stripe}=kit;
+ const {shell,yoke,band,seam,folds,knit,stripe}=kit;
  // Offset the rear yoke, round the shoulders and pull in the hem.
  cut(s,[
   [-.055,.1,.07],[-.05,.235,.164,0,seam],[-.028,.254,.18,0,seam],[-.004,.255,.184,0,shell],
   [.008,.271,.20],[.067,.277,.212],[.108,.26,.193,0,folds[0]],
   [.132,.273,.208],[.19,.269,.201],[.229,.256,.184,0,folds[1]],
   [.25,.264,.204],[.318,.269,.21],[.353,.257,.196,0,folds[2]],
-  [.373,.272,.21],[.431,.283,.217],[.473,.267,.199,0,folds[3]],
+  [.373,.272,.21],[.380,.274,.211],[.384,.276,.212,0,band],[.434,.284,.218,0,band],[.438,.283,.217],[.473,.267,.199,0,folds[3]],
   [.491,.277,.205,0,yoke],[.526,.283,.187],[.58,.238,.161],[.607,.155,.124],[.612,.04,.04]
  ],shell,28,([x,y,z],c,a,j)=>[[x,y+.012*sin(3*a+y*7)-.011*cos(a*2),z+.004*sin(a*7+y*27)],dye(c,.97+.074*sin(a*4+y*13))]);
  // Wind flap, zip, chest pocket and slant pockets.
@@ -115,38 +117,38 @@ function rucksack(s,{webbing,edge,canvas,flap,pocket,gusset}){
   trim(s,[[k*.218,.274,-.326],[k*.23,.28,-.271],[k*.218,.274,-.209]],.007,tan);
  }
 }
-function sleeve(s,{shell,seam,folds}){
- cut(s,[[-.086,.017,.018],[-.061,.076,.082],[.016,.101,.108],[.057,.102,.108],[.106,.093,.097,0,seam],
-  [.127,.106,.103],[.18,.102,.096],[.206,.094,.09,0,folds[4]],[.257,.098,.1],[.302,.092,.093],[.352,.071,.074],[.377,.015,.014]],
+function sleeve(s,{shell,yoke,band,seam,folds}){
+ cut(s,[[-.086,.017,.018,0,yoke],[-.061,.076,.082,0,yoke],[.016,.101,.108,0,yoke],[.072,.102,.108,0,yoke],[.106,.093,.097,0,seam],
+  [.122,.105,.103],[.126,.106,.103,0,band],[.176,.102,.096,0,band],[.180,.102,.096],[.206,.094,.09,0,folds[4]],[.257,.098,.1],[.302,.092,.093],[.352,.071,.074],[.377,.015,.014]],
  shell,16,([x,y,z],c,a)=>[[x,y+.013*sin(a+y*13),z],c]);
 }
-function forearm(s,{shell,seam,folds,knit}){
+function forearm(s,{shell,seam,folds,knit,glove}){
  cut(s,[[-.065,.029,.039],[-.026,.087,.091],[.045,.094,.09],[.092,.084,.083,0,folds[5]],[.11,.093,.092],[.162,.093,.086],
   [.206,.08,.078],[.216,.084,.082,0,seam],[.245,.083,.081,0,seam],[.255,.075,.077,0,knit],[.276,.068,.072,0,knit]],
  shell,16,([x,y,z],c,a)=>[[x,y+.008*sin(a*2),z],c]);
  // The palm centre sits on the rig's .325 grab anchor.
- panel(s,[0,.328,.008],[.138,.182,.152],'daa468',.69,(p,d)=>[p[0],p[1],p[2]+.024*d[1]]);
+ panel(s,[0,.328,.008],[.138,.182,.152],glove,.69,(p,d)=>[p[0],p[1],p[2]+.024*d[1]]);
  trim(s,[[-.049,.359,.067],[.001,.358,.092],[.049,.359,.067]],.006,ivory);
- grip(s,[.041,.292,.05],[.072,.344,.058],.035,tan);
+ grip(s,[.041,.292,.05],[.072,.344,.058],.035,glove);
  s.ring([0,.271,0],.072,.012,hide,{around:16,across:5});
 }
-function trousers(s,upper,{pants,reinforcement,piping}){
+function trousers(s,upper,{pants,pad,piping}){
  const profile=upper?
  [[-.08,.04,.042],[-.03,.097,.101],[.035,.115,.124],[.098,.104,.107],[.131,.115,.115],[.283,.125,.129],[.355,.134,.138],[.421,.124,.124],[.494,.044,.054]]:
  [[-.076,.082,.086],[-.036,.115,.118],[.007,.116,.12],[.026,.106,.11],[.078,.115,.121],[.108,.1,.102],[.208,.104,.108],[.298,.096,.109],[.359,.106,.111],[.387,.085,.086],[.446,.035,.034]];
  cut(s,profile,pants,16,([x,y,z],c,a,j)=>[[x,y+.012*sin(2*a+y*31),z],dye(c,(j===3||j===5&&!upper)?.78:1+.092*cos(3*a))]);
  if(!upper){
-  panel(s,[0,.325,.088],[.156,.156,.065],reinforcement,.59,null,14,7);
-  s.ring([0,-.03,0],.11,.009,reinforcement,{around:14,across:5});
+  panel(s,[0,.325,.088],[.156,.156,.065],pad,.59,null,14,7);
+  s.ring([0,-.03,0],.11,.009,pad,{around:14,across:5});
  }else{
-  panel(s,[.114,.219,0],[.029,.174,.142],reinforcement,.37,null,12,7);
+  panel(s,[.114,.219,0],[.029,.174,.142],pad,.37,null,12,7);
   trim(s,[[.129,.268,-.065],[.136,.268,0],[.129,.268,.061]],.005,piping);
  }
 }
-function boot(s,{reinforcement}){
+function boot(s,{reinforcement,boot}){
  panel(s,[0,.035,.043],[.213,.069,.352],black,.34);
  panel(s,[0,.067,.051],[.209,.05,.351],tan,.39);
- panel(s,[0,.105,.048],[.203,.133,.344],charcoal,.54);
+ panel(s,[0,.105,.048],[.203,.133,.344],boot,.54);
  panel(s,[0,.154,-.024],[.192,.207,.207],reinforcement,.45);
  for(const y of [.105,.157]){
   const z=y<.14?.145:.082;
@@ -370,10 +372,11 @@ function runningSurface(s,kit,x){
    rows.push({z:contact+(length-contact)*t,w,y:rocker*t*t,h:.025-.008*t,top:tip,base:field});
   }
   for(const face of [1,-1]){
-   s.surface(4,rows.length-1,(u,v,i,j)=>{
-    const {w,y,h,z,top,base,crest}=rows[j],across=2*u-1;
+   // The top sheet has a dark margin, which draws the shape on bright snow.
+   s.surface(6,rows.length-1,(u,v,i,j)=>{
+    const {w,y,h,z,top,base,crest}=rows[j],across=[-1,-.88,-.85,0,.85,.88,1][i];
     const mark=crest?(1-Math.abs(across))*(ski?.061:.07):0;
-    return {p:[x+w*across,y+(face>0?h:0),sign*(z+mark)],out:[0,face,0],c:face>0?top:base};
+    return {p:[x+w*across,y+(face>0?h:0),sign*(z+mark)],out:[0,face,0],c:face<0?base:Math.abs(across)>.86?dark:top};
    },{wrap:false});
   }
   for(const side of [-1,1]){

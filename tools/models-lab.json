@@ -1,9 +1,14 @@
 {
  "shots":[
-  "sheet-(trees|trees-b|trees-mid|trees-close)",
-  "handover-(0|1|2|4)",
-  "(classic|alpine)-pines-day",
-  "classic-forest-a",
-  "alpine-pines-close"
+  "sheet-(trees|trees-close|flags|lips|slide)",
+  "sheet-(flags|lips|slide)-(golden|night)",
+  "handover-0",
+  "classic-(pines-day|forest-a|mobile-day)",
+  "alpine-(pines-day|pines-close)",
+  "merged-(classic|alpine)-(lip0|log|flags-a)-day",
+  "merged-classic-(lip2|flags-a)-(night|golden)",
+  "merged-classic-mobile-flags-a-day",
+  "rider-(male|female)-board-day",
+  "rider-male-ski-day"
  ]
 }
