@@ -4,6 +4,7 @@ import math
 import numpy as np
 from scipy import ndimage as ndi
 from bake import *
+from panorama import paint_mountain
 
 IRON, HEMP, FELT = '#4a4038', '#c2935c', '#c9c9c9'
 def hexes(*h): return [lin(c) for c in h]
@@ -11,7 +12,7 @@ def poly(r, pts, k=2):
     """Coverage of a polygon given in board pixels."""
     ny, nx = r.X.shape; im = Image.new('L', (nx * k, ny * k), 0); ImageDraw.Draw(im).polygon([((x + r.m) * S * k, (y + r.m) * S * k) for x, y in pts], fill=255)
     return np.asarray(im.resize((nx, ny), Image.LANCZOS)) / 255.
-def dist(mask): return ndi.distance_transform_edt(mask) / S
+def dist(mask, soft=0): d = ndi.distance_transform_edt(mask) / S; return ndi.gaussian_filter(d, soft * S) if soft else d
 def paint(r, colour, cover, seed, worn=.2, thick=.5, rough=.42):
     """Opaque paint with the wear of hands and weather."""
     n = .5 + .5 * fbm(r.X, r.Y, 34, 9, seed + 300, 4); fine = .5 + .5 * noise(r.X, r.Y, 13, 1.1, seed + 301)
@@ -31,13 +32,13 @@ def make(b):
         def cut(r):
             body = silhouette(r, 101, 1.8, 3); line = poly(r, ridge + [(W + 20, H + 20), (-20, H + 20)]) > .5
             return ndi.gaussian_filter((body & line).astype(float), 1.6) > .5
-        r = board(W, H, 101, 'log', margin=8, outline=cut, thick=16, bevel=5, knots=1, n_cracks=2)
+        r = board(W, H, 101, 'log', margin=10, outline=cut, thick=16, bevel=5, knots=1, n_cracks=2)
         X, Y = r.X, r.Y; o = np.zeros_like(X); sky = np.interp(X, [p[0] for p in ridge], [p[1] for p in ridge]); deep = Y - sky
         # Snow on the peaks: rose where the light falls, blue in the shade, and a ragged lower edge.
-        peaks = [(132, 2, 1.0), (246, 18, .80), (338, 26, .66), (74, 34, .52), (22, 60, .3)]; best = np.full_like(X, -1e9); side = np.zeros_like(X); reach = np.zeros_like(X)
-        for i, (px, py, s) in enumerate(peaks):
-            spine = px + 10 * s * noise(Y, o, 21, 1, 700 + i) + 5 * noise(Y, o, 7, 1, 720 + i) + (Y - py) * .16 * (1 if i % 2 == 0 else -1); v = -(py + np.abs(X - px) * (.86 if i else .92)); w = v > best
-            best = np.where(w, v, best); side = np.where(w, X - spine, side); reach = np.where(w, 30 * s + 12, reach)
+        peaks = [(22, 60, .3), (74, 34, .52), (338, 26, .66), (246, 18, .80), (132, 2, 1.0)]; best = np.full_like(X, -1e9); side = np.zeros_like(X); reach = np.zeros_like(X); taken = np.zeros_like(X, bool)
+        for i, (px, py, s) in enumerate(peaks):         # the smaller ones first: a taller peak stands in front of them
+            spine = px + 10 * s * noise(Y, o, 21, 1, 700 + i) + 5 * noise(Y, o, 7, 1, 720 + i) + (Y - py) * (.16 if i % 2 else -.10); flank = py + np.abs(X - px) * (.86 + .10 * noise(X, Y, 14, 14, 760 + i)); v = -flank; w = np.where(Y > flank - 1, True, ~taken & (v > best))
+            best = np.where(w, v, best); taken |= Y > flank - 1; side = np.where(w, X - spine, side); reach = np.where(w, 30 * s + 12, reach)
         ragged = reach + 13 * noise(X, Y, 15, 34, 740) + 7 * noise(X, Y, 6, 15, 741) + 6 * np.abs(noise(X, o, 9, 1, 742)); snow = step(1.2, -1.2, deep - ragged) * step(0, 2.5, r.d)
         lit = step(-1.2, 1.2, side + 5 * noise(X, Y, 11, 9, 743)); tone = (.90 + .14 * noise(X, Y, 30, 12, 744))[..., None]
         shade = mix(lin('#3c5586'), lin('#6f86b5'), step(0, 46, deep)[..., None]); light = mix(lin('#ffe6d6'), lin('#f2b3ab'), step(0, 50, deep)[..., None])
@@ -51,23 +52,39 @@ def make(b):
         side_ = (word > .5) & (inside < .8); r.rgb[word > .5] = lin('#8a4a26'); paint(r, '#ffe9c4', (word > .5) * step(.5, 1.3, inside), 102, .17, .2); r.rgb[side_] *= .8
         def hang(bpy, sc, r):
             iron = simple(bpy, 'iron', IRON, .38, .9)
-            for x in (34, W - 34): nail(bpy, r, x, 78 if x < 200 else 74, iron, 16, 3.2)
+            for x, y in ((38, 62), (W - 38, 47)): eye(bpy, r, x, y, iron, size=4.6)
         finish('logo', r, 'fire', 128, extra=hang)
 
-    def trail(name, title, w, h, seed, pic, focus, zoom, size, gain=1.0, radius=3.4, left=.42):
+    # Trail boards. The place is painted on them; a glaze of its own colour keeps the name in the clear, and the
+    # name is cut in, filled with white and given a sign-writer's shade.
+    PLACE = {'endless': ('endless.jpg', (.49, .50), '#0c2f3a', 1.20), 'daily': ('daily.jpg', (.50, .36), '#1c4179', .92), 'zen': ('zen.jpg', (.50, .42), '#4b3767', 1.20), 'park': ('tricks.jpg', (.50, .60), '#8c2f12', .98)}
+    def scenic(name, place, w, h, seed, title=None, size=40, x=20, reach=(.16, .64), zoom=1.0, focus=None, rig='fire', radius=2.1, eyes=True):
+        pic, at_, glaze, gain = PLACE[place]
         def f():
-            r = board(w, h, seed, 'log', margin=14, knots=1, worn=.26); dim = left + (1 - left) * step(.06, .56, r.X / w)
-            r = board(w, h, seed, 'log', margin=14, knots=1, worn=.26, picture=picture(pic, r, focus, zoom, shade=dim, gain=gain, radius=radius))
-            carve(r, lettering(r, title, FONT('display'), size, 20, h / 2 + size * .345), depth=2.6, paint=SNOW, worn=.12, seed=seed)
+            o = dict(margin=14, knots=1, worn=.22); r = board(w, h, seed, 'log', **o); p = picture(pic, r, focus or at_, zoom, gain=gain, radius=radius, sat=1.18)
+            u = r.X / w + .06 * noise(r.X, r.Y, 46, 5, seed + 80) + .035 * noise(r.X, r.Y, 15, 2.2, seed + 81); g = step(reach[1], reach[0], u) * .90
+            p = mix(p, lin(glaze) * (1 + .25 * noise(r.X, r.Y, 60, 4, seed + 82))[..., None], g[..., None]); r = board(w, h, seed, 'log', picture=p, **o)
+            if title:
+                base = h / 2 + size * .345; shade = lettering(r, title, FONT('display'), size, x + size * .05, base + size * .06); word = lettering(r, title, FONT('display'), size, x, base)
+                paint(r, '#170200', shade, seed + 3, .04, .15); carve(r, word, depth=1.7, slope=.8, paint=SNOW, worn=.08, seed=seed); k = np.clip(shade + word, 0, 1)[..., None]; r.emit = r.emit * (1 - k) + lin(SNOW) * (np.clip(word * 1.3 - .2, 0, 1) * .20)[..., None]
             def hang(bpy, sc, r):
                 iron = simple(bpy, 'iron', IRON, .38, .9)
-                for x in (34, w - 34): eye(bpy, r, x, 2, iron, size=4.6)
-            finish(name, r, 'fire', extra=hang)
+                for q in ((34, w - 34) if w > 250 else (20, w - 20)): eye(bpy, r, q, 2, iron, size=4.6 if w > 250 else 3.6)
+            finish(name, r, rig, extra=hang if eyes else None)
         P[name] = f
-    trail('trail-endless', 'Endless', 392, 124, 11, 'endless.jpg', (.49, .50), 1.0, 54, 1.15, 2.2, .34)
-    trail('trail-daily', 'Daily', 392, 84, 23, 'daily.jpg', (.50, .52), 1.0, 38, .95, 2.0, .30)
-    trail('trail-zen', 'Zen', 392, 84, 31, 'zen.jpg', (.50, .42), 1.0, 38, 1.15, 2.0, .42)
-    trail('trail-park', 'Tricks', 392, 84, 47, 'tricks.jpg', (.50, .60), 1.0, 38, 1.0, 2.0, .34)
+    scenic('trail-endless', 'endless', 392, 112, 11, 'Endless', 56); scenic('trail-daily', 'daily', 392, 76, 23, 'Daily', 41); scenic('trail-zen', 'zen', 392, 76, 31, 'Zen', 41); scenic('trail-park', 'park', 392, 76, 47, 'Tricks', 41)
+    # Phones: two by two.
+    near = dict(size=30, x=13, reach=(.12, .80), radius=1.7); scenic('small-endless', 'endless', 174, 84, 12, 'Endless', focus=(.44, .46), zoom=1.5, **near); scenic('small-daily', 'daily', 174, 84, 24, 'Daily', focus=(.72, .42), zoom=1.7, **near); scenic('small-zen', 'zen', 174, 84, 32, 'Zen', focus=(.56, .40), zoom=1.6, **near); scenic('small-park', 'park', 174, 84, 48, 'Tricks', focus=(.70, .52), zoom=1.7, **near)
+    # Out on the mountain: the same places without a name, in white light, for the page to write on.
+    for i, q in enumerate(PLACE): scenic('ride-' + q, q, 340, 72, 140 + i * 9, rig='sky', reach=(.30, .80), eyes=False)
+
+    def rider(name):
+        """A portrait in oils on a slice of a log."""
+        def f():
+            W = 72; r = trunk(W, 3); im = Image.open(os.path.join(HERE, 'pictures', name + '.png')).convert('RGB'); ny, nx = r.X.shape; q = int(round((W - 8) * S)); a = np.asarray(im.resize((q, q), Image.LANCZOS)) / 255.; a = unsrgb(np.clip(kuwahara(a, 1.25 * S / 2), 0, 1)); full = np.zeros((ny, nx, 3)); o = (nx - q) // 2; full[o:o + q, o:o + q] = a
+            rr = np.hypot(r.X - W / 2, r.Y - W / 2); on = step(30.6, 29.4, rr + .7 * noise(r.X, r.Y, 9, 9, 5)); r.rgb = mix(r.rgb, full * 1.05, on[..., None]); r.rough = mix(r.rough, .38, on); r.emit = full * on[..., None] * .42; finish(name, r, 'fire', 128)
+        P[name] = f
+    rider('finn'); rider('mira')
 
     @piece
     def pegs():
@@ -140,7 +157,7 @@ def make(b):
         def f():
             r = Relief(w, h + 9, 3); o = np.zeros_like(r.X); X, Y = r.X, r.Y; e = np.clip(np.minimum(X, w - X) / 13, 0, 1); round_ = np.sqrt(np.clip(1 - (1 - e) ** 2, 0, 1))
             top = h - (h - 2) * round_ * (.80 + .20 * noise(X, o, 74, 1, seed)) - 1.5 * noise(X, o, 23, 1, seed + 1); lip = h - 1 + 3.4 * noise(X, o, 31, 1, seed + 2) + 2.4 * noise(X, o, 12, 1, seed + 3) + 4.2 * np.maximum(0, noise(X, o, 19, 1, seed + 4)) ** 2 * 2
-            r.inside = ndi.gaussian_filter(((Y > top) & (Y < lip * (.35 + .65 * round_) + h * .65 * (1 - round_) * .0 + 1)).astype(float), 2.4) > .5; d = dist(r.inside); q = np.clip(d / bulge, 0, 1)
+            r.inside = ndi.gaussian_filter(((Y > top) & (Y < lip * (.35 + .65 * round_) + h * .65 * (1 - round_) * .0 + 1)).astype(float), 2.4) > .5; d = dist(r.inside, .5); q = np.clip(d / bulge, 0, 1)
             r.z = 12 + 13 * np.sqrt(np.clip(1 - (1 - q) ** 2, 0, 1)) + .8 * noise(X, Y, 26, 12, seed + 5) + .22 * noise(X, Y, 3, 3, seed + 6) + .12 * noise(X, Y, 1.2, 1.2, seed + 7); r.rgb[:] = (.90, .93, .97); r.rough[:] = .85; finish(name, r, 'sky', coat=0)
         P[name] = f
     snow('snow', 260, 31); snow('snow-b', 260, 57); snow('snow-wide', 600, 83, 20, 10)
@@ -153,20 +170,19 @@ def make(b):
             m = simple(bpy, 'hemp', HEMP, .9); rope(bpy, at(r, 6, -60, 6), at(r, 6, 105, 6), m, 3.3, 15.)
         bpy, sc = scene_for(r, 'sky', 96); lay(bpy, sc, r); shoot(bpy, sc, 'rope')
     P['rope'] = P.pop('rope-')
-    @piece
-    def slice_():
+    def trunk(W=72, margin=3):
         """A round cut from a trunk."""
-        W = 72; r = Relief(W, W, 3); x, y = r.X - W / 2, r.Y - W / 2; th = np.arctan2(y, x); rr = np.hypot(x, y); wob = 1.0 * np.sin(th * 3 + 1) + .7 * np.sin(th * 5 + 2.2) + .5 * np.sin(th * 11); R = 34.6 + .8 * wob; r.inside = rr < R; q = rr / R
+        r = Relief(W, W, margin); x, y = r.X - W / 2, r.Y - W / 2; th = np.arctan2(y, x); rr = np.hypot(x, y); wob = 1.0 * np.sin(th * 3 + 1) + .7 * np.sin(th * 5 + 2.2) + .5 * np.sin(th * 11); R = 34.6 + .8 * wob; r.inside = rr < R; q = rr / R
         cx, cy = 3.2, -2.4; rc = np.hypot(x - cx * (1 - q), y - cy * (1 - q)) + 1.1 * noise(x, y, 17, 17, 3) + .5 * noise(x, y, 6, 6, 4); f = rc / 2.55 + .12 * noise(x, y, 9, 9, 5); f = f - np.floor(f); late = step(.35, .92, f) * (1 - step(.94, 1, f)); ray = noise(th * 40, rr, .55, 14, 6)
         k = np.clip(late * .62 + .16 * ray + .15 + .30 * step(.55, 0, q), 0, 1)[..., None]; r.rgb = mix(lin('#e2b070'), lin('#8a4c24'), k); bark = step(.885, .915, q); r.z = 12 + .5 * late + .25 * ray - 1.6 * step(.84, .90, q) * (1 - bark) ; d = np.maximum(R - rr, 0)
         lump = noise(th * 60, rr, 5, 3, 7) + .6 * noise(th * 60, rr, 2, 2, 8); r.z += bark * (1.4 * lump + 2.6 * np.sqrt(np.clip(1 - (1 - np.clip(d / 3.6, 0, 1)) ** 2, 0, 1)) - 1.6); r.rgb = mix(r.rgb, mix(lin('#4a2815'), lin('#1d0c05'), (.5 + .5 * lump)[..., None]), bark[..., None])
         for a, L, wd in ((-2.2, 25, 1.0), (.75, 15, .7)): off = ((th - a + math.pi) % (2 * math.pi) - math.pi) * rr; c = step(wd, 0, np.abs(off + .8 * noise(rr, rr * 0, 6, 1, 9)) / np.clip((rr - (31 - L)) / L, .02, 1)) * (rr > 31 - L) * (1 - bark); r.z -= 3 * c; r.rgb *= (1 - .8 * c[..., None])
-        r.rough = .55 + .3 * bark; finish('slice', r, 'sky', 128)
-    P['slice'] = P.pop('slice-')
+        r.rough = .55 + .3 * bark; return r
+    P['slice'] = lambda: finish('slice', trunk(), 'sky', 128)
     @piece
     def key():
         """A wooden key; the page stretches its middle for the space bar."""
-        r = board(48, 48, 71, 'pine', margin=3, wobble=.5, corner=7, thick=14, bevel=4.2, knots=0, n_cracks=0, scale=.9); d = r.d; r.z -= 1.6 * step(6.5, 9.5, d) ; finish('key', r, 'sky')
+        r = board(48, 48, 71, 'pine', margin=5, wobble=.45, corner=6, thick=14, bevel=4.2, knots=0, n_cracks=0, scale=.9, slant=.8); d = r.d; r.z -= 1.6 * step(6.5, 9.5, d) ; finish('key', r, 'sky')
 
     def lantern(name, lit):
         def f():
@@ -196,19 +212,50 @@ def make(b):
             on = step(.95, .5, line) * step(-.25, .15, np.sin(along * 2 * math.pi / 7.5)); r.z += 1.3 * on - .9 * step(1.8, .6, line) * (1 - on); r.rgb = mix(r.rgb, lin('#fff3d6'), (on * .95)[..., None])
         finish('pennant', r, 'sky', coat=0)
     @piece
-    def paper():
-        """A sheet that has been folded, carried and pinned up."""
-        W, H = 320, 400; r = Relief(W, H, 5); X, Y = r.X, r.Y; o = np.zeros_like(X); e = lambda t, s: 1.2 * noise(t, o, 40, 1, s) + .5 * noise(t, o, 7, 1, s + 1) + .25 * noise(t, o, 2.4, 1, s + 2)
+    def banner():
+        """The same felt with a swallow tail: room for a long name."""
+        W, H = 380, 84; r = Relief(W, H, 5); X, Y = r.X, r.Y; o = np.zeros_like(X); wave = 1.5 * np.sin(X / 46 + .6) * step(20, 240, X); c = H / 2 + wave; tail = W - 2 - 24 * np.clip(1 - np.abs(Y - c) / (H / 2 - 3), 0, 1)
+        r.inside = (np.abs(Y - c) < H / 2 - 3 + .35 * noise(X, o, 5, 1, 12)) & (X > 1) & (X < tail + .4 * noise(Y, o, 5, 1, 13)); d = dist(r.inside); fuzz = .5 * noise(X, Y, 2.2, 2.2, 13) + .35 * noise(X, Y, 6, 3, 14) + .3 * noise(X, Y, 1.1, 1.1, 15); r.z = 6 + 2.6 * np.sqrt(np.clip(1 - (1 - np.clip(d / 2.6, 0, 1)) ** 2, 0, 1)) + .75 * fuzz + 4.6 * np.sin(X / 46 + .2) * step(10, 260, X); r.rgb = (lin(FELT) * (1 + .22 * fuzz[..., None])); r.rough[:] = .95
+        band = step(20, 18.5, X); r.z += 2.2 * band * step(0, 2, d); r.rgb = mix(r.rgb, lin('#f3ead8') * (1 + .2 * fuzz[..., None]), band[..., None])
+        for line, along in ((np.where(X > 23, np.abs(d - 5.4), 9), X + Y * (X > tail - 8)), (np.abs(X - 15.5), Y)):
+            on = step(.95, .5, line) * step(-.25, .15, np.sin(along * 2 * math.pi / 7.5)); r.z += 1.3 * on - .9 * step(1.8, .6, line) * (1 - on); r.rgb = mix(r.rgb, lin('#fff3d6'), (on * .95)[..., None])
+        finish('banner', r, 'sky', coat=0)
+
+    def sheet(W, H, seed=0, folds=True):
+        """Paper that has been folded, carried and pinned up."""
+        r = Relief(W, H, 5); X, Y = r.X, r.Y; o = np.zeros_like(X); e = lambda t, s: 1.2 * noise(t, o, 40, 1, s + seed) + .5 * noise(t, o, 7, 1, s + 1 + seed) + .25 * noise(t, o, 2.4, 1, s + 2 + seed)
         r.inside = (X > 1.5 + e(Y, 1)) & (X < W - 1.5 + e(Y, 5)) & (Y > 1.5 + e(X, 9)) & (Y < H - 1.5 + e(X, 13)); d = dist(r.inside); u, v = X / W, Y / H; curl = 26 * np.clip((u + v - 1.72) / .28, 0, 1) ** 2 + 12 * np.clip((1 - u + v - 1.80) / .2, 0, 1) ** 2
-        fold = sum(1.7 * np.exp(-(np.abs(t) / 7)) for t in (X - W / 2, Y - H / 3, Y - 2 * H / 3)); crease = sum(step(.9, 0, np.abs(t + .5 * noise(X, Y, 18, 18, 21))) for t in (X - W / 2, Y - H / 3, Y - 2 * H / 3)); buckle = 1.6 * noise(X, Y, 150, 120, 22) + .7 * noise(X, Y, 60, 44, 23)
-        r.z = 4 + curl + fold + buckle + .10 * noise(X, Y, 2, 2, 24); stain = .5 + .5 * fbm(X, Y, 120, 100, 25, 4); r.rgb = mix(lin('#f4e6c8'), lin('#dcc094'), (np.clip(.10 + .42 * step(.45, .9, stain) + .55 * step(16, 0, d) * (.4 + .6 * stain) + .35 * crease, 0, 1))[..., None]) * (1 + .035 * noise(X, Y, 2.4, 1.1, 26)[..., None]); r.rough[:] = .85; finish('paper', r, 'sky', coat=0)
+        lines = (X - W / 2, Y - H / 3, Y - 2 * H / 3) if folds else (); fold = sum(1.7 * np.exp(-(np.abs(t) / 7)) for t in lines) if folds else 0; crease = sum(step(.9, 0, np.abs(t + .5 * noise(X, Y, 18, 18, 21 + seed))) for t in lines) if folds else o; buckle = 1.6 * noise(X, Y, 150, 120, 22 + seed) + .7 * noise(X, Y, 60, 44, 23 + seed)
+        r.z = 4 + curl * folds + fold + buckle + .10 * noise(X, Y, 2, 2, 24); stain = .5 + .5 * fbm(X, Y, 120, 100, 25 + seed, 4); r.crease = crease; r.d = d
+        r.rgb = mix(lin('#f0e0bf'), lin('#d6b888'), (np.clip(.10 + .42 * step(.45, .9, stain) + .55 * step(16, 0, d) * (.4 + .6 * stain) + .35 * crease, 0, 1))[..., None]) * (1 + .035 * noise(X, Y, 2.4, 1.1, 26)[..., None]); r.rough[:] = .85; return r
+    P['paper'] = lambda: finish('paper', sheet(320, 230, 40, False), 'sky', coat=0)
+    @piece
+    def map():
+        """The piste map: the mountain painted on the folded sheet, inside a brushed edge."""
+        W, H = 320, 384; r = sheet(W, H); ny, nx = r.X.shape; a = paint_mountain(int(W * S), int(H * S)); full = np.zeros((ny, nx, 3)); m = int(r.m * S); full[m:m + a.shape[0], m:m + a.shape[1]] = a
+        rag = 10 + 1.8 * noise(r.X, r.Y, 26, 26, 71) + 1.1 * noise(r.X, r.Y, 7, 7, 72) + .5 * noise(r.X, r.Y, 2, 2, 73); edge = np.minimum.reduce([r.X, r.Y, W - r.X, H - r.Y]); on = step(rag - .5, rag + .9, edge) * (1 - .42 * r.crease)
+        r.rgb = mix(r.rgb, full * .97, (on * .96)[..., None]); r.rough = mix(r.rough, .7, on); finish('map', r, 'sky', coat=0)
+    @piece
+    def tag():
+        """A paper label with an iron tack; the page stretches its middle."""
+        W, H = 120, 27; r = sheet(W, H, 60, False); r.z = r.z + 2
+        finish('tag', r, 'sky', coat=0, extra=lambda bpy, sc, r: nail(bpy, r, 9, H / 2, simple(bpy, 'iron', IRON, .42, .9), 6.4, 2.3))
+    @piece
+    def post():
+        """An upright log."""
+        W, H = 38, 460; r = Relief(W, H, 4); t = Relief(H, W, 4); rgb, relief, late, fibre = grain(t, 177, 'log', 1.25, 3); c = cracks(t, 177, 5); wob = .9 * noise(r.Y, r.Y * 0, 80, 1, 5); xx = (r.X - W / 2 + wob) / (W / 2 - 1); top = 3.5 * xx ** 2 + .8 * noise(r.X, r.X * 0, 7, 1, 6); r.inside = (np.abs(xx) < 1) & (r.Y > 1 + top) & (r.Y < H)
+        turn = lambda q: np.swapaxes(q, 0, 1); round_ = np.sqrt(np.clip(1 - xx ** 2, 0, 1)); r.z = 4 + 17 * round_ + turn(relief) * 1.2 - 3 * turn(c); r.rgb = turn(rgb) * (1 - .85 * turn(c)[..., None]); r.rough = .62 - .1 * turn(late); cut = step(7, 4.5, r.Y - top); r.rgb = mix(r.rgb, mix(lin('#c4874c'), lin('#7a4322'), (.5 + .5 * np.sin(xx * 24))[..., None]), cut[..., None]); r.z -= 3 * cut; finish('post', r, 'sky')
+    @piece
+    def knob():
+        """What a slider is held by: turned pine."""
+        W = 30; r = Relief(W, W, 3); x, y = r.X - W / 2, r.Y - W / 2; q = np.hypot(x, y) / (W / 2 - .8); r.inside = q < 1; g, relief, late, fibre = grain(r, 33, 'pine', .7, 0); r.rgb = g; dome = np.sqrt(np.clip(1 - q ** 2.6, 0, 1)); r.z = 4 + 11 * dome - 2.2 * np.exp(-((q - .62) / .07) ** 2) + .4 * relief; r.rgb = r.rgb * (1 - .45 * np.exp(-((q - .62) / .06) ** 2))[..., None]; r.rough[:] = .36; finish('knob', r, 'sky', 128, coat=.6)
 
     @piece
     def roof():
         """The little roof over the trail map, with a winter on it."""
         W, H = 840, 104; r = Relief(W, H, 6); X, Y = r.X, r.Y; o = np.zeros_like(X); s = np.abs(X - W / 2) / (W / 2); eave = 26 + 58 * s; under = (Y > eave) & (Y < eave + 19) & (s < .985); r.inside = under.copy(); rgb, relief, late, fibre = grain(r, 90, 'log', 1.2, 2); d = dist(under); r.z = np.where(under, 24 - 4 * (1 - np.sqrt(np.clip(1 - (1 - np.clip(d / 4, 0, 1)) ** 2, 0, 1))) + relief, 0); r.rgb = rgb
         gable = (Y >= eave + 15) & (Y < 96) & (s < .93); g2, rel2, l2, f2 = grain(r, 95, 'dark', 1.0, 3); use = gable & ~under; r.z = np.where(use, 8 + rel2, r.z); r.rgb = np.where(use[..., None], g2, r.rgb); r.inside |= gable
-        top = eave - 19 - 4 * noise(X, o, 90, 1, 91) - 2 * noise(X, o, 30, 1, 92) + 14 * step(.93, 1.0, s) ** 1.5; lip = eave + 5 + 3 * noise(X, o, 34, 1, 93) + 2.4 * noise(X, o, 13, 1, 94) + 5 * np.maximum(0, noise(X, o, 21, 1, 96)) ** 1.5; cap = ndi.gaussian_filter(((Y > top) & (Y < lip) & (s < .998)).astype(float), 3) > .5; q = np.clip(dist(cap) / 11, 0, 1); zc = 30 + 17 * np.sqrt(np.clip(1 - (1 - q) ** 2, 0, 1)) + .8 * noise(X, Y, 28, 13, 97) + .2 * noise(X, Y, 3, 3, 98)
+        top = eave - 19 - 4 * noise(X, o, 90, 1, 91) - 2 * noise(X, o, 30, 1, 92) + 14 * step(.93, 1.0, s) ** 1.5; lip = eave + 5 + 3 * noise(X, o, 34, 1, 93) + 2.4 * noise(X, o, 13, 1, 94) + 5 * np.maximum(0, noise(X, o, 21, 1, 96)) ** 1.5; cap = ndi.gaussian_filter(((Y > top) & (Y < lip) & (s < .998)).astype(float), 3) > .5; q = np.clip(dist(cap, .8) / 11, 0, 1); zc = 30 + 17 * np.sqrt(np.clip(1 - (1 - q) ** 2, 0, 1)) + .8 * noise(X, Y, 28, 13, 97) + .2 * noise(X, Y, 3, 3, 98)
         r.z = np.where(cap, zc, r.z); r.rgb = np.where(cap[..., None], np.array([.90, .93, .97]), r.rgb); r.rough = np.where(cap, .85, .6); r.inside |= cap; rng = np.random.default_rng(12); ice = np.zeros_like(X, bool)
         for x in np.concatenate([rng.uniform(20, 120, 6), rng.uniform(W - 120, W - 20, 6), rng.uniform(150, W - 150, 7)]):
             L = rng.uniform(7, 19); y0 = np.interp(abs(x - W / 2) / (W / 2), [0, 1], [26, 84]) + 17; t = np.clip((Y - y0) / L, 0, 1); w = 2.1 * (1 - t) ** .8; m = (Y > y0 - 2) & (Y < y0 + L) & (np.abs(X - x + .5 * np.sin(Y / 3)) < w); ice |= m; r.z = np.where(m, 28 + 2 * np.sqrt(np.clip(1 - ((X - x) / np.maximum(w, .2)) ** 2, 0, 1)), r.z)

@@ -121,9 +121,9 @@ def kuwahara(img, radius, sharp=8.):
         w = 1 / (1 + (np.sqrt(v) * 255) ** (sharp / 2)); num += mean * w[..., None]; den += w
     return num / den[..., None]
 
-def board(w, h, seed, wood='pine', margin=6, picture=None, wobble=1.6, thick=15, bevel=5.5, knots=1, live=0, corner=4, worn=.30, scale=1.0, n_cracks=3, outline=None):
-    r = Relief(w, h, margin); r.inside = outline(r) if outline else silhouette(r, seed, wobble, corner, live=live)
-    d = ndi.distance_transform_edt(r.inside) / S; d = np.maximum(d - .2, 0)
+def board(w, h, seed, wood='pine', margin=6, picture=None, wobble=1.6, thick=15, bevel=5.5, knots=1, live=0, corner=4, worn=.30, scale=1.0, n_cracks=3, outline=None, slant=2.5):
+    r = Relief(w, h, margin); r.inside = outline(r) if outline else silhouette(r, seed, wobble, corner, slant, live=live)
+    d = ndi.gaussian_filter(ndi.distance_transform_edt(r.inside) / S, .8); d = np.maximum(d - .2, 0)
     rgb, relief, late, fibre = grain(r, seed, wood, scale, knots); o = np.zeros_like(d)
     # The edge is taken off with a knife, in short strokes of uneven width.
     strokes = 1 + .42 * ndi.gaussian_filter(np.repeat(np.random.default_rng(seed + 5).uniform(-1, 1, (1, r.X.shape[1] // (15 * S) + 2)), 15 * S, 1)[:, :r.X.shape[1]], (0, 2.2 * S)); bev = bevel * strokes
@@ -135,7 +135,7 @@ def board(w, h, seed, wood='pine', margin=6, picture=None, wobble=1.6, thick=15,
         # Oil paint straight on the wood: gone where hands and weather have been, thin along the grain.
         n = .5 + .5 * fbm(r.X, r.Y, 40, 10, seed + 70, 4); fine = .5 + .5 * noise(r.X, r.Y, 15, 1.1, seed + 71)
         gone = np.clip(step(5.5, 1.6, d + 3.2 * (n - .5)) + step(1 - worn * .62, 1 - worn * .62 + .16, .55 * n + .45 * fine) + 1.2 * c, 0, 1)
-        r.rgb = mix(r.rgb, picture, (1 - gone)[..., None] * (1 - .10 * late[..., None])); r.rough = mix(r.rough, .40, 1 - gone); r.z += .55 * (1 - gone); r.paint = 1 - gone; r.emit = picture * (1 - gone)[..., None] * .30
+        r.rgb = mix(r.rgb, picture, (1 - gone)[..., None] * (1 - .10 * late[..., None])); r.rough = mix(r.rough, .40, 1 - gone); r.z += .55 * (1 - gone); r.paint = 1 - gone; r.emit = picture * (1 - gone)[..., None] * .40
     return r
 
 def picture(name, r, focus=(.5, .4), zoom=1.0, radius=3.4, gain=1.0, sat=1.12, shade=None):
@@ -167,8 +167,8 @@ def scene_for(r, rig, samples=96):
         bg.inputs[0].default_value = (.20, .085, .040, 1); bg.inputs[1].default_value = .85
         area('fire', (5.2, -1.6, 2.7), 1.7, 430, (1, .47, .17)); area('candles', (1.4, 4.8, 4.6), 1.2, 330, (1, .68, .36)); area('window', (-5.4, 1.4, 2.0), 1.8, 120, (.22, .42, 1))
     elif rig == 'sky':      # sun on the left, as on the mountain, under a pale dome: close to white, because the page tints it by the hour
-        k = max(1, r.w / 420); bg.inputs[0].default_value = (.66, .78, 1, 1); bg.inputs[1].default_value = .72
-        area('sun', (-5.0 * k, 3.9 * k, 4.8 * k), .9 * k, 760 * k * k, (1, .95, .87))
+        k = max(1, r.w / 420, r.h / 300); bg.inputs[0].default_value = (.78, .85, 1, 1); bg.inputs[1].default_value = .74
+        area('sun', (-5.0 * k, 3.9 * k, 4.8 * k), .9 * k, 735 * k * k, (1, .955, .89))
     return bpy, sc
 
 def material(bpy, r, name='board', coat=.25):

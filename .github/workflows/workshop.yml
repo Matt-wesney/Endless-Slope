@@ -67,3 +67,14 @@ jobs:
         with:
           name: type
           path: artifacts/workshop/
+  faces:
+    if: contains(github.event.head_commit.message, '[faces]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/workshop/faces.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: faces
+          path: artifacts/workshop/
