@@ -269,7 +269,7 @@ try{
  for(const key of [...held])await hold(key,false);
  const visitDistance=await meters(page);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'world','Stepping inside enables walking');
- assert.ok(await page.locator('#walk-hud').isVisible());
+ assert.ok(await page.locator('#walk-menu').isVisible());
  await page.keyboard.press('q');
  await capture(page,{path:'artifacts/lodge-cutaway.png'});
  await page.keyboard.press('q');
