@@ -67,6 +67,8 @@ for(const camera of ['classic','alpine']){
 }
 add('alpine-translated',{camera:'alpine',z:Z.pines,timeOfDay:'day',translate:true});
 add('classic-ultrawide-day',{camera:'classic',z:Z.pines,timeOfDay:'day',viewport:{width:1720,height:720}});
+add('classic-nofloat-golden',{camera:'classic',z:Z.pines,timeOfDay:'golden',noFloat:true});
+add('alpine-nofloat-night',{camera:'alpine',z:Z.pines,timeOfDay:'night',noFloat:true});
 add('alpine-ultrawide-golden',{camera:'alpine',z:Z.meadow,timeOfDay:'golden',viewport:{width:1720,height:720}});
 add('classic-1080-day',{camera:'classic',z:Z.pines,timeOfDay:'day',viewport:{width:1920,height:1080}});
 add('alpine-1080-day',{camera:'alpine',z:Z.pines,timeOfDay:'day',viewport:{width:1920,height:1080}});
@@ -108,7 +110,9 @@ for(const spec of mine){
    const [{Renderer},{Run,STEP,route,height,surfaceWeights,clamp},{planCamera},{weatherAt}]=await Promise.all([import('./src/renderer.js'),import('./src/world.js'),import('./src/camera.js'),import('./src/weather.js')]);
    const seed=spec.seed??1234;let random=seed;
    Math.random=()=>((random=Math.imul(random,1664525)+1013904223)>>>0)/4294967296;
-   const canvas=document.querySelector('#scene'),run=new Run(seed,spec.gear||'board','zen');
+   const canvas=document.querySelector('#scene'),run=new Run(seed,spec.gear||'board','zen'),proto=WebGL2RenderingContext.prototype;
+   if(spec.translate)proto.deleteShader=()=>{};
+   if(spec.noFloat){const real=proto.getExtension;proto.getExtension=function(name){return /color_buffer/.test(name)?null:real.call(this,name)}}
    // Find a stretch of the asked-for snow near the asked-for place.
    let z=spec.z;
    if(spec.surface)for(let k=0;k<900;k++){const m=surfaceWeights(route(z+k,seed),z+k,seed);if(m[spec.surface]>.85){z+=k;break}}

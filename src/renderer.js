@@ -335,7 +335,7 @@ export class Renderer{
   const cap=Math.round(QUALITY[this.quality].particles*(this.reduced?.55:1)),ps=this.particles;
   if(ps.length>cap)ps.length=cap;
   const rnd=Math.random;let plane=null;
-  const spawn=(x,y,z,vx,vy,vz,life,size,kind,age=0)=>{if(ps.length<cap)ps.push({x:x+vx*age,y:y+vy*age,z:z+vz*age,vx,vy,vz,life:life-age,max:life,size,kind,turn:rnd()*6.283,plane})};
+  const spawn=(x,y,z,vx,vy,vz,life,size,kind,age=0,dense=1)=>{if(ps.length<cap)ps.push({x:x+vx*age,y:y+vy*age,z:z+vz*age,vx,vy,vz,life:life-age,max:life,size,kind,dense,turn:rnd()*6.283,plane})};
   if(active&&dt>0){
    const {edge,skid,brake,speed}=pressure(run),ski=run.gear==='ski',s=surface(run.x,run.z,run.seed),pow=s==='powder',ice=s==='ice';
    const ground=height(run.x,run.z,run.seed);
@@ -358,11 +358,12 @@ export class Renderer{
     const work=Math.max(load,torn),force=(.40+.60*speed)*(.50+.62*work),carry=run.speed*(.10+.34*torn);
     const fling=(kind,out,lift,keep,life,size)=>{
      const [x,z,age]=contact(),v=out*(.14+.86*Math.pow(rnd(),1.4))*force,along=run.speed*(keep+torn*.13+(rnd()-.5)*.20),vx=-side*c*v+tx*along,vz=side*sn*v+tz*along;
-     spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.05+rnd()*.05,z,vx,v*lift*(.35+.65*rnd())+.5*force+vx*plane.dx+vz*plane.dz,vz,life*(.6+rnd()*.7),size*(.7+rnd()*.6),kind,age);
+     spawn(x,ground+(x-run.x)*plane.dx+(z-run.z)*plane.dz+.05+rnd()*.05,z,vx,v*lift*(.35+.65*rnd())+.5*force+vx*plane.dx+vz*plane.dz,vz,life*(.6+rnd()*.7),size*(.7+rnd()*.6),kind,age,veil);
     };
-    const metres=travel*(.35+.65*speed)*(1+.9*torn);
+    // A gentle edge throws a thinner veil, not a few loose puffs.
+    const metres=travel*(.35+.65*speed)*(1+.9*torn),veil=Math.pow(work,.45);
     if(work>.05){
-     emit(metres*work*(ice?4:pow?60:52),()=>fling('mist',ice?6:15,pow?1.25:1.15,.70,pow?.76:.62,pow?.17:.14));
+     emit(metres*work/veil*(ice?4:pow?60:52),()=>fling('mist',ice?6:15,pow?1.25:1.15,.70,pow?.76:.62,pow?.17:.14));
      emit(metres*work*(ice?18:pow?24:34),()=>fling(ice?'ice':'grain',ice?7:14.5,ice?.6:.85,.76,ice?.42:.50,ice?.026:.022));
      emit(metres*work*(ice?.2:pow?6:3),()=>fling('dust',6.5,pow?1.0:.85,.46,pow?1.6:1.2,pow?.32:.22));
      emit(metres*work*(ice?.9:.35)*(.3+flow),()=>fling('glint',9,.7,.70,.5,.022));
@@ -431,7 +432,7 @@ export class Renderer{
   for(const p of cloud)p.toward=p.x*sun[0]+p.y*sun[1]+p.z*sun[2];
   cloud.sort((a,b)=>b.toward-a.toward);
   for(const p of cloud){
-   const u=(p.x*right[0]+p.y*right[1]+p.z*right[2])/cell,v=(p.x*up[0]+p.y*up[1]+p.z*up[2])/cell,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,dense=p.alpha*Math.min(4,p.radius*p.radius*1.6/(cell*cell));let over=0;
+   const u=(p.x*right[0]+p.y*right[1]+p.z*right[2])/cell,v=(p.x*up[0]+p.y*up[1]+p.z*up[2])/cell,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,dense=p.alpha*Math.min(4,p.radius*p.radius*.95/(cell*cell));let over=0;
    for(let k=0;k<4;k++)over+=(k&1?a:1-a)*(k>1?b:1-b)*thick[(j+(k>>1)&63)*64+(i+(k&1)&63)];
    p.lit=Math.exp(-.95*over);
    for(let k=0;k<4;k++){
@@ -456,10 +457,10 @@ export class Renderer{
    if(p.kind!=='mist'&&p.kind!=='dust'){loose.push(p);continue}
    const age=clamp(p.life/p.max,0,1),born=Math.min(1,(1-age)*8+.35);
    // The sheet is thickest as it leaves the edge; the cloud behind it hangs.
-   p.radius=p.size*1.5;p.alpha=p.kind==='mist'?.72*born*Math.pow(age,.85):.27*born*Math.min(1,age*1.6);p.worn=p.kind==='mist'?.30+.65*(1-age):.80+.20*(1-age);
+   p.radius=p.size*(p.kind==='mist'?1.95:1.7);p.alpha=(p.kind==='mist'?.78*born*Math.pow(age,.85):.30*born*Math.min(1,age*1.6))*p.dense;p.worn=p.kind==='mist'?.30+.65*(1-age):.80+.20*(1-age);
    if(p.plane)cloud.push(p);else{p.lit=.8;loose.push(p)}
   }
-  const shade=QUALITY[this.quality].tier>0?this.sunThrough(cloud,sun):[];if(!shade.length)for(const p of cloud)p.lit=.55;
+  const shade=this.sunThrough(cloud,sun);
   const soft=new Float32Array((this.particles.length+shade.length+snowfall.length/8+this.activeLights.length+this.activeMarkers.length+1)*SPRITE),glow=new Float32Array(loose.length*SPRITE);
   let s=0,k=0;
   // Its own shadow, one soft shape along the hill, sets white spray off from white snow.
@@ -491,18 +492,19 @@ export class Renderer{
    soft.set([p.x,p.y,p.z,p.size*1.45,...(smoke?(dusk?[.34,.42,.56]:[.60,.62,.64]):tint),fade*(smoke?.24:.17),POWDER+.40,p.turn,smoke?1:.38,smoke?.9:1],s);s+=SPRITE;
   }
   for(let i=0;i<snowfall.length;i+=8){
-   const bokeh=clamp((snowfall[i+3]-.09)/.11,0,1),[size,turn,thin]=smear(weather.wind*.4,-.9,weather.wind*.12,snowfall[i+3]*1.25,.0030);
+   const bokeh=clamp((snowfall[i+3]-.10)/.12,0,1),[size,turn,thin]=smear(weather.wind*.4,-.9,weather.wind*.12,.03+snowfall[i+3]*1.75,.0030);
    soft.set([snowfall[i],snowfall[i+1],snowfall[i+2],size,snowfall[i+4],snowfall[i+5],snowfall[i+6],snowfall[i+7],FLAKE,turn,thin,bokeh],s);s+=SPRITE;
   }
   // Lanterns and windows warm the air around them; markers keep a small pulse.
-  const time=run.time*(this.reduced?.23:1);
+  // Over sunlit snow a halo could only darken, so it belongs to the evening.
+  const time=run.time*(this.reduced?.23:1),dark=.28+.72*Math.min(1,weather.night*2.5);
   for(const l of this.activeLights){
    const flicker=.90+.10*Math.sin(time*7.3+l[0]*3.1)*Math.sin(time*3.7+l[2]*1.7),power=.92*flicker/exposure;
-   if(lamps>.02){soft.set([l[0],l[1],l[2],1.0+l[3]*.9,1.0*power,.54*power,.20*power,.46*lamps*Math.min(1,l[3]),HALO,0,1,.6],s);s+=SPRITE}
+   if(lamps>.02){soft.set([l[0],l[1],l[2],1.0+l[3]*.9,1.0*power,.54*power,.20*power,.46*lamps*dark*Math.min(1,l[3]),HALO,0,1,.6],s);s+=SPRITE}
   }
   for(const m of this.activeMarkers){
    const pulse=.72+.28*Math.sin(time*2.6+m[3]*2.1+m[2]*.3),power=1.05*pulse/exposure;
-   soft.set([m[0],m[1],m[2],.62,1.0*power,.64*power,.24*power,.62*Math.pow(lamps,.7),HALO,0,1,.6],s);s+=SPRITE;
+   soft.set([m[0],m[1],m[2],.62,1.0*power,.64*power,.24*power,.62*Math.pow(lamps,.7)*dark,HALO,0,1,.6],s);s+=SPRITE;
   }
   if(headlamp?.glow>0){const power=1.3/exposure;soft.set([...headlamp.at,.42,1.0*power,.79*power,.53*power,.75*headlamp.glow,HALO,0,1,.3],s);s+=SPRITE}
   return {soft:soft.subarray(0,s),glow:glow.subarray(0,k)};

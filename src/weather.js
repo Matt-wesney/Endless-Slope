@@ -54,6 +54,8 @@ export function weatherAt(z,seed,override=null,conditions={}){
  result.light*=1-result.cloud*.29;
  result.flare*=1-result.cloud*.83;
  result.shadow=.86-result.cloud*.39;
+ // Under heavy snowfall the blue overhead closes to the pale grey of the horizon.
+ if(weather==='snow')result.zenith=result.zenith.map((v,n)=>mix(v,result.mist[n]*.80,.60));
  // Cloud hides the stars and the aurora before it dims the lanterns.
  result.stars*=1-result.cloud;result.aurora*=1-result.cloud*.9;
  result.wind*=.90+.14*Math.sin(z*.014+seed%21);

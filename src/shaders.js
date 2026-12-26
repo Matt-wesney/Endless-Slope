@@ -348,16 +348,18 @@ vec2 sunShadow(float ground){
 // each with its own load of snow. Returns how bare the rock is, how many metres
 // the snow lies below, the shade under the next lip and a number for the step.
 const float STAIR=4.8;
-vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec2 blur){
+vec4 slabAt(int slab,vec2 wall,float drift,float stone,vec3 blur){
  float own=hash12(ivec2(slab,17)),up=wall.y/STAIR+own*9.0,k=floor(up),u=up-k,cut=.30+.42*hash12(ivec2(slab*7+3,int(k)));
  float upper=step(cut,u),low=upper*cut,over=(u-low)*STAIR,under=(low+mix(cut,1.0-cut,upper)-u)*STAIR;int id=int(k)*2+int(upper);
  // Some slabs have broken out and left a gully, and snow closes over the rock
  // wherever the wall eases.
  float filled=(1.0-stone)*3.6+smoothstep(.77,.82,own)*2.8,lies=hash12(ivec2(slab*13+5,id))*2.4-.70+filled+drift-over;
- float snow=smoothstep(-blur.x,blur.x,lies)*mix(smoothstep(0.0,blur.x,min(over,under)),1.0,smoothstep(.7,2.0,filled));
+ float closed=smoothstep(.5,1.6,filled),snow=smoothstep(-blur.z,blur.z,lies)*mix(smoothstep(0.0,blur.x,over),1.0,closed);
+ snow=max(snow,closed*(1.0-smoothstep(0.0,blur.x,under)));
  // The shade under a lip starts on the lip itself, one pixel wide, so the edge is smooth.
  float shade=max(1.0-smoothstep(.05,.55,under),1.0-smoothstep(0.0,blur.x*1.5,over));
- return vec4(1.0-mix(snow,clamp(.26+filled*.4,0.0,1.0),blur.y),-lies,shade,hash12(ivec2(slab*13+11,id)));
+ // A step buried up to its last hand's breadth stays white, or it would read as a crack.
+ return vec4((1.0-mix(snow,clamp(.26+filled*.4,0.0,1.0),blur.y))*smoothstep(.30,.95,under-lies),-lies,shade,hash12(ivec2(slab*13+11,id)));
 }
 // Things that stand in the headlamp's pool throw their shadows away from the
 // rider. Trunks and boulders are treated as posts: no extra pass, no extra map.
@@ -490,7 +492,9 @@ void main(){
     float cell=floor(wall.x/9.5);int slab=int(cell);
     float joint=wall.x-(cell+.22+.56*hash12(ivec2(slab,71)))*9.5;if(joint>0.0)slab++;
     const vec2 GRAIN=vec2(.061,.083);float own=hash12(ivec2(slab,17)),near_=abs(joint)/max(plateFoot.x,1e-3);
-    vec4 chip=cragGrad(wall*GRAIN+own*vec2(1.3,2.9),plateX*GRAIN,plateY*GRAIN);vec2 rough=chip.rg*2.0-1.0,blur=vec2(.03+.7*plateFoot.y,smoothstep(.35,1.0,plateFoot.y));
+    vec4 chip=cragGrad(wall*GRAIN+own*vec2(1.3,2.9),plateX*GRAIN,plateY*GRAIN);vec2 rough=chip.rg*2.0-1.0;
+    // An edge is never sharper than the pixel that sees it, along the wall or up it.
+    vec3 blur=vec3(.03+.7*plateFoot.y,smoothstep(.35,1.0,plateFoot.y),.03+.6*plateFoot.y+.35*plateFoot.x);
     float drifted=(chip.a-.5)*3.0+(wind.a-.5)*1.6;
     vec4 rise=slabAt(slab,wall,drifted,stone,blur);float bare=rise.x;
     // Where two slabs meet inside one pixel, both of them show.
@@ -501,6 +505,7 @@ void main(){
     rock*=.42+1.35*chip.b;
     rock*=1.0-.62*(1.0-smoothstep(.06,.06+max(.13,plateFoot.x),abs(joint)))*(1.0-smoothstep(.5,2.0,plateFoot.x));
     rock*=1.0-(.50*rise.z+.22*(1.0-smoothstep(0.0,.5,rise.y)))*(1.0-blur.y);
+    rock=max(rock,vec3(.036,.044,.058));
     float held=smoothstep(0.0,.12,stone)*(1.0-ice),outcrop=bare*held;
     albedo=mix(mix(albedo,vec3(.86,.885,.90),held),rock,outcrop);
     snow=max(snow,held)*(1.0-outcrop);
@@ -679,8 +684,8 @@ void main(){
  }
  if(!room){
   // Lamps that stand together add up as on film, never to white, and close to a
-  // flame the eye no longer sees the blue of the night.
-  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*min(uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4),1.0));
+  // flame the eye no longer sees the blue of the night. By day they only add.
+  warm/=1.0+warm.r*2.4;lit*=mix(vec3(1.0),vec3(1.0,.76,.46),smoothstep(0.0,.17,warm.r)*smoothstep(.35,1.1,uLampPower.x*.25*luma(albedo)/max(luma(lit),1e-4)));
  }
  lit+=albedo*warm*uLampPower.x;
  if(uHeadlamp.w>0.0&&inside<.5){
@@ -922,7 +927,8 @@ void main(){
   else{
    vec2 at=vCorner*.10+vec2(vShape.y*.37,vShape.y*.71);
    float torn=(textureLod(uRelief,at,grainLod).a-.5)*3.2+(textureLod(uRelief,at*2.7+.3,grainLod+1.4).a-.5)*1.8;
-   cover=smoothstep(.04,.96,body*1.4-worn*.55+torn*(.30+.50*worn))*(1.0-smoothstep(.70,1.0,r));
+   float fall=exp(-r*r*2.7)*(1.0-smoothstep(.66,1.0,r));
+   cover=smoothstep(.05,1.02,fall*(1.38-worn*.50+torn*(.85+.55*worn)));
   }
   // White toward the light, blue-grey where the cloud stands in its own way, and
   // brightest of all where a thin edge lets the sun through.
@@ -934,7 +940,8 @@ void main(){
   // Snowfall: a soft crystal up close, a lens disc when it drifts out of focus.
   float bokeh=clamp(vShape.w,0.0,1.0);
   float crisp=exp(-r*r*3.2)*(1.0-smoothstep(.80,1.0,r)),ring=(1.0-smoothstep(.55,1.0,r))*.72;
-  rgb*=uAmbient*1.9+uSunLight*(.20+.42*vSun)+lamp*1.5;
+  // Flakes are lit from every side, so they stay lighter than the slope below.
+  rgb*=uAmbient*2.9+uSunLight*(.45+.55*vSun)+lamp*2.6;
   alpha*=mix(crisp,ring,bokeh)*smoothstep(0.0,.35,gap);
  }else if(kind<2.5){
   // A crystal that turns into the light: a point with the faintest halo.
