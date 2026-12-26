@@ -3,6 +3,8 @@
 import {CHUNK,HALF,hash,height,noise,smooth,mix,generateChunk} from './world.js';
 import {norm} from './math.js';
 import {terrainSample,terrainColor} from './terrain.js';
+import {CONIFERS,growth,SNOW,NEEDLE,NEEDLE_DEEP} from './scenery.js';
+import {blend} from './sculpt.js';
 
 export function mountainHeight(x,z,seed=1){
  const outside=Math.max(0,Math.abs(x)-HALF);
@@ -87,25 +89,24 @@ export function distantTrees(index,seed){
  for(let k=index-9;k<index-2;k++)for(const o of generateChunk(k,seed).items){
   if(o.type!=='tree')continue;
   const tint=.90+hash(Math.floor(o.x*10),Math.floor(o.z*10),123)*.16;
-  const scale=o.scale*(4.25+o.variant*.29)/(4.25+2*.29);
+  const scale=o.scale*CONIFERS[growth(o)].h/CONIFERS[0].h;
   instances.push(o.x,o.y,o.z,scale,Math.cos(o.rot),Math.sin(o.rot),tint,0);
  }
  return new Float32Array(instances);
 }
 
-export function distantPine(variant=2){
- const out=[],sides=7;
- const heightScale=(4.25+variant*.29)/5.24,radiusScale=(1.38+(variant%3)*.20)/1.52;
- // Each tier is one ring of triangles with the smooth normals of a cone.
- // Needles at the rim rise to a snow cap, so the far forest matches the trees
- // it turns into.
- for(let tier=0;tier<4;tier++){
-  const y=(.55+tier*.93)*heightScale,top=(.55+tier*.93+1.9)*heightScale,radius=(1.52-tier*.29)*radiusScale,rise=top-y;
+// Five skirts of six long and short boughs in the proportions of one kind of
+// conifer. Snow lies at the tips and the shade gathers under each skirt, which
+// is how the sculpted trees read once they are a few dozen pixels tall.
+export function distantPine(kind=0){
+ const out=[],{h,r,foot,taper,load}=CONIFERS[kind],tiers=5,sides=6,white=blend(NEEDLE,SNOW,Math.min(1,.30+.55*load)),green=blend(NEEDLE,SNOW,.10+.12*load);
+ for(let tier=0;tier<tiers;tier++){
+  const q=tier/tiers,low=foot+(h-foot)*(q+.02),top=foot+(h-foot)*Math.min(1,q+.40),radius=r*Math.pow(1-q*.90,taper);
+  const rim=i=>{const a=(i+tier*.5+.18*Math.sin(i*2.1+tier*3.7))/sides*Math.PI*2,long=i%2;return {x:Math.cos(a)*radius*(long?1.10:.74),y:low+(long?-.02:.10)*h*.5,z:Math.sin(a)*radius*(long?1.10:.74),a,c:long?white:green}};
   for(let i=0;i<sides;i++){
-   const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2,m=(a+b)/2,rim=i%3===1?[.22,.36,.29]:[.13,.26,.21],cap=i%3===2?[.80,.86,.90]:[.93,.95,.96];
-   out.push(Math.cos(a)*radius,y,Math.sin(a)*radius,...norm([Math.cos(a)*rise,radius,Math.sin(a)*rise]),...rim);
-   out.push(0,top,0,...norm([Math.cos(m)*rise,radius,Math.sin(m)*rise]),...cap);
-   out.push(Math.cos(b)*radius,y,Math.sin(b)*radius,...norm([Math.cos(b)*rise,radius,Math.sin(b)*rise]),...rim);
+   const a=rim(i),b=rim((i+1)%sides),up=radius*1.5,rise=top-low,m=(a.a+b.a+(b.a<a.a?Math.PI*2:0))/2;
+   const put=(x,y,z,angle,c)=>out.push(x,y,z,...norm([Math.cos(angle)*rise,up,Math.sin(angle)*rise]),...c);
+   put(a.x,a.y,a.z,a.a,a.c);put(0,top,0,m,tier===tiers-1?white:NEEDLE_DEEP);put(b.x,b.y,b.z,b.a,b.c);
   }
  }
  return new Float32Array(out);

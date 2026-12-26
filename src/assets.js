@@ -3,7 +3,8 @@
 // Build the models once at start-up.
 import {hash} from './world.js';
 import {Sculpt,blend,ease} from './sculpt.js';
-import {spruce,boulder,fallenLog,stump,SNOW,SNOW_SHADE} from './scenery.js';
+import {CONIFERS,conifer,growth,boulder,fallenLog,stump,SNOW,SNOW_SHADE} from './scenery.js';
+import {distantPine} from './landscape.js';
 import {KICKERS,RAIL,GRADES,kickerRise,railRise} from './park.js';
 import {addWildModels} from './alpine-wilds.js';
 import {addMountainLifeModels} from './mountain-life.js';
@@ -333,7 +334,7 @@ export function createModels(){
  const map=new Map();
  addWildModels(map);
  addMountainLifeModels(map);
- for(let i=0;i<6;i++){map.set('tree'+i,spruce(i));map.set('treeLOD'+i,spruce(i,true))}
+ CONIFERS.forEach((_,i)=>{['tree','treeMid','treeLOD'].forEach((key,level)=>map.set(key+i,conifer(i,level)));map.set('treeVista'+i,distantPine(i))});
  for(let i=0;i<4;i++)map.set('rock'+i,boulder(i));
  for(let i=0;i<2;i++){map.set('log'+i,fallenLog(i));map.set('stump'+i,stump(i))}
  for(let i=0;i<3;i++){map.set('tuft'+i,tuft(i));map.set('marker'+i,marker())}
@@ -344,6 +345,13 @@ export function createModels(){
  map.get=key=>{
   if(!map.has(key)){const m=/^(kicker|rail|gate)(\d)(?:g(\d))?$/.exec(key);if(m)map.set(key,m[1]==='kicker'?kicker(+m[2],GRADES[+m[3]]):m[1]==='rail'?rail(marker(),GRADES[+m[3]]):gate(m[2]==='1'))}
   return built(key);
+ };
+ // The mesh for an item seen from `distance`: trees step down through four
+ // levels, everything else has at most a near and a far one.
+ map.at=(o,distance,{lod,vista})=>{
+  if(o.model)return o.model;
+  if(o.type==='tree')return 'tree'+(distance<lod*1.3?'':distance<vista?'Mid':distance<vista*1.9?'LOD':'Vista')+growth(o);
+  const far=o.type+'LOD'+o.variant;return distance>=lod*2&&map.has(far)?far:o.type+o.variant;
  };
  return map;
 }

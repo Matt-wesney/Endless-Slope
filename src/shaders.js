@@ -378,16 +378,20 @@ void main(){
    albedo*=1.0+detail*.09*(grain-.5);
   }
  }else if(uKind>.5&&uKind<1.5){
-  // Real surfaces: needles in sprays with dark gaps, grained timber, speckled
-  // stone and lumpy snow. All of it is anchored to the world, not the screen.
+  // Shape, snow and shade are modelled. What is painted here is only grain,
+  // drawn along each surface and gone before it could shimmer.
   vec3 at=vWorld*vec3(1.0,1.3,1.0);
+  float close=1.0-smoothstep(.012,.050,max(length(dFdx(vWorld)),length(dFdy(vWorld))));
   float fine=noise(at.xz*11.0+at.y*7.3),coarse=noise(at.xz*3.1+at.y*2.3+17.0),grain=noise(vec2(at.x*2.0+at.z*2.0,at.y*24.0));
-  float green=clamp((tint.g-max(tint.r,tint.b))*9.0,0.0,1.0)*(1.0-snow),warm=clamp((tint.r-tint.b)*5.0,0.0,1.0)*(1.0-snow)*(1.0-green),grey=(1.0-snow)*(1.0-green)*(1.0-warm);
-  albedo=mix(albedo,albedo*vec3(.90,1.12,1.0)*(.38+1.25*smoothstep(.18,.82,fine)*(.6+.4*coarse)),green);
-  // Snow settles wherever a bough faces the sky, in clumps that follow no
-  // polygon; some stands carry more of it than others.
-  float settle=green*vTree*smoothstep(.76,.86,n.y+(coarse-.5)*.30+(fine-.5)*.14+(noise(p*.06)-.5)*.12);
-  albedo=mix(albedo,vec3(.905,.932,.960)*(.93+.07*fine),settle);snow=max(snow,settle);green*=1.0-settle;
+  float green=clamp((tint.g-max(tint.r,tint.b))*24.0,0.0,1.0)*(1.0-snow),warm=clamp((tint.r-tint.b)*5.0,0.0,1.0)*(1.0-snow)*(1.0-green),grey=(1.0-snow)*(1.0-green)*(1.0-warm);
+  // Needles comb outward along the bough. Each stand has its own cast, from
+  // blue spruce to a warmer fir.
+  float comb=noise(vec2(atan(vLocal.z,vLocal.x)*24.0,length(vLocal.xz)*4.0+vLocal.y*3.0))-.5;
+  albedo*=mix(vec3(1.0),mix(vec3(.86,.99,1.10),vec3(1.12,1.03,.82),noise(p*.045+7.0))*(1.0+comb*close*.8),green);
+  // A bough is one sheet: seen from beneath it shows its own shaded side.
+  vec3 face=cross(dFdx(vWorld),dFdy(vWorld));
+  float under=step(.3,vTree)*step(dot(face,n)*dot(face,view),0.0);
+  n=mix(n,-n,under);albedo*=1.0-.4*under;
   albedo*=mix(1.0,.80+.40*grain*(.6+.4*fine),warm*(1.0-vFur));
   albedo*=mix(1.0,.74+.50*fine*(.55+.45*coarse),grey*(1.0-vFur));
   // Fur has longitudinal guard hairs in model space; never timber bands or
@@ -396,7 +400,7 @@ void main(){
   float furFade=1.0-smoothstep(.025,.10,max(length(dFdx(vLocal)),length(dFdy(vLocal))));
   albedo*=mix(1.0,.87+.26*furGrain,vFur*furFade);
   vec3 lump=vec3(noise(at.xz*9.0+at.y*5.0),noise(at.xz*9.0+at.y*5.0+31.0),noise(at.xz*9.0+at.y*5.0+67.0))-.5;
-  n=normalize(n+lump*((green*.9+snow*.30+grey*.45+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
+  n=normalize(n+lump*((green*.35*close+snow*mix(.30,.10,step(.3,vTree))+grey*.45+warm*.25)*(1.0-vFur)+vFur*.12*furFade));
  }
  if(vEmission>0.0)albedo=tint/max(brightest,1.0);
 
@@ -412,7 +416,7 @@ void main(){
  // Powder scatters light: wrap the terminator and let cyan bleed into the
  // penumbra, where the red has already been absorbed by the snowpack.
  // Everything else is lit softly too, like painted wood and wool.
- float wrap=mix(uKind>.5&&uKind<2.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
+ float wrap=mix((uKind>.5&&uKind<2.5)||uKind>3.5?.32:.0,.22,snow),wrapped=clamp((nl+wrap)/(1.0+wrap),0.0,1.0);
  vec3 ramp=mix(vec3(shade),pow(vec3(shade),vec3(1.0,.74,.52)),snow);
  float occlusion=vCanopy*(1.0-groove*.30);
  vec3 dome=mix(uBounce,uAmbient,.5+.5*n.y)*occlusion;

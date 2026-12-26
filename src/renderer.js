@@ -1,6 +1,5 @@
 import {CHUNK,HALF,clamp,hash,height,surface} from './world.js';
 import {createModels} from './assets.js';
-import {WILD_TYPES} from './alpine-wilds.js';
 import {mountainGuests,mountainTracks} from './mountain-life.js';
 import {addResortModels,resortChunk,liftCars} from './resort.js';
 import {createRiderParts,poseRider,poseLodgeGuest,IDENTITY3} from './rider.js';
@@ -223,8 +222,10 @@ export class Renderer{
   const groups=new Map(),q=QUALITY[this.quality];this.activeCabins=[];this.activeLights=[];this.activeMarkers=[];
   for(const k of active)for(const o of run.world.chunks.get(k).items){
    if(o.type==='marker'&&run.collected.has(o.id))continue;if(Math.abs(o.x-bx)>viewWidth||o.z<bz-(alpine?154:52)||o.z>bz+72)continue;
-   // An orthographic view never shrinks a tree, so it never swaps one either.
-   const distance=Math.hypot(o.x-bx,o.z-bz-8),far=alpine?distance>q.lod:!q.lod,vista=alpine&&distance>q.vista;
+   // Detail follows what the lens can resolve, measured from the eye. An overhead view never
+   // shrinks a tree, but there, as here, one outside the frame lends it nothing except a shadow.
+   const aside=Math.abs(o.x-bx),ahead=alpine?bz+48-o.z:0,outside=alpine?Math.max(aside-10-(ahead+12)*camera.halfWidth/49.7,-8-ahead):Math.max(aside-camera.halfWidth,Math.abs(o.z-bz)-camera.vh*.552)-9;
+   const distance=Math.max(alpine?Math.hypot(aside,ahead):0,outside>0?q.vista*(outside>20?2:1.2):0);
    if(o.type==='cabin')this.activeCabins.push(o);
    if(o.type==='marker')this.activeMarkers.push([o.x,o.y+1.66*o.scale,o.z,o.variant]);
    // The gates' lights and the lamps on a kicker's poles warm the snow around them.
@@ -234,7 +235,7 @@ export class Renderer{
     const front=o.type==='cabin'?2.25:0;
     this.activeLights.push([o.x+Math.sin(o.rot)*front*o.scale,o.y+1.55*o.scale,o.z+Math.cos(o.rot)*front*o.scale,o.type==='cabin'?1.15:.85]);
    }
-   const key=o.type==='tree'&&vista?'treeVista'+o.variant:o.type==='tree'&&far?'treeLOD'+o.variant:WILD_TYPES[o.type]&&far?o.type+'LOD'+o.variant:(o.type==='rest'||o.type==='wayboard')&&far?o.type+'LOD'+o.variant:o.model||o.type+o.variant;
+   const key=this.modelData.at(o,distance,q);
    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...inst(o));
   }
   // Buildings and lift lines have no entries in the collision world.
