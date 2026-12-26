@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: ['figure/board', 'figure/skis', 'figure/legs', 'sharp/lodge', 'sharp/studio']
+        only: ['sharp/jumps']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

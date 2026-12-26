@@ -76,9 +76,9 @@ async function still(p){
    window.__still=s=>{window.__studio=s;r.render(window.__lab.run,0,false)}});
 }
 // Riders set in a pose by hand: [name, rider, fields of the run, yaw, pitch, height in view, lift of the aim].
-async function figures(view,list){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:42,fx:false,quality:'ultra'});await p.click('#zen');await p.pump();await still(p);
+async function figures(view,list,clear=[.10,.09,.16]){const p=await open(view,{timeOfDay:'day',weather:'clear',seed:42,fx:false,quality:'ultra'});await p.click('#zen');await p.pump();await still(p);
  await p.evaluate(()=>window.__lab.ride(r=>r.distance>130&&!r.air&&!(r.recovery>0)&&r.world.nearby(r.x,r.z+4,12).filter(o=>o.radius>0&&Math.abs(o.x-r.x)<6).length===0,0));
- for(const [name,rider,fields,yaw,pitch,vh=3.3,dy=.05] of list){await p.evaluate(([rider,fields,s])=>{const r=window.__lab.renderer,run=window.__lab.run;r.rider=rider;Object.assign(run,{gear:'board',edge:0,flex:0,tuck:0,land:0,rise:0,air:0,vy:0,speed:20,time:.55,flip:0,spin:0,grind:null,brakeBlend:0,brakeSide:1,grabBlend:0,grabCurrent:'',grabStyle:'',switchRiding:false,railBalance:0,recovery:0},fields);window.__still(s)},[rider,fields,{yaw,pitch,vh,dy,clear:[.10,.09,.16]}]);await p.shot(name,'',60)}
+ for(const [name,rider,fields,yaw,pitch,vh=3.3,dy=.05] of list){await p.evaluate(([rider,fields,s])=>{const r=window.__lab.renderer,run=window.__lab.run;r.rider=rider;Object.assign(run,{gear:'board',edge:0,flex:0,tuck:0,land:0,rise:0,air:0,vy:0,speed:20,time:.55,flip:0,spin:0,grind:null,brakeBlend:0,brakeSide:1,grabBlend:0,grabCurrent:'',grabStyle:'',switchRiding:false,railBalance:0,recovery:0},fields);window.__still(s)},[rider,fields,{yaw,pitch,vh,dy,clear}]);await p.shot(name,'',60)}
  await p.done()}
 const GRAB=(grabCurrent,gear='board')=>({gear,air:2,grabBlend:1,grabCurrent}),M='male',F='female';
 const at=m=>`r=>r.distance>${m}`,HOP='{act:(r,t)=>({jump:!r.air&&r.speed>11&&Math.sin(t*1.3)>.995,tuck:r.air>.4&&!(r.vy<-2)})}';
@@ -90,6 +90,7 @@ const FLOWS={
   await p.evaluate(()=>{window.__lab.walk(false);document.querySelector('#zen').click()});await run(3);await p.evaluate(()=>window.__lab.enter());await run(12);await p.shot('lodge-visit','',200);
   for(const id of ['cat','cocoa','warm']){await p.evaluate(id=>document.querySelector('#lodge-'+id).click(),id);await run(26);await p.shot('lodge-'+id,'',120);await run(50)}
   await p.done()},
+ async jumps(view){const s={switchRiding:true};await figures(view,[['Melon',-120],['Melon',-140],['Melon',-100],['Tail grab',-100],['Tail grab',-120],['Tail grab',-80],['Indy',-140],['Indy',-120]].map(([g,yaw])=>['studio-'+g.split(' ')[0].toLowerCase()+yaw,M,{...GRAB(g),...s},yaw,18,3.3]),[0,.10,0])},
  async board(view){await figures(view,[
   ['b-indy-a',M,GRAB('Indy'),-28,34],['b-indy-b',M,GRAB('Indy'),40,20],['b-indy-c',M,GRAB('Indy'),170,30],['b-indy-d',M,GRAB('Indy'),-90,12],
   ['b-melon-a',M,GRAB('Melon'),-28,34],['b-melon-b',M,GRAB('Melon'),60,16],['b-melon-c',M,GRAB('Melon'),200,30],['b-tail-a',M,GRAB('Tail grab'),-28,30],['b-tail-b',M,GRAB('Tail grab'),80,14],['b-tail-c',M,GRAB('Tail grab'),190,30],
